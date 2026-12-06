@@ -1,0 +1,32 @@
+[
+  {
+    "id": "location_apartment",
+    "name": "Player's Apartment",
+    "description": "A private place to rest and take care of yourself."
+  },
+  {
+    "id": "location_gym",
+    "name": "Local Gym",
+    "description": "A neighborhood gym with equipment for training."
+  },
+  {
+    "id": "location_police_station",
+    "name": "Police Station",
+    "description": "The investigator's professional workplace."
+  },
+  {
+    "id": "location_harbor_market",
+    "name": "Harbor Market",
+    "description": "A neighborhood market where local growers and traders meet."
+  },
+  {
+    "id": "location_cedar_residences",
+    "name": "Cedar Residences",
+    "description": "A residential neighborhood with apartments and small homes."
+  },
+  {
+    "id": "location_riverside_bar",
+    "name": "Riverside Bar",
+    "description": "A relaxed neighborhood bar beside the river."
+  }
+]

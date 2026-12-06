@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-labelledby="title">
+  <title id="title">A quiet apartment interior</title>
+  <rect width="1280" height="720" fill="#d9d4c8"/>
+  <rect x="95" y="75" width="1090" height="510" rx="10" fill="#f3efe5"/>
+  <rect x="755" y="135" width="330" height="280" rx="4" fill="#547779"/>
+  <path d="M755 365 860 265l65 57 74-102 86 91v104H755Z" fill="#d5b17d"/>
+  <path d="M95 585h1090v65H95z" fill="#987b61"/>
+  <rect x="220" y="425" width="385" height="160" rx="22" fill="#668278"/>
+  <rect x="250" y="395" width="150" height="75" rx="20" fill="#bd9072"/>
+  <rect x="435" y="395" width="145" height="75" rx="20" fill="#d0af8c"/>
+  <rect x="700" y="450" width="28" height="135" fill="#695849"/>
+</svg>

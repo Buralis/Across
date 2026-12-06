@@ -1,0 +1,266 @@
+[
+  {
+    "id": "npc_maya_chen",
+    "firstName": "Maya",
+    "lastName": "Chen",
+    "age": 34,
+    "gender": "Woman",
+    "occupation": "Detective",
+    "workplaceId": "location_police_station",
+    "residenceId": "location_cedar_residences",
+    "description": "A focused detective known for careful observation and measured judgment.",
+    "personality": {
+      "confidence": 72,
+      "sociability": 48,
+      "patience": 76,
+      "impulsiveness": 24,
+      "honesty": 81,
+      "ambition": 63,
+      "empathy": 58
+    },
+    "initialAttributes": {
+      "strength": 48,
+      "endurance": 56,
+      "intelligence": 70,
+      "perception": 78,
+      "charisma": 52,
+      "self_control": 73
+    },
+    "initialSkills": {
+      "observation": 68,
+      "communication": 54
+    },
+    "initialRelationships": {
+      "trust": 20,
+      "affinity": 18,
+      "respect": 45,
+      "attraction": 0
+    },
+    "initialStatuses": ["colleague"],
+    "availability": {
+      "schedule": "not_configured"
+    },
+    "presence": {
+      "locations": {
+        "location_police_station": {
+          "baseChance": 65,
+          "periodModifiers": {
+            "Day": 12,
+            "Night": -20
+          },
+          "weekdayModifiers": {
+            "Saturday": -10,
+            "Sunday": -15
+          },
+          "personalityModifiers": {
+            "sociability": {
+              "factor": 0.1,
+              "reference": 50
+            }
+          },
+          "relationshipModifiers": {
+            "trust": {
+              "factor": 0.1,
+              "reference": 20
+            }
+          },
+          "conditions": [
+            {
+              "type": "npcFlag",
+              "flagId": "ill",
+              "equals": true,
+              "chanceAdjustment": -100,
+              "presence": "forbidden",
+              "interactionAvailability": "unavailable"
+            },
+            {
+              "type": "storyFlag",
+              "flagId": "maya_on_vacation",
+              "equals": true,
+              "chanceAdjustment": -100,
+              "presence": "forbidden",
+              "interactionAvailability": "unavailable"
+            }
+          ],
+          "interactionAvailability": "available"
+        }
+      }
+    },
+    "tags": ["police", "colleague"],
+    "initiallyKnown": true
+  },
+  {
+    "id": "npc_emil_reyes",
+    "firstName": "Emil",
+    "lastName": "Reyes",
+    "age": 41,
+    "gender": "Man",
+    "occupation": "Market Gardener",
+    "workplaceId": "location_harbor_market",
+    "residenceId": "location_cedar_residences",
+    "description": "A warm, practical gardener who runs a small produce stall near the harbor.",
+    "personality": {
+      "confidence": 57,
+      "sociability": 79,
+      "patience": 69,
+      "impulsiveness": 31,
+      "honesty": 74,
+      "ambition": 46,
+      "empathy": 82
+    },
+    "initialAttributes": {},
+    "initialSkills": {
+      "gardening": 65,
+      "communication": 61
+    },
+    "initialRelationships": {
+      "trust": 10,
+      "affinity": 24,
+      "respect": 12,
+      "attraction": 0
+    },
+    "initialStatuses": ["acquaintance"],
+    "availability": {
+      "schedule": "not_configured"
+    },
+    "presence": {
+      "locations": {
+        "location_gym": {
+          "baseChance": 75,
+          "periodModifiers": {
+            "Morning": 8
+          },
+          "weekdayModifiers": {
+            "Saturday": 5
+          },
+          "personalityModifiers": {
+            "sociability": {
+              "factor": 0.15,
+              "reference": 50
+            }
+          },
+          "relationshipModifiers": {
+            "affinity": {
+              "factor": 0.1,
+              "reference": 20
+            }
+          },
+          "interactionAvailability": "available",
+          "activityLabel": "training"
+        },
+        "location_harbor_market": {
+          "baseChance": 45,
+          "periodModifiers": {
+            "Day": 12,
+            "Evening": -8
+          },
+          "weekdayModifiers": {
+            "Saturday": 8,
+            "Sunday": 8
+          },
+          "personalityModifiers": {
+            "sociability": {
+              "factor": 0.1,
+              "reference": 50
+            }
+          },
+          "interactionAvailability": "available"
+        }
+      }
+    },
+    "tags": ["community", "market"],
+    "initiallyKnown": true
+  },
+  {
+    "id": "npc_lena_brooks",
+    "firstName": "Lena",
+    "lastName": "Brooks",
+    "age": 29,
+    "gender": "Woman",
+    "occupation": "Freelance Illustrator",
+    "initialEmploymentStatus": "self-employed",
+    "residenceId": "location_cedar_residences",
+    "description": "An independent illustrator with a thoughtful eye and a dry sense of humor.",
+    "personality": {
+      "confidence": 61,
+      "sociability": 43,
+      "patience": 55,
+      "impulsiveness": 49,
+      "honesty": 68,
+      "ambition": 71,
+      "empathy": 64
+    },
+    "initialAttributes": {
+      "intelligence": 62,
+      "perception": 72,
+      "charisma": 48
+    },
+    "initialSkills": {
+      "art": 74,
+      "observation": 59
+    },
+    "initialRelationships": {
+      "trust": 0,
+      "affinity": 8,
+      "respect": 12,
+      "attraction": 6
+    },
+    "initialStatuses": ["stranger"],
+    "availability": {
+      "schedule": "not_configured"
+    },
+    "presence": {
+      "locations": {
+        "location_riverside_bar": {
+          "baseChance": 13,
+          "periodModifiers": {
+            "Evening": 15,
+            "Night": 8
+          },
+          "weekdayModifiers": {
+            "Friday": 6,
+            "Saturday": 8
+          },
+          "personalityModifiers": {
+            "sociability": {
+              "factor": 0.1,
+              "reference": 50
+            }
+          },
+          "relationshipModifiers": {
+            "affinity": {
+              "factor": 0.08,
+              "reference": 10
+            }
+          },
+          "conditions": [
+            {
+              "type": "npcFlag",
+              "flagId": "ill",
+              "equals": true,
+              "chanceAdjustment": -100,
+              "presence": "forbidden",
+              "interactionAvailability": "unavailable"
+            },
+            {
+              "type": "storyFlag",
+              "flagId": "city_festival",
+              "equals": true,
+              "chanceAdjustment": 10,
+              "interactionAvailability": "available"
+            }
+          ],
+          "interactionAvailability": "available",
+          "activityLabel": "relaxing at the bar"
+        },
+        "location_gym": {
+          "baseChance": 2,
+          "interactionAvailability": "available",
+          "activityLabel": "stopping by the gym"
+        }
+      }
+    },
+    "tags": ["arts", "community"],
+    "initiallyKnown": true
+  }
+]

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "default_portrait",
+    "image": null,
+    "appearanceProfile": "default",
+    "priority": 0,
+    "fallback": true
+  }
+]

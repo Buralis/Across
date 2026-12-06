@@ -1,0 +1,382 @@
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isOverrideActive(override, time) {
+  if (!override?.expiresAt) {
+    return Boolean(override);
+  }
+  const { day, periodIndex } = override.expiresAt;
+  return (
+    time.day < day ||
+    (time.day === day && time.periodIndex < periodIndex)
+  );
+}
+
+export class NPCPresenceManager {
+  constructor({
+    contentRegistry,
+    getGameState,
+    getRelationshipValues,
+    npcManager,
+    random = Math.random,
+  }) {
+    if (
+      !contentRegistry ||
+      typeof getGameState !== "function" ||
+      typeof getRelationshipValues !== "function" ||
+      !npcManager ||
+      typeof random !== "function"
+    ) {
+      throw new Error("NPCPresenceManager requires content, state, and random interfaces.");
+    }
+
+    this.contentRegistry = contentRegistry;
+    this.getGameState = getGameState;
+    this.getRelationshipValues = getRelationshipValues;
+    this.npcManager = npcManager;
+    this.random = random;
+  }
+
+  getDefinitions() {
+    return this.contentRegistry.getCollection("npcs");
+  }
+
+  getPresenceConfiguration(npcId, locationId) {
+    return this.getDefinitions()
+      .find((definition) => definition.id === npcId)
+      ?.presence?.locations?.[locationId] ?? null;
+  }
+
+  matchesConditions(conditions, runtime, state) {
+    return conditions.filter((condition) => {
+      const currentValue =
+        condition.type === "npcFlag"
+          ? runtime.flags?.[condition.flagId]
+          : state.storyFlags?.[condition.flagId];
+      return currentValue === condition.equals;
+    });
+  }
+
+  calculatePresence(npcId, configuration, state, time) {
+    const runtime = state.npcStates?.[npcId] ?? {};
+    const runtimeOverride = runtime.presenceOverride;
+    if (isOverrideActive(runtimeOverride, time) && runtimeOverride.status === "forbidden") {
+      return { chance: 0, guaranteed: false, forbidden: true };
+    }
+    if (configuration.forbidden) {
+      return { chance: 0, guaranteed: false, forbidden: true };
+    }
+
+    const matchedConditions = this.matchesConditions(
+      configuration.conditions ?? [],
+      runtime,
+      state,
+    );
+    if (matchedConditions.some((condition) => condition.presence === "forbidden")) {
+      return { chance: 0, guaranteed: false, forbidden: true };
+    }
+
+    const guaranteed =
+      (isOverrideActive(runtimeOverride, time) &&
+        runtimeOverride.status === "guaranteed") ||
+      configuration.guaranteed === true ||
+      matchedConditions.some((condition) => condition.presence === "guaranteed");
+    const relationshipValues = this.getRelationshipValues(npcId) ?? {};
+    const definition = this.getDefinitions().find((entry) => entry.id === npcId);
+    let adjustment =
+      configuration.periodModifiers?.[time.periodName] ?? 0;
+    adjustment += configuration.weekdayModifiers?.[time.weekdayName] ?? 0;
+
+    for (const [traitId, modifier] of Object.entries(
+      configuration.personalityModifiers ?? {},
+    )) {
+      const traitValue = definition?.personality?.[traitId];
+      if (Number.isFinite(traitValue)) {
+        adjustment +=
+          (traitValue - (modifier.reference ?? 50)) * modifier.factor;
+      }
+    }
+    for (const [metricId, modifier] of Object.entries(
+      configuration.relationshipModifiers ?? {},
+    )) {
+      const metricValue = relationshipValues[metricId];
+      if (Number.isFinite(metricValue)) {
+        adjustment +=
+          (metricValue - (modifier.reference ?? 0)) * modifier.factor;
+      }
+    }
+    for (const condition of matchedConditions) {
+      adjustment += condition.chanceAdjustment ?? 0;
+    }
+
+    const maximumAdjustment =
+      this.contentRegistry.getCollection("presenceRules")
+        .maximumContextualAdjustment;
+    adjustment = Math.max(
+      -maximumAdjustment,
+      Math.min(maximumAdjustment, adjustment),
+    );
+    return {
+      chance: Math.max(0, Math.min(100, configuration.baseChance + adjustment)),
+      guaranteed,
+      forbidden: false,
+    };
+  }
+
+  getInteractionAvailability(npcId, configuration, state, time) {
+    const runtime = state.npcStates?.[npcId] ?? {};
+    const override = runtime.interactionAvailabilityOverride;
+    if (
+      isOverrideActive(override, time) &&
+      override.status === "unavailable"
+    ) {
+      return override.status;
+    }
+
+    const matchedConditions = this.matchesConditions(
+      configuration.conditions ?? [],
+      runtime,
+      state,
+    );
+    const conditionOverride = matchedConditions.find(
+      (condition) =>
+        condition.interactionAvailability === "unavailable",
+    );
+    return conditionOverride ? "unavailable" : "available";
+  }
+
+  canInteract(npcId) {
+    const presence = this.getActivityPresence();
+    const entry = presence?.npcs.find((npc) => npc.npcId === npcId);
+    if (!entry || !presence.locationId) {
+      return { available: false, reason: "This person is not here." };
+    }
+
+    const state = this.getGameState();
+    const runtime = state.npcStates?.[npcId] ?? {};
+    const override = runtime.interactionAvailabilityOverride;
+    if (
+      isOverrideActive(override, state.time) &&
+      override.status === "unavailable"
+    ) {
+      return {
+        available: false,
+        reason: "A story condition prevents this conversation.",
+      };
+    }
+    const configuration = this.getPresenceConfiguration(
+      npcId,
+      presence.locationId,
+    );
+    const blockedByCondition =
+      this.matchesConditions(
+        configuration?.conditions ?? [],
+        runtime,
+        state,
+      ).some(
+        (condition) =>
+          condition.interactionAvailability === "unavailable",
+      );
+    return blockedByCondition
+      ? {
+          available: false,
+          reason: "A story condition prevents this conversation.",
+        }
+      : { available: true, reason: "" };
+  }
+
+  generateActivityPresence(activity, time) {
+    const locationId = activity.locationId ?? null;
+    const state = this.getGameState();
+    const entries = [];
+
+    if (locationId) {
+      for (const definition of this.getDefinitions()) {
+        const configuration = this.getPresenceConfiguration(
+          definition.id,
+          locationId,
+        );
+        if (!configuration) {
+          continue;
+        }
+        const result = this.calculatePresence(
+          definition.id,
+          configuration,
+          state,
+          time,
+        );
+        if (result.forbidden) {
+          continue;
+        }
+        const roll = result.guaranteed ? null : this.random();
+        if (
+          roll !== null &&
+          (typeof roll !== "number" || !Number.isFinite(roll) || roll < 0 || roll >= 1)
+        ) {
+          throw new Error("The NPC presence random source must return a value in [0, 1).");
+        }
+        if (result.guaranteed || roll * 100 < result.chance) {
+          entries.push({
+            npcId: definition.id,
+            interactionAvailability: this.getInteractionAvailability(
+              definition.id,
+              configuration,
+              state,
+              time,
+            ),
+            activityLabel: configuration.activityLabel ?? null,
+          });
+        }
+      }
+    }
+
+    return {
+      mainActivityId: activity.id,
+      locationId,
+      generatedAt: {
+        day: time.day,
+        periodIndex: time.periodIndex,
+      },
+      npcs: entries,
+    };
+  }
+
+  getActivityPresence() {
+    const presence = this.getGameState().activityPresence;
+    return presence ? structuredClone(presence) : null;
+  }
+
+  getPresentNpcIds() {
+    return (this.getActivityPresence()?.npcs ?? []).map((entry) => entry.npcId);
+  }
+
+  getAvailableNpcIds() {
+    return (this.getActivityPresence()?.npcs ?? [])
+      .filter((entry) => entry.interactionAvailability === "available")
+      .map((entry) => entry.npcId);
+  }
+
+  getUnavailableNpcIds() {
+    return (this.getActivityPresence()?.npcs ?? [])
+      .filter((entry) =>
+        ["busy", "unavailable"].includes(entry.interactionAvailability),
+      )
+      .map((entry) => entry.npcId);
+  }
+
+  getUnknownNpcIds() {
+    const definitionsById = new Set(
+      this.getDefinitions().map((definition) => definition.id),
+    );
+    const state = this.getGameState();
+    return (this.getActivityPresence()?.npcs ?? [])
+      .filter(
+        (entry) =>
+          !definitionsById.has(entry.npcId) ||
+          state.npcStates?.[entry.npcId]?.known !== true,
+      )
+      .map((entry) => entry.npcId);
+  }
+
+  getUnknownNpcIdAtSlot(slot) {
+    if (!Number.isInteger(slot) || slot < 0) {
+      return null;
+    }
+    return this.getUnknownNpcIds()[slot] ?? null;
+  }
+
+  getNpcInteractionAvailability(npcId) {
+    return (
+      this.getActivityPresence()?.npcs.find((entry) => entry.npcId === npcId)
+        ?.interactionAvailability ?? null
+    );
+  }
+
+  isNpcPresent(npcId) {
+    return this.getPresentNpcIds().includes(npcId);
+  }
+
+  getCurrentPresenceView() {
+    const presence = this.getActivityPresence();
+    if (!presence) {
+      return null;
+    }
+    const definitionsById = new Map(
+      this.getDefinitions().map((definition) => [definition.id, definition]),
+    );
+    const state = this.getGameState();
+    const knownNpcs = [];
+    const unknownNpcSlots = [];
+
+    for (const entry of presence.npcs) {
+      const definition = definitionsById.get(entry.npcId);
+      if (!definition || state.npcStates?.[entry.npcId]?.known !== true) {
+        unknownNpcSlots.push(unknownNpcSlots.length);
+        continue;
+      }
+      knownNpcs.push({
+        id: entry.npcId,
+        firstName: definition.firstName,
+        lastName: definition.lastName,
+        occupation: definition.occupation,
+        description: definition.description,
+        interactionAvailability: this.canInteract(entry.npcId).available
+          ? "available"
+          : "unavailable",
+        activityLabel: entry.activityLabel,
+      });
+    }
+    return {
+      knownNpcs,
+      unknownNpcCount: unknownNpcSlots.length,
+      unknownPresenceSlots: unknownNpcSlots,
+    };
+  }
+
+  setPresenceOverride(npcId, status, expiresAt = null) {
+    if (!["guaranteed", "forbidden"].includes(status)) {
+      return { success: false, message: "Presence override must be guaranteed or forbidden." };
+    }
+    const validation = this.validateExpiry(expiresAt);
+    if (!validation.success) {
+      return validation;
+    }
+    return this.npcManager.updateRuntimeState(npcId, {
+      presenceOverride: { status, expiresAt },
+    });
+  }
+
+  setInteractionAvailabilityOverride(npcId, status, expiresAt = null) {
+    const statuses = this.contentRegistry.getCollection("presenceRules")
+      .interactionStatuses;
+    if (!statuses.includes(status)) {
+      return { success: false, message: `Unknown NPC interaction status "${status}".` };
+    }
+    const validation = this.validateExpiry(expiresAt);
+    if (!validation.success) {
+      return validation;
+    }
+    return this.npcManager.updateRuntimeState(npcId, {
+      interactionAvailabilityOverride: { status, expiresAt },
+    });
+  }
+
+  validateExpiry(expiresAt) {
+    if (
+      expiresAt !== null &&
+      (!isRecord(expiresAt) ||
+        !Number.isInteger(expiresAt.day) ||
+        expiresAt.day < 1 ||
+        !Number.isInteger(expiresAt.periodIndex) ||
+        expiresAt.periodIndex < 0 ||
+        expiresAt.periodIndex >= 4)
+    ) {
+      return {
+        success: false,
+        message: "NPC presence overrides require a valid in-game expiry time.",
+      };
+    }
+    return { success: true };
+  }
+}

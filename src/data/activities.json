@@ -1,0 +1,259 @@
+{
+  "mainActivities": [
+    {
+      "id": "activity_stay_home",
+      "name": "Stay at Home",
+      "description": "Spend this period in your apartment.",
+      "locationId": "location_apartment",
+      "subActivityIds": [
+        "sub_activity_take_shower",
+        "sub_activity_prepare_breakfast",
+        "sub_activity_read_book",
+        "sub_activity_do_pushups",
+        "sub_activity_watch_television",
+        "sub_activity_rest",
+        "sub_activity_practice_observation",
+        "sub_activity_pass_time"
+      ],
+      "requirements": {}
+    },
+    {
+      "id": "activity_go_to_gym",
+      "name": "Go to the Gym",
+      "description": "Choose a training activity at the gym.",
+      "locationId": "location_gym",
+      "subActivityIds": [
+        "sub_activity_weightlifting",
+        "sub_activity_treadmill",
+        "sub_activity_cycling",
+        "sub_activity_stretching",
+        "sub_activity_pass_time"
+      ],
+      "requirements": {}
+    },
+    {
+      "id": "activity_visit_riverside_bar",
+      "name": "Visit Riverside Bar",
+      "description": "Spend the period at a neighborhood bar and see who else is around.",
+      "locationId": "location_riverside_bar",
+      "availability": {
+        "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        "periods": ["Evening"]
+      },
+      "subActivityIds": [
+        "sub_activity_pass_time"],
+      "requirements": {}
+    },
+    {
+      "id": "activity_go_to_work",
+      "name": "Go to Work",
+      "description": "Start a shift at the police station.",
+      "locationId": "location_police_station",
+      "availability": {
+        "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+        "periods": ["Day"]
+      },
+      "subActivityIds": [
+        "sub_activity_work_shift",
+        "sub_activity_pass_time"
+      ],
+      "requirements": {}
+    },
+    {
+      "id": "activity_pass_time",
+      "type": "pass_time",
+      "name": "Pass Time",
+      "description": "Let the rest of this period go by.",
+      "locationId": null,
+      "subActivityIds": [],
+      "requirements": {}
+    }
+  ],
+  "subActivities": [
+    {
+      "id": "sub_activity_take_shower",
+      "name": "Take a Shower",
+      "description": "Freshen up and improve your hygiene.",
+      "sceneId": "scene_shower_routine",
+      "durationMinutes": 30,
+      "availability": {
+        "days": ["*"],
+        "periods": ["*"]
+      },
+      "moneyCost": 0,
+      "requirements": {},
+      "effects": [
+        {
+          "type": "stat",
+          "target": "hygiene",
+          "value": 25,
+          "duration": { "type": "instant" }
+        }
+      ]
+    },
+    {
+      "id": "sub_activity_prepare_breakfast",
+      "name": "Prepare Breakfast",
+      "description": "Make a simple meal and start the day at an easy pace.",
+      "durationMinutes": 30,
+      "availability": {
+        "periods": ["Morning"]
+      },
+      "moneyCost": 5,
+      "requirements": {},
+      "effects": [
+        {
+          "type": "stat",
+          "target": "mood",
+          "value": 2,
+          "duration": { "type": "instant" }
+        }
+      ]
+    },
+    {
+      "id": "sub_activity_read_book",
+      "name": "Read a Book",
+      "description": "Spend some quiet time with a book.",
+      "durationMinutes": 60,
+      "availability": {
+        "periods": ["Morning", "Day", "Evening", "Night"]
+      },
+      "moneyCost": 0,
+      "requirements": {},
+      "effects": [
+        {
+          "type": "stat",
+          "target": "mood",
+          "value": 3,
+          "duration": { "type": "instant" }
+        }
+      ]
+    },
+    {
+      "id": "sub_activity_do_pushups",
+      "name": "Do Push-Ups",
+      "description": "A short bodyweight workout at home.",
+      "durationMinutes": 30,
+      "moneyCost": 0,
+      "requirements": {},
+      "effects": [
+        { "type": "influence", "target": "fatigue", "value": 10 }
+      ]
+    },
+    {
+      "id": "sub_activity_watch_television",
+      "name": "Watch Television",
+      "description": "Unwind with a favorite show.",
+      "durationMinutes": 60,
+      "availability": {
+        "periods": ["Evening"]
+      },
+      "moneyCost": 0,
+      "requirements": {},
+      "effects": [
+        {
+          "type": "stat",
+          "target": "mood",
+          "value": 4,
+          "duration": { "type": "instant" }
+        }
+      ]
+    },
+    {
+      "id": "sub_activity_rest",
+      "name": "Rest",
+      "description": "Take a quiet break and let your body recover.",
+      "durationMinutes": 60,
+      "moneyCost": 0,
+      "requirements": {},
+      "effects": [
+        { "type": "influence", "target": "fatigue", "value": -20 },
+        {
+          "type": "stat",
+          "target": "mood",
+          "value": 1,
+          "duration": { "type": "instant" }
+        }
+      ]
+    },
+    {
+      "id": "sub_activity_weightlifting",
+      "name": "Weightlifting",
+      "description": "Work through a basic strength-training session.",
+      "durationMinutes": 60,
+      "moneyCost": 0,
+      "requirements": {},
+      "effects": [
+        { "type": "influence", "target": "fatigue", "value": 20 }
+      ]
+    },
+    {
+      "id": "sub_activity_treadmill",
+      "name": "Treadmill",
+      "description": "Build endurance with a steady run.",
+      "durationMinutes": 30,
+      "moneyCost": 0,
+      "requirements": {},
+      "effects": [
+        { "type": "influence", "target": "fatigue", "value": 15 }
+      ]
+    },
+    {
+      "id": "sub_activity_cycling",
+      "name": "Cycling",
+      "description": "Ride at a comfortable pace and keep moving.",
+      "durationMinutes": 45,
+      "moneyCost": 0,
+      "requirements": {},
+      "effects": [
+        { "type": "influence", "target": "fatigue", "value": 12 }
+      ]
+    },
+    {
+      "id": "sub_activity_stretching",
+      "name": "Stretching",
+      "description": "Loosen up with a short stretching routine.",
+      "durationMinutes": 20,
+      "moneyCost": 0,
+      "requirements": {},
+      "effects": [
+        {
+          "type": "stat",
+          "target": "mood",
+          "value": 1,
+          "duration": { "type": "instant" }
+        }
+      ]
+    },
+    {
+      "id": "sub_activity_work_shift",
+      "name": "Work a Shift",
+      "description": "Complete routine work and earn your shift pay.",
+      "durationMinutes": 120,
+      "availability": {
+        "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+        "periods": ["Day"]
+      },
+      "moneyReward": 40,
+      "requirements": {},
+      "effects": [
+        { "type": "influence", "target": "fatigue", "value": 15 },
+        {
+          "type": "stat",
+          "target": "mood",
+          "value": -2,
+          "duration": { "type": "instant" }
+        }
+      ]
+    },
+    {
+      "id": "sub_activity_practice_observation",
+      "name": "Practice Observation",
+      "description": "Try a short perception check while studying a faded note.",
+      "sceneId": "scene_d100_check_demo",
+      "durationMinutes": 15,
+      "requirements": {},
+      "effects": []
+    }
+  ]
+}

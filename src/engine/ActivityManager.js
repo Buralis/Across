@@ -1,0 +1,304 @@
+export class ActivityManager {
+  constructor({ contentRegistry }) {
+    this.contentRegistry = contentRegistry;
+  }
+
+  getLocations() {
+    return this.contentRegistry.getCollection("locations");
+  }
+
+  getDefinitions() {
+    return this.contentRegistry.getCollection("activities");
+  }
+
+  getMainActivityById(activityId) {
+    return this.getDefinitions().mainActivities.find(
+      (activity) => activity.id === activityId,
+    );
+  }
+
+  getSubActivityById(subActivityId) {
+    return this.getDefinitions().subActivities.find(
+      (subActivity) => subActivity.id === subActivityId,
+    );
+  }
+
+  getActivityOptions(state, time) {
+    const definitions = this.getDefinitions();
+    return definitions.mainActivities
+      .map((activity) => {
+        const location = this.getLocations().find(
+          (entry) => entry.id === activity.locationId,
+        );
+        const validation = this.validateMainActivity(
+          activity.id,
+          state,
+          time,
+        );
+
+        return {
+          activity,
+          locationName:
+            location?.name ??
+            (activity.type === "pass_time"
+              ? "No location"
+              : activity.locationId
+                ? "Unknown Location"
+                : "No specific location"),
+          isCurrentLocation:
+            !activity.locationId || state.location === activity.locationId,
+          available: validation.success,
+          reason: validation.message,
+        };
+      })
+      .filter((option) => option.available);
+  }
+
+  validateMainActivity(activityId, state, time) {
+    const activity = this.getMainActivityById(activityId);
+    if (!activity) {
+      return { success: false, message: "This activity is unavailable." };
+    }
+    if (!state.player) {
+      return { success: false, message: "Create a character first." };
+    }
+    if (state.activity?.mainActivityId) {
+      return {
+        success: false,
+        message: "A main activity has already been selected this period.",
+      };
+    }
+    const requirements = this.checkRequirements(
+      activity.requirements ?? {},
+      state,
+    );
+    if (!requirements.success) {
+      return requirements;
+    }
+
+    if (!this.isAvailableBySchedule(activity.availability, time)) {
+      return {
+        success: false,
+        message: "This activity is not available at this time.",
+      };
+    }
+
+    if (activity.type === "pass_time") {
+      return {
+        success: true,
+        activity,
+        message: "",
+      };
+    }
+
+    if (
+      activity.locationId !== null &&
+      !this.getLocations().some((location) => location.id === activity.locationId)
+    ) {
+      return {
+        success: false,
+        message: "The activity's destination is unavailable.",
+      };
+    }
+    return {
+      success: true,
+      activity,
+      message: "",
+    };
+  }
+
+  getSubActivityOptions(state, time) {
+    const selectedId = state.activity?.mainActivityId;
+    const activity = this.getMainActivityById(selectedId);
+    if (!activity || state.activity?.isFinished) {
+      return [];
+    }
+
+    return activity.subActivityIds.map((subActivityId) => {
+      const subActivity = this.getSubActivityById(subActivityId);
+      if (!subActivity) {
+        throw new Error(
+          `Activity "${activity.id}" references unknown sub-activity "${subActivityId}".`,
+        );
+      }
+
+      const validation = this.validateSubActivity(
+        activity,
+        subActivity,
+        state,
+        time,
+      );
+
+      return validation.success
+        ? { subActivity, available: true, reason: "" }
+        : null;
+    }).filter(Boolean);
+  }
+
+  isAvailableBySchedule(availability, time) {
+    if (!availability) {
+      return true;
+    }
+
+    const matches = (allowedValues, currentValue) =>
+      !allowedValues ||
+      allowedValues.includes("*") ||
+      allowedValues.includes(currentValue);
+
+    return (
+      matches(availability.days, time.weekdayName) &&
+      matches(availability.periods, time.periodName)
+    );
+  }
+
+  validateSubActivity(activity, subActivity, state, time) {
+    if (!state.player) {
+      return { success: false, message: "Create a character first." };
+    }
+    if (state.activity?.mainActivityId !== activity.id) {
+      return {
+        success: false,
+        message: "Select this main activity before choosing an action.",
+      };
+    }
+    if (state.activity.isFinished) {
+      return {
+        success: false,
+        message: "This activity is finished for the current period.",
+      };
+    }
+    if (activity.locationId && state.location !== activity.locationId) {
+      return {
+        success: false,
+        message: "You must be at the activity location first.",
+      };
+    }
+    if (!this.isAvailableBySchedule(subActivity.availability, time)) {
+      return {
+        success: false,
+        message: "This action is not available at this time.",
+      };
+    }
+    const durationMinutes = subActivity.durationMinutes ?? 0;
+    if (durationMinutes > time.minutesRemaining) {
+      return {
+        success: false,
+        message: `Not enough time. This action needs ${durationMinutes} minutes.`,
+      };
+    }
+
+    const requirements = this.checkRequirements(
+      subActivity.requirements ?? {},
+      state,
+    );
+    if (!requirements.success) {
+      return requirements;
+    }
+
+    const effects = this.getEffects(subActivity);
+    const moneyChange = effects
+      .filter((effect) => effect.type === "money")
+      .reduce((total, effect) => total + effect.value, 0);
+    if (state.money + moneyChange < 0) {
+      return {
+        success: false,
+        message: `Not enough money. This action costs ${Math.abs(moneyChange)}.`,
+      };
+    }
+
+    return { success: true, message: "" };
+  }
+
+  checkRequirements(requirements, state) {
+    if (
+      Number.isFinite(requirements.minimumMoney) &&
+      state.money < requirements.minimumMoney
+    ) {
+      return {
+        success: false,
+        message: `At least ${requirements.minimumMoney} money is required.`,
+      };
+    }
+
+    for (const flag of requirements.requiredFlags ?? []) {
+      if (!state.storyFlags[flag]) {
+        return {
+          success: false,
+          message: `Required story condition is missing: ${flag}.`,
+        };
+      }
+    }
+    for (const itemId of requirements.requiredItems ?? []) {
+      if (!(state.inventory[itemId] > 0)) {
+        return {
+          success: false,
+          message: `Required item is missing: ${itemId}.`,
+        };
+      }
+    }
+
+    return { success: true, message: "" };
+  }
+
+  getEffects(subActivity) {
+    const effects = (subActivity.effects ?? []).map((effect) => ({
+      ...effect,
+    }));
+
+    if (subActivity.moneyCost > 0) {
+      effects.push({
+        type: "money",
+        target: "money",
+        value: -subActivity.moneyCost,
+      });
+    }
+    if (subActivity.moneyReward > 0) {
+      effects.push({
+        type: "money",
+        target: "money",
+        value: subActivity.moneyReward,
+      });
+    }
+
+    return effects;
+  }
+
+  prepareSubActivity(subActivityId, state, time) {
+    const activity = this.getMainActivityById(
+      state.activity?.mainActivityId,
+    );
+    if (!activity || !activity.subActivityIds.includes(subActivityId)) {
+      return {
+        success: false,
+        message: "This action is not part of the selected activity.",
+      };
+    }
+
+    const subActivity = this.getSubActivityById(subActivityId);
+    if (!subActivity) {
+      return {
+        success: false,
+        message: "This action is unavailable.",
+      };
+    }
+
+    const validation = this.validateSubActivity(
+      activity,
+      subActivity,
+      state,
+      time,
+    );
+    if (!validation.success) {
+      return validation;
+    }
+
+    return {
+      success: true,
+      subActivity,
+      durationMinutes: subActivity.durationMinutes ?? 0,
+      sceneId: subActivity.sceneId ?? null,
+      effects: this.getEffects(subActivity),
+      message: `${subActivity.name} completed.`,
+    };
+  }
+}

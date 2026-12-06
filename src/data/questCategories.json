@@ -1,0 +1,9 @@
+[
+  { "id": "main_story", "label": "Main Story" },
+  { "id": "investigation", "label": "Investigation" },
+  { "id": "professional", "label": "Professional" },
+  { "id": "personal", "label": "Personal" },
+  { "id": "social", "label": "Social" },
+  { "id": "optional", "label": "Optional" },
+  { "id": "miscellaneous", "label": "Miscellaneous" }
+]

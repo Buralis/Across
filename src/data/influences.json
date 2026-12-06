@@ -1,0 +1,22 @@
+[
+  {
+    "id": "fatigue",
+    "name": "Fatigue",
+    "icon": "◒",
+    "description": "Physical tiredness can affect demanding checks.",
+    "maximumIntensity": 100,
+    "activeThreshold": 1,
+    "severityLabels": [
+      { "minimum": 1, "label": "Low" },
+      { "minimum": 35, "label": "Moderate" },
+      { "minimum": 70, "label": "High" }
+    ],
+    "checkModifiers": [
+      {
+        "contexts": ["physical"],
+        "attributeIds": ["strength", "endurance"],
+        "valuePerIntensity": -0.15
+      }
+    ]
+  }
+]

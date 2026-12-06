@@ -1,0 +1,261 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import scenes from "../src/data/scenes.json" with { type: "json" };
+import { Game } from "../src/engine/Game.js";
+import { ContentRegistry } from "../src/systems/ContentRegistry.js";
+import { ScenePlayer } from "../src/ui/components/ScenePlayer.js";
+
+async function createStartedGame() {
+  const game = new Game();
+  await game.initialize();
+
+  const draft = game.getCharacterCreationDraft();
+  draft.firstName = "Alex";
+  draft.lastName = "Morgan";
+  for (const attributeId of ["endurance", "intelligence", "perception"]) {
+    draft.attributes[attributeId] += 1;
+  }
+  game.createCharacter(draft);
+
+  return game;
+}
+
+test("text-only scenes advance in order and notify completion", async () => {
+  const game = await createStartedGame();
+  let completion;
+  game.events.subscribe("scene:completed", (result) => {
+    completion = result;
+  });
+
+  const start = game.launchScene("scene_text_only");
+  assert.equal(start.success, true);
+  assert.equal(game.getSceneView().block.type, "text");
+  assert.equal(game.getSceneView().block.id, "text_start");
+
+  game.continueScene();
+  assert.equal(game.getSceneView().block.id, "text_end");
+  game.continueScene();
+
+  assert.equal(game.getSceneView().active, false);
+  assert.equal(completion.completed, true);
+  assert.equal(completion.rootSceneId, "scene_text_only");
+});
+
+test("image-only scenes support five consecutive image blocks", async () => {
+  const game = await createStartedGame();
+  game.launchScene("scene_image_sequence");
+
+  for (let index = 0; index < 5; index += 1) {
+    const view = game.getSceneView();
+    assert.equal(view.block.type, "image");
+    assert.equal(view.block.id, `image_0${index + 1}`);
+    game.continueScene();
+  }
+
+  assert.equal(game.getSceneView().active, false);
+  assert.equal(game.getSnapshot().scene.completed, true);
+});
+
+test("video-only and mixed media scenes navigate without requiring dialogue", async () => {
+  const game = await createStartedGame();
+  game.launchScene("scene_video_only");
+  assert.equal(game.getSceneView().block.type, "video");
+  assert.equal(game.getSceneView().block.controls, true);
+  game.continueScene();
+  assert.equal(game.getSceneView().active, false);
+
+  game.launchScene("scene_mixed_media");
+  assert.equal(game.getSceneView().block.type, "image");
+  game.continueScene();
+  assert.equal(game.getSceneView().block.type, "text");
+  game.continueScene();
+  assert.equal(game.getSceneView().active, false);
+});
+
+test("choices support availability, multiple decisions, and state effects", async () => {
+  const game = await createStartedGame();
+  const initialMoney = game.getSnapshot().money;
+  game.launchScene("scene_choice_test");
+  game.continueScene();
+
+  const firstView = game.getSceneView();
+  assert.equal(
+    firstView.choices.find((choice) => choice.id === "choice_ask").available,
+    true,
+  );
+  assert.equal(
+    firstView.choices.find((choice) => choice.id === "choice_locked").available,
+    false,
+  );
+
+  const rejected = game.chooseSceneOption("choice_locked");
+  assert.equal(rejected.success, false);
+  assert.equal(game.getSceneView().block.id, "choice_first");
+
+  game.chooseSceneOption("choice_ask");
+  let state = game.getSnapshot();
+  assert.equal(state.money, initialMoney + 10);
+  assert.equal(state.player.attributes.perception, 7);
+  assert.equal(state.storyFlags.flag_scene_asked, true);
+  assert.equal(state.scene.variables.approach, "question");
+
+  game.continueScene();
+  assert.equal(game.getSceneView().block.id, "choice_second");
+  game.chooseSceneOption("choice_follow_up");
+  assert.equal(game.getSceneView().block.id, "choice_follow_up_end");
+  game.continueScene();
+  state = game.getSnapshot();
+  assert.equal(state.scene.active, false);
+  assert.equal(state.scene.choices.length, 2);
+});
+
+test("condition blocks evaluate attributes and jumps can target another scene", async () => {
+  const game = await createStartedGame();
+  game.launchScene("scene_condition_test");
+  assert.equal(game.getSceneView().block.id, "condition_success");
+  game.continueScene();
+  assert.equal(game.getSceneView().active, false);
+
+  game.applyEffects([
+    {
+      type: "attribute",
+      target: "perception",
+      value: -5,
+      duration: { type: "permanent" },
+    },
+  ]);
+  game.launchScene("scene_condition_test");
+  assert.equal(game.getSceneView().block.id, "condition_otherwise");
+  game.continueScene();
+  assert.equal(game.getSceneView().active, false);
+
+  game.launchScene("scene_local_jump_test");
+  game.continueScene();
+  assert.equal(game.getSceneView().block.id, "local_jump_target");
+  game.continueScene();
+
+  game.launchScene("scene_jump_test");
+  game.continueScene();
+  const jumpedView = game.getSceneView();
+  assert.equal(jumpedView.scene.id, "scene_mixed_media");
+  assert.equal(jumpedView.block.id, "mixed_text");
+  game.continueScene();
+
+  const finalState = game.getSnapshot().scene;
+  assert.equal(finalState.active, false);
+  assert.equal(finalState.completed, true);
+  assert.equal(finalState.rootSceneId, "scene_jump_test");
+  assert.equal(finalState.sceneId, "scene_mixed_media");
+});
+
+test("scene navigation detects automatic loops without leaving a scene active", async () => {
+  const game = await createStartedGame();
+  game.content.getCollection("scenes").push({
+    id: "scene_loop_test",
+    blocks: [
+      {
+        id: "loop",
+        type: "jump",
+        destination: { blockId: "loop" },
+      },
+    ],
+  });
+
+  const result = game.launchScene("scene_loop_test");
+  assert.equal(result.success, true);
+  assert.equal(result.completed, false);
+  assert.equal(game.getSnapshot().scene.active, false);
+  assert.match(game.getSnapshot().scene.error, /automatic loop/);
+});
+
+test("invalid scene definitions are rejected during content validation", () => {
+  const registry = new ContentRegistry();
+  const invalidScenes = [
+    { id: "scene_missing_asset", blocks: [{ id: "image", type: "image" }] },
+    {
+      id: "scene_duplicate_blocks",
+      blocks: [
+        { id: "same", type: "text", content: "One" },
+        { id: "same", type: "text", content: "Two" },
+      ],
+    },
+  ];
+
+  for (const invalidScene of invalidScenes) {
+    assert.throws(
+      () => registry.validateScenes([invalidScene]),
+      /scene|block|asset/i,
+    );
+  }
+
+  assert.doesNotThrow(() => registry.validateScenes(scenes));
+});
+
+test("activity scenes defer and apply activity effects once after completion", async () => {
+  const game = await createStartedGame();
+  game.selectMainActivity("activity_stay_home");
+  const initial = game.getSnapshot();
+
+  const start = game.performSubActivity("sub_activity_take_shower");
+  assert.equal(start.sceneStarted, true);
+  assert.equal(game.getSnapshot().activity.pendingSubActivityId, "sub_activity_take_shower");
+  assert.equal(game.getSnapshot().time.minutesConsumed, initial.time.minutesConsumed);
+  assert.equal(game.getSnapshot().player.hygiene, initial.player.hygiene);
+
+  const concurrentAction = game.performSubActivity(
+    "sub_activity_prepare_breakfast",
+  );
+  assert.equal(concurrentAction.success, false);
+  assert.equal(game.getSnapshot().time.minutesConsumed, 0);
+
+  game.continueScene();
+  game.chooseSceneOption("shower_hurry");
+  game.continueScene();
+  game.continueScene();
+
+  const completed = game.getSnapshot();
+  assert.equal(completed.scene.active, false);
+  assert.equal(completed.activity.pendingSubActivityId, null);
+  assert.equal(completed.time.minutesConsumed, 30);
+  assert.equal(completed.player.hygiene, 95);
+  assert.equal(completed.player.energy, undefined);
+  assert.equal(completed.player.mood, initial.player.mood);
+});
+
+test("activity scenes expose Pass Time as a persistent scene action", async () => {
+  const game = await createStartedGame();
+  game.selectMainActivity("activity_stay_home");
+  game.performSubActivity("sub_activity_take_shower");
+  let passTimeHandler;
+  const root = {
+    innerHTML: "",
+    querySelector(selector) {
+      if (selector === '[data-scene-action="pass-time"]') {
+        return {
+          addEventListener(_event, handler) {
+            passTimeHandler = handler;
+          },
+        };
+      }
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+  };
+  let passTimeCalls = 0;
+  const player = new ScenePlayer({
+    root,
+    onContinue() {},
+    onChoose() {},
+    onPassTime() {
+      passTimeCalls += 1;
+    },
+  });
+
+  player.render(game.getSceneView(), null, true);
+  assert.match(root.innerHTML, /data-scene-action="pass-time"/);
+  passTimeHandler();
+  assert.equal(passTimeCalls, 1);
+});

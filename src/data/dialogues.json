@@ -1,0 +1,327 @@
+[
+  {
+    "id": "dialogue_emil_friendly",
+    "npcId": "npc_emil_reyes",
+    "title": "A Friendly Chat",
+    "repeatable": true,
+    "initialVariables": {},
+    "nodes": [
+      {
+        "id": "opening",
+        "type": "condition",
+        "condition": {
+          "path": "dialogue.variables.conversationCount",
+          "operator": "gt",
+          "value": 0
+        },
+        "trueNext": "welcome_back",
+        "falseNext": "first_meeting"
+      },
+      {
+        "id": "first_meeting",
+        "type": "text",
+        "speaker": "npc",
+        "text": "Hey there. I'm Emil. It's nice to meet someone who appreciates a good tomato.",
+        "next": "responses"
+      },
+      {
+        "id": "welcome_back",
+        "type": "text",
+        "speaker": "npc",
+        "text": "Good to see you again. How has your week been treating you?",
+        "next": "responses"
+      },
+      {
+        "id": "responses",
+        "type": "choice",
+        "choices": [
+          {
+            "id": "ask_about_market",
+            "text": "Ask how the market is going",
+            "responseText": "How have things been going at the market?",
+            "destination": "market_reply",
+            "once": true,
+            "relationshipChanges": {
+              "affinity": 2,
+              "trust": 1
+            }
+          },
+          {
+            "id": "make_a_joke",
+            "text": "Make a light joke",
+            "responseText": "I hear your tomatoes have started asking for better working hours.",
+            "destination": "joke_reply"
+          },
+          {
+            "id": "say_goodbye",
+            "text": "End the conversation",
+            "destination": "goodbye"
+          }
+        ]
+      },
+      {
+        "id": "market_reply",
+        "type": "text",
+        "speaker": "npc",
+        "text": "Busy, but in a good way. The regulars make the early mornings worthwhile.",
+        "next": "closing"
+      },
+      {
+        "id": "joke_reply",
+        "type": "text",
+        "speaker": "npc",
+        "text": "If they do, I'll tell them to speak to management. That's me, apparently.",
+        "next": "closing"
+      },
+      {
+        "id": "closing",
+        "type": "text",
+        "speaker": "npc",
+        "text": "Enjoy the rest of your day. I'll probably see you around.",
+        "next": "goodbye"
+      },
+      {
+        "id": "goodbye",
+        "type": "end",
+        "text": "You wrap up the conversation."
+      }
+    ],
+    "startNodeId": "opening"
+  },
+  {
+    "id": "dialogue_maya_professional",
+    "npcId": "npc_maya_chen",
+    "title": "A Professional Conversation",
+    "repeatable": true,
+    "nodes": [
+      {
+        "id": "opening",
+        "type": "text",
+        "speaker": "npc",
+        "text": "Maya gives you a brief nod. \"What can I do for you?\"",
+        "next": "responses"
+      },
+      {
+        "id": "responses",
+        "type": "choice",
+        "choices": [
+          {
+            "id": "ask_about_work",
+            "text": "Ask about her current work",
+            "responseText": "How is the current case progressing?",
+            "destination": "check_intro",
+            "once": true,
+            "relationshipChanges": {
+              "respect": 1
+            }
+          },
+          {
+            "id": "ask_for_advice",
+            "text": "Ask for professional advice",
+            "responseText": "What helps you stay focused when a case gets complicated?",
+            "destination": "advice"
+          },
+          {
+            "id": "say_goodbye",
+            "text": "End the conversation",
+            "destination": "goodbye"
+          }
+        ]
+      },
+      {
+        "id": "check_intro",
+        "type": "text",
+        "speaker": "npc",
+        "text": "Maya pauses before answering, watching how you approach the question.",
+        "next": "observation_check"
+      },
+      {
+        "id": "observation_check",
+        "type": "check",
+        "prompt": "Try to read Maya's reaction.",
+        "check": {
+          "attributeId": "perception",
+          "skillId": "observation",
+          "difficulty": 35,
+          "explanation": "Notice the details in Maya's response.",
+          "successNext": "check_success_effect",
+          "failureNext": "check_failure"
+        }
+      },
+      {
+        "id": "check_success_effect",
+        "type": "effect",
+        "effects": [
+          {
+            "type": "relationship",
+            "target": {
+              "characterId": "npc_maya_chen",
+              "metric": "trust"
+            },
+            "value": 1
+          }
+        ],
+        "next": "check_success"
+      },
+      {
+        "id": "check_success",
+        "type": "text",
+        "speaker": "npc",
+        "text": "Maya notices your attention to detail. \"That's a fair question. I can share what I know once the report is cleared.\"",
+        "next": "goodbye"
+      },
+      {
+        "id": "check_failure",
+        "type": "text",
+        "speaker": "npc",
+        "text": "Maya keeps her answer brief. \"It's still being reviewed. I'll let you know when I can say more.\"",
+        "next": "goodbye"
+      },
+      {
+        "id": "advice",
+        "type": "text",
+        "speaker": "npc",
+        "text": "\"Slow down, check your assumptions, and keep your notes organized,\" Maya says. \"The basics matter.\"",
+        "next": "goodbye"
+      },
+      {
+        "id": "goodbye",
+        "type": "end",
+        "text": "You thank Maya and return to what you were doing."
+      }
+    ],
+    "startNodeId": "opening"
+  },
+  {
+    "id": "dialogue_lena_personal",
+    "npcId": "npc_lena_brooks",
+    "title": "A Conversation with Lena",
+    "repeatable": true,
+    "nodes": [
+      {
+        "id": "opening",
+        "type": "condition",
+        "condition": {
+          "path": "dialogue.variables.conversationCount",
+          "operator": "gt",
+          "value": 0
+        },
+        "trueNext": "returning",
+        "falseNext": "first_meeting"
+      },
+      {
+        "id": "first_meeting",
+        "type": "text",
+        "speaker": "npc",
+        "text": "Lena looks up from her sketchbook. \"Hi. I don't think we've met yet.\"",
+        "next": "responses"
+      },
+      {
+        "id": "returning",
+        "type": "text",
+        "speaker": "npc",
+        "text": "\"Hello again,\" Lena says, closing her sketchbook. \"What have you been up to?\"",
+        "next": "responses"
+      },
+      {
+        "id": "responses",
+        "type": "choice",
+        "choices": [
+          {
+            "id": "ask_about_art",
+            "text": "Ask about her illustration work",
+            "responseText": "What are you working on at the moment?",
+            "destination": "art_reply",
+            "once": true
+          },
+          {
+            "id": "share_a_story",
+            "text": "Share a small story from your day",
+            "responseText": "Tell her about something that made you smile today.",
+            "destination": "personal_reply",
+            "requirements": [
+              {
+                "path": "relationships.npc_lena_brooks.affinity",
+                "operator": "gte",
+                "value": 10
+              }
+            ],
+            "relationshipChanges": {
+              "affinity": 1
+            }
+          },
+          {
+            "id": "say_goodbye",
+            "text": "End the conversation",
+            "destination": "goodbye"
+          }
+        ]
+      },
+      {
+        "id": "art_reply",
+        "type": "text",
+        "speaker": "npc",
+        "text": "\"A set of illustrations for a neighborhood bakery,\" Lena says. \"I'm trying to make the bread look more dramatic than it is.\"",
+        "next": "goodbye"
+      },
+      {
+        "id": "personal_reply",
+        "type": "text",
+        "speaker": "npc",
+        "text": "Lena smiles. \"I like that. Small things tend to be the ones worth keeping.\"",
+        "next": "goodbye"
+      },
+      {
+        "id": "goodbye",
+        "type": "end",
+        "text": "Lena gives you a friendly wave as you part ways."
+      }
+    ],
+    "startNodeId": "opening"
+  },
+  {
+    "id": "dialogue_generic_greeting",
+    "npcId": "*",
+    "title": "A Brief Greeting",
+    "repeatable": true,
+    "nodes": [
+      {
+        "id": "opening",
+        "type": "text",
+        "speaker": "npc",
+        "text": "The person gives you a polite nod. \"Hello. I don't think we've met.\"",
+        "next": "responses"
+      },
+      {
+        "id": "responses",
+        "type": "choice",
+        "choices": [
+          {
+            "id": "introduce_yourself",
+            "text": "Introduce yourself",
+            "responseText": "Introduce yourself and exchange a greeting.",
+            "destination": "friendly_reply"
+          },
+          {
+            "id": "leave_politely",
+            "text": "Wish them well and leave",
+            "destination": "goodbye"
+          }
+        ]
+      },
+      {
+        "id": "friendly_reply",
+        "type": "text",
+        "speaker": "npc",
+        "text": "\"It's nice to meet you,\" they say. You exchange a few friendly words.",
+        "next": "goodbye"
+      },
+      {
+        "id": "goodbye",
+        "type": "end",
+        "text": "You return to your activity."
+      }
+    ],
+    "startNodeId": "opening"
+  }
+]

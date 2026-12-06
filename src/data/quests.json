@@ -1,0 +1,272 @@
+[
+  {
+    "id": "quest_personal_routine",
+    "title": "A Little Time for Yourself",
+    "description": "Make room for a small, restorative routine.",
+    "category": "personal",
+    "priority": 2,
+    "startingConditions": [],
+    "allowAbandon": true,
+    "objectives": [
+      {
+        "id": "prepare_breakfast",
+        "title": "Prepare breakfast",
+        "description": "Make a simple breakfast at home.",
+        "stageId": "routine",
+        "eventType": "activity.completed",
+        "match": { "subActivityId": "sub_activity_prepare_breakfast" }
+      },
+      {
+        "id": "read_something",
+        "title": "Spend a little time reading",
+        "description": "Read at home after breakfast.",
+        "stageId": "routine",
+        "eventType": "activity.completed",
+        "match": { "subActivityId": "sub_activity_read_book" }
+      },
+      {
+        "id": "optional_visit",
+        "title": "Optional: visit the Riverside Bar",
+        "description": "Stop by the neighborhood bar.",
+        "stageId": "routine",
+        "eventType": "location.visited",
+        "match": { "locationId": "location_riverside_bar" },
+        "optional": true
+      }
+    ],
+    "stages": [
+      {
+        "id": "routine",
+        "title": "A restorative routine",
+        "objectiveMode": "sequential",
+        "objectiveIds": [
+          "prepare_breakfast",
+          "read_something",
+          "optional_visit"
+        ]
+      }
+    ],
+    "completionConditions": [],
+    "failureConditions": [],
+    "rewards": [
+      { "type": "item", "target": "item_personal_notebook", "value": 1 }
+    ],
+    "consequences": [],
+    "associatedLocations": ["location_apartment", "location_riverside_bar"],
+    "tags": ["personal", "optional"]
+  },
+  {
+    "id": "quest_professional_report",
+    "title": "The Follow-Up Report",
+    "description": "Maya asked you to complete a routine follow-up before the next review.",
+    "category": "professional",
+    "priority": 1,
+    "startingConditions": [],
+    "startTriggers": [
+      {
+        "eventType": "dialogue.choice-selected",
+        "match": {
+          "dialogueId": "dialogue_maya_professional",
+          "choiceId": "ask_about_work"
+        }
+      }
+    ],
+    "allowAbandon": true,
+    "deadline": { "durationPeriods": 8 },
+    "objectives": [
+      {
+        "id": "complete_shift",
+        "title": "Complete a work shift",
+        "description": "Finish a shift at the police station.",
+        "stageId": "report",
+        "eventType": "activity.completed",
+        "match": { "subActivityId": "sub_activity_work_shift" }
+      }
+    ],
+    "stages": [
+      {
+        "id": "report",
+        "title": "Prepare the follow-up",
+        "objectiveIds": ["complete_shift"],
+        "unlockQuestIds": ["quest_optional_observation"]
+      }
+    ],
+    "completionConditions": [],
+    "failureConditions": [],
+    "rewards": [
+      { "type": "money", "target": "money", "value": 25 },
+      { "type": "story_flag", "target": "maya_report_completed", "value": true }
+    ],
+    "consequences": [
+      {
+        "type": "relationship",
+        "target": { "characterId": "npc_maya_chen", "metric": "respect" },
+        "value": -2
+      }
+    ],
+    "associatedNpcIds": ["npc_maya_chen"],
+    "associatedLocations": ["location_police_station"],
+    "tags": ["work", "follow-up"]
+  },
+  {
+    "id": "quest_social_lena",
+    "title": "Getting to Know Lena",
+    "description": "Take the opportunity to get to know Lena at your own pace.",
+    "category": "social",
+    "priority": 2,
+    "startingConditions": [],
+    "allowAbandon": true,
+    "deadline": { "durationPeriods": 16, "pauseWhileSuspended": true },
+    "objectives": [
+      {
+        "id": "meet_lena",
+        "title": "Start a conversation with Lena",
+        "description": "Talk with Lena when you are both at the same place.",
+        "stageId": "meet",
+        "eventType": "dialogue.started",
+        "match": { "npcId": "npc_lena_brooks" }
+      },
+      {
+        "id": "choose_approach",
+        "title": "Choose how to continue",
+        "description": "Choose a response during your conversation.",
+        "stageId": "approach",
+        "eventType": "dialogue.choice-selected",
+        "match": { "dialogueId": "dialogue_lena_personal" },
+        "recordDecision": { "key": "approach", "from": "choiceId" },
+        "setVariable": { "key": "last_approach", "from": "choiceId" }
+      },
+      {
+        "id": "open_conversation",
+        "title": "Continue with an open approach",
+        "description": "Make time for another conversation with Lena.",
+        "stageId": "open",
+        "eventType": "dialogue.started",
+        "match": { "npcId": "npc_lena_brooks" }
+      },
+      {
+        "id": "measured_conversation",
+        "title": "Continue at a measured pace",
+        "description": "Meet Lena again when it feels right.",
+        "stageId": "measured",
+        "eventType": "dialogue.started",
+        "match": { "npcId": "npc_lena_brooks" }
+      }
+    ],
+    "stages": [
+      {
+        "id": "meet",
+        "title": "Make an introduction",
+        "objectiveIds": ["meet_lena"],
+        "nextStageId": "approach"
+      },
+      {
+        "id": "approach",
+        "title": "Choose your approach",
+        "objectiveIds": ["choose_approach"],
+        "branches": [
+          {
+            "id": "open",
+            "conditions": [
+              {
+                "path": "questProgress.quests.quest_social_lena.decisions.approach",
+                "operator": "eq",
+                "value": "share_a_story"
+              }
+            ],
+            "nextStageId": "open"
+          },
+          {
+            "id": "measured",
+            "conditions": [
+              {
+                "path": "questProgress.quests.quest_social_lena.decisions.approach",
+                "operator": "eq",
+                "value": "ask_about_art"
+              }
+            ],
+            "nextStageId": "measured"
+          }
+        ]
+      },
+      {
+        "id": "open",
+        "title": "Build on what you shared",
+        "objectiveIds": ["open_conversation"]
+      },
+      {
+        "id": "measured",
+        "title": "Let the connection grow",
+        "objectiveIds": ["measured_conversation"]
+      }
+    ],
+    "completionConditions": [],
+    "failureConditions": [],
+    "rewards": [],
+    "consequences": [
+      {
+        "type": "relationship",
+        "target": { "characterId": "npc_lena_brooks", "metric": "affinity" },
+        "value": -1
+      }
+    ],
+    "associatedNpcIds": ["npc_lena_brooks"],
+    "associatedLocations": ["location_riverside_bar"],
+    "tags": ["social", "optional"]
+  },
+  {
+    "id": "quest_optional_observation",
+    "title": "A Curious Detail",
+    "description": "Take a closer look around the neighborhood if you feel like it.",
+    "category": "optional",
+    "priority": 3,
+    "startingConditions": [
+      {
+        "path": "storyFlags.maya_report_completed",
+        "operator": "eq",
+        "value": true
+      }
+    ],
+    "allowAbandon": true,
+    "objectives": [
+      {
+        "id": "visit_market",
+        "title": "Visit the harbor market",
+        "description": "Spend some time at the harbor market.",
+        "stageId": "market",
+        "eventType": "location.visited",
+        "match": { "locationId": "location_harbor_market" },
+        "requiredCount": 2
+      },
+      {
+        "id": "hidden_observation",
+        "title": "Notice an interesting detail",
+        "description": "Practice observation while at the market.",
+        "stageId": "market",
+        "eventType": "skill-check.resolved",
+        "match": { "skillId": "observation" },
+        "hidden": true,
+        "revealWhen": [
+          {
+            "path": "questProgress.quests.quest_optional_observation.objectives.visit_market.completed",
+            "operator": "eq",
+            "value": true
+          }
+        ]
+      }
+    ],
+    "stages": [
+      {
+        "id": "market",
+        "title": "At the harbor market",
+        "objectiveIds": ["visit_market", "hidden_observation"]
+      }
+    ],
+    "completionConditions": [],
+    "failureConditions": [],
+    "rewards": [],
+    "consequences": [],
+    "associatedLocations": ["location_harbor_market"],
+    "tags": ["optional", "observation"]
+  }
+]

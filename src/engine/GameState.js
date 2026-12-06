@@ -1,0 +1,385 @@
+export class GameState {
+  constructor() {
+    this.state = {
+      player: null,
+      time: {
+        day: 1,
+        periodIndex: 0,
+        periodName: "Morning",
+        periodDurationMinutes: 0,
+        minutesConsumed: 0,
+        minutesRemaining: 0,
+        date: {
+          year: 2024,
+          month: 1,
+          dayOfMonth: 1,
+        },
+        weekdayIndex: 0,
+        weekdayName: "Monday",
+      },
+      location: "location_apartment",
+      money: 250,
+      activity: {
+        mainActivityId: null,
+        isFinished: false,
+        pendingSubActivityId: null,
+      },
+      activityPresence: null,
+      scene: {
+        sceneId: null,
+        blockId: null,
+        choices: [],
+        variables: {},
+        active: false,
+        completed: false,
+        source: null,
+        stepCount: 0,
+        lastCheckResult: null,
+      },
+      dialogue: {
+        active: false,
+        npcId: null,
+        dialogueId: null,
+        currentNodeId: null,
+        previousChoices: [],
+        variables: {},
+        flags: {},
+        history: [],
+        lastResponseText: null,
+        startedAt: null,
+      },
+      inventory: {},
+      influences: {},
+      nextInfluenceSequence: 1,
+      relationships: {},
+      relationshipBases: {},
+      npcStates: {},
+      relationshipStatuses: {},
+      relationshipHistory: [],
+      questProgress: {
+        quests: {},
+        unlockedQuestIds: [],
+        lastProcessedEventSequence: 0,
+        pendingTriggers: [],
+      },
+      nextDomainEventSequence: 1,
+      storyFlags: {},
+      gameVariables: {},
+      activeEffects: [],
+      nextEffectSequence: 1,
+    };
+  }
+
+  getSnapshot() {
+    return structuredClone(this.state);
+  }
+
+  restoreSnapshot(snapshot) {
+    this.state = structuredClone(snapshot);
+  }
+
+  createPlayer(player) {
+    const hygiene = Number.isFinite(player.hygiene) ? player.hygiene : 70;
+    const mood = Number.isFinite(player.mood) ? player.mood : 50;
+    const attributes = structuredClone(player.attributes ?? {});
+    const skills = structuredClone(player.skills ?? {});
+    const {
+      health: _health,
+      maxHealth: _maxHealth,
+      energy: _energy,
+      maxEnergy: _maxEnergy,
+      ...playerFields
+    } = player;
+
+    this.state.player = {
+      ...playerFields,
+      hygiene,
+      mood,
+      baseStats: { hygiene, mood },
+      baseAttributes: structuredClone(attributes),
+      attributes,
+      baseSkills: structuredClone(skills),
+      skills,
+      appearance: structuredClone(
+        player.appearance ?? {
+          profileId: "default",
+          characteristics: {},
+          flags: {},
+        },
+      ),
+    };
+    this.state.location = "location_apartment";
+  }
+
+  updatePlayerAppearance(appearance) {
+    if (
+      !this.state.player ||
+      !appearance ||
+      typeof appearance !== "object" ||
+      Array.isArray(appearance)
+    ) {
+      throw new Error("A player and valid appearance profile are required.");
+    }
+    this.state.player.appearance = structuredClone(appearance);
+  }
+
+  updateTime(timeSnapshot) {
+    this.state.time = {
+      day: timeSnapshot.day,
+      periodIndex: timeSnapshot.periodIndex,
+      periodName: timeSnapshot.periodName,
+      periodDurationMinutes: timeSnapshot.periodDurationMinutes,
+      minutesConsumed: timeSnapshot.minutesConsumed,
+      minutesRemaining: timeSnapshot.minutesRemaining,
+      date: { ...timeSnapshot.date },
+      weekdayIndex: timeSnapshot.weekdayIndex,
+      weekdayName: timeSnapshot.weekdayName,
+    };
+  }
+
+  setLocation(locationId) {
+    if (typeof locationId !== "string" || locationId.length === 0) {
+      throw new Error("A valid location ID is required.");
+    }
+
+    this.state.location = locationId;
+  }
+
+  selectMainActivity(activityId) {
+    if (this.state.activity.mainActivityId) {
+      throw new Error("A main activity is already selected for this period.");
+    }
+
+    this.state.activity = {
+      mainActivityId: activityId,
+      isFinished: false,
+      pendingSubActivityId: null,
+    };
+    this.state.activityPresence = null;
+  }
+
+  setActivityPresence(presence) {
+    if (
+      !presence ||
+      typeof presence !== "object" ||
+      presence.mainActivityId !== this.state.activity.mainActivityId
+    ) {
+      throw new Error("Activity presence must match the selected main activity.");
+    }
+    this.state.activityPresence = structuredClone(presence);
+  }
+
+  markActivityCompleted() {
+    if (!this.state.activity.mainActivityId) {
+      throw new Error("There is no main activity to complete.");
+    }
+
+    this.state.activity.isFinished = true;
+  }
+
+  resetPeriodActivity() {
+    this.state.activity = {
+      mainActivityId: null,
+      isFinished: false,
+      pendingSubActivityId: null,
+    };
+    this.state.activityPresence = null;
+  }
+
+  setPendingSubActivity(subActivityId) {
+    if (!this.state.activity.mainActivityId) {
+      throw new Error("A main activity is required before starting a sub-activity.");
+    }
+
+    this.state.activity.pendingSubActivityId = subActivityId;
+  }
+
+  clearPendingSubActivity() {
+    this.state.activity.pendingSubActivityId = null;
+  }
+
+  updateScene(sceneState) {
+    this.state.scene = structuredClone(sceneState);
+  }
+
+  updateDialogue(dialogueState) {
+    if (
+      !dialogueState ||
+      typeof dialogueState !== "object" ||
+      Array.isArray(dialogueState)
+    ) {
+      throw new Error("Dialogue state must be stored as an object.");
+    }
+    this.state.dialogue = structuredClone(dialogueState);
+  }
+
+  updateQuestProgress(questProgress) {
+    if (
+      !questProgress ||
+      typeof questProgress !== "object" ||
+      Array.isArray(questProgress)
+    ) {
+      throw new Error("Quest progress must be stored as an object.");
+    }
+    this.state.questProgress = structuredClone(questProgress);
+  }
+
+  nextDomainEventId() {
+    const eventId = `domain_event_${this.state.nextDomainEventSequence}`;
+    this.state.nextDomainEventSequence += 1;
+    return eventId;
+  }
+
+  updateNpcRuntimeStates(npcStates) {
+    if (
+      !npcStates ||
+      typeof npcStates !== "object" ||
+      Array.isArray(npcStates)
+    ) {
+      throw new Error("NPC runtime states must be stored as an object.");
+    }
+    this.state.npcStates = structuredClone(npcStates);
+  }
+
+  updateRelationshipStatuses(npcId, statuses, historyEntry) {
+    if (
+      typeof npcId !== "string" ||
+      !Array.isArray(statuses) ||
+      statuses.some((status) => typeof status !== "string")
+    ) {
+      throw new Error("Relationship statuses require an NPC ID and status list.");
+    }
+    this.state.relationshipStatuses[npcId] = [...statuses];
+    if (historyEntry) {
+      this.state.relationshipHistory.push(structuredClone(historyEntry));
+    }
+  }
+
+  applyEffectState(effectState) {
+    const nextMoney = effectState.money;
+    if (!Number.isFinite(nextMoney) || nextMoney < 0) {
+      throw new Error("Money cannot be negative or invalid.");
+    }
+    if (!Array.isArray(effectState.activeEffects)) {
+      throw new Error("Active effects must be stored as an array.");
+    }
+    if (
+      !effectState.influences ||
+      typeof effectState.influences !== "object" ||
+      Array.isArray(effectState.influences) ||
+      !Number.isInteger(effectState.nextInfluenceSequence) ||
+      effectState.nextInfluenceSequence < 1
+    ) {
+      throw new Error("Influences must be stored as an object with a valid sequence.");
+    }
+    if (
+      !effectState.inventory ||
+      typeof effectState.inventory !== "object" ||
+      Array.isArray(effectState.inventory) ||
+      Object.values(effectState.inventory).some(
+        (count) => !Number.isInteger(count) || count < 0,
+      )
+    ) {
+      throw new Error("Inventory counts must be non-negative whole numbers.");
+    }
+    for (const field of ["npcStates", "relationshipStatuses"]) {
+      if (
+        !effectState[field] ||
+        typeof effectState[field] !== "object" ||
+        Array.isArray(effectState[field])
+      ) {
+        throw new Error(`${field} must be stored as an object.`);
+      }
+    }
+    if (!Array.isArray(effectState.relationshipHistory)) {
+      throw new Error("Relationship history must be stored as an array.");
+    }
+    if (
+      !Number.isInteger(effectState.nextEffectSequence) ||
+      effectState.nextEffectSequence < 1
+    ) {
+      throw new Error("The next effect sequence must be a positive integer.");
+    }
+
+    if (effectState.player) {
+      for (const field of ["mood", "hygiene"]) {
+        if (!Number.isFinite(effectState.player[field])) {
+          throw new Error(`Invalid effect-managed player value for ${field}.`);
+        }
+      }
+
+      for (const field of [
+        "baseAttributes",
+        "attributes",
+        "baseSkills",
+        "skills",
+        "baseStats",
+      ]) {
+        const values = effectState.player[field];
+        if (
+          !values ||
+          typeof values !== "object" ||
+          Array.isArray(values) ||
+          Object.values(values).some((value) => !Number.isFinite(value))
+        ) {
+          throw new Error(`Invalid effect-managed player values for ${field}.`);
+        }
+      }
+      if (
+        !effectState.player.appearance ||
+        typeof effectState.player.appearance !== "object" ||
+        Array.isArray(effectState.player.appearance)
+      ) {
+        throw new Error("A valid player appearance profile is required.");
+      }
+    }
+
+    for (const [key, value] of Object.entries(effectState.gameVariables)) {
+      if (!Number.isFinite(value)) {
+        throw new Error(`Game variable "${key}" must be numeric.`);
+      }
+    }
+    for (const [flagId, value] of Object.entries(effectState.storyFlags)) {
+      if (typeof value !== "boolean") {
+        throw new Error(`Story flag "${flagId}" must be boolean.`);
+      }
+    }
+    for (const field of ["relationshipBases", "relationships"]) {
+      for (const [characterId, relationship] of Object.entries(
+        effectState[field],
+      )) {
+        if (
+          !relationship ||
+          typeof relationship !== "object" ||
+          Array.isArray(relationship) ||
+          Object.values(relationship).some((value) => !Number.isFinite(value))
+        ) {
+          throw new Error(
+            `Relationship values for "${characterId}" must be numeric.`,
+          );
+        }
+      }
+    }
+
+    this.state.money = nextMoney;
+    this.state.inventory = structuredClone(effectState.inventory);
+    this.state.influences = structuredClone(effectState.influences);
+    this.state.nextInfluenceSequence = effectState.nextInfluenceSequence;
+    this.state.player = structuredClone(effectState.player);
+    this.state.storyFlags = structuredClone(effectState.storyFlags);
+    this.state.gameVariables = structuredClone(effectState.gameVariables);
+    this.state.relationshipBases = structuredClone(
+      effectState.relationshipBases,
+    );
+    this.state.relationships = structuredClone(effectState.relationships);
+    this.state.npcStates = structuredClone(effectState.npcStates);
+    this.state.relationshipStatuses = structuredClone(
+      effectState.relationshipStatuses,
+    );
+    this.state.relationshipHistory = structuredClone(
+      effectState.relationshipHistory,
+    );
+    this.state.activeEffects = structuredClone(effectState.activeEffects);
+    this.state.nextEffectSequence = effectState.nextEffectSequence;
+  }
+}

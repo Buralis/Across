@@ -1,0 +1,354 @@
+[
+  {
+    "id": "scene_shower_routine",
+    "title": "A Quiet Morning",
+    "startBlockId": "shower_intro",
+    "unavailableChoiceBehavior": "disable",
+    "blocks": [
+      {
+        "id": "shower_intro",
+        "type": "text",
+        "speaker": "Narration",
+        "content": "Warm water fills the small bathroom with steam. For a few minutes, the day can wait."
+      },
+      {
+        "id": "shower_choice",
+        "type": "choice",
+        "choices": [
+          {
+            "id": "shower_relax",
+            "text": "Take a moment and enjoy the warmth.",
+            "destination": { "blockId": "shower_finish" },
+            "effects": [
+              {
+                "type": "stat",
+                "target": "mood",
+                "value": 1,
+                "duration": { "type": "instant" }
+              },
+              { "type": "sceneVariable", "key": "showerApproach", "value": "relaxed" }
+            ]
+          },
+          {
+            "id": "shower_hurry",
+            "text": "Keep it brief and get ready.",
+            "destination": { "blockId": "shower_finish" },
+            "effects": [
+              { "type": "sceneVariable", "key": "showerApproach", "value": "brief" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "shower_finish",
+        "type": "text",
+        "content": "You dry off and feel a little more prepared to face the day."
+      }
+    ]
+  },
+  {
+    "id": "scene_text_only",
+    "title": "A Small Pause",
+    "blocks": [
+      {
+        "id": "text_start",
+        "type": "text",
+        "content": "The apartment is quiet. For once, nothing is demanding your attention."
+      },
+      {
+        "id": "text_end",
+        "type": "text",
+        "speaker": "Narration",
+        "presentationStyle": "thought",
+        "content": "You let the silence settle before moving on."
+      }
+    ]
+  },
+  {
+    "id": "scene_image_sequence",
+    "title": "Morning Light",
+    "blocks": [
+      {
+        "id": "image_01",
+        "type": "image",
+        "src": "assets/scenes/test/scene_frame.svg",
+        "alt": "Sunrise over distant rooftops"
+      },
+      {
+        "id": "image_02",
+        "type": "image",
+        "src": "assets/scenes/test/scene_apartment.svg",
+        "alt": "A quiet apartment interior"
+      },
+      {
+        "id": "image_03",
+        "type": "image",
+        "src": "assets/scenes/test/scene_detail.svg",
+        "alt": "Sunlight falling across a windowsill"
+      },
+      {
+        "id": "image_04",
+        "type": "image",
+        "src": "assets/scenes/test/scene_frame.svg",
+        "alt": "The city beginning to wake"
+      },
+      {
+        "id": "image_05",
+        "type": "image",
+        "src": "assets/scenes/test/scene_apartment.svg",
+        "alt": "The apartment in the early light"
+      }
+    ]
+  },
+  {
+    "id": "scene_video_only",
+    "title": "City in Motion",
+    "blocks": [
+      {
+        "id": "video_only",
+        "type": "video",
+        "src": "assets/scenes/test/scene_motion.mp4",
+        "controls": true,
+        "autoplay": false
+      }
+    ]
+  },
+  {
+    "id": "scene_mixed_media",
+    "title": "A Familiar View",
+    "blocks": [
+      {
+        "id": "mixed_image",
+        "type": "image",
+        "src": "assets/scenes/test/scene_frame.svg",
+        "alt": "The city viewed from a hillside"
+      },
+      {
+        "id": "mixed_text",
+        "type": "text",
+        "speaker": "Narration",
+        "content": "From here, the city seems almost still. A few windows catch the morning sun."
+      }
+    ]
+  },
+  {
+    "id": "scene_choice_test",
+    "title": "A Test of Choices",
+    "unavailableChoiceBehavior": "disable",
+    "blocks": [
+      {
+        "id": "choice_intro",
+        "type": "text",
+        "content": "A colleague asks whether you noticed anything unusual during the shift."
+      },
+      {
+        "id": "choice_first",
+        "type": "choice",
+        "choices": [
+          {
+            "id": "choice_ask",
+            "text": "Ask what they mean.",
+            "requirements": [
+              {
+                "path": "player.attributes.intelligence",
+                "operator": "gte",
+                "value": 5.5
+              }
+            ],
+            "destination": { "blockId": "choice_answer" },
+            "effects": [
+              {
+                "type": "money",
+                "target": "money",
+                "value": 10,
+                "duration": { "type": "instant" }
+              },
+              {
+                "type": "attribute",
+                "target": "perception",
+                "value": 1,
+                "duration": { "type": "permanent" }
+              },
+              {
+                "type": "story_flag",
+                "target": "flag_scene_asked",
+                "value": true,
+                "duration": { "type": "permanent" }
+              },
+              { "type": "sceneVariable", "key": "approach", "value": "question" }
+            ]
+          },
+          {
+            "id": "choice_leave",
+            "text": "Say nothing and leave.",
+            "destination": { "blockId": "choice_departure" },
+            "effects": [
+              { "type": "sceneVariable", "key": "approach", "value": "quiet" }
+            ]
+          },
+          {
+            "id": "choice_locked",
+            "text": "Use the restricted entrance.",
+            "unavailableReason": "You need clearance to use this entrance.",
+            "requirements": [
+              {
+                "path": "storyFlags.flag_restricted_clearance",
+                "operator": "hasFlag"
+              }
+            ],
+            "destination": { "blockId": "choice_departure" }
+          }
+        ]
+      },
+      {
+        "id": "choice_answer",
+        "type": "text",
+        "content": "They lower their voice and explain what caught their attention."
+      },
+      {
+        "id": "choice_second",
+        "type": "choice",
+        "choices": [
+          {
+            "id": "choice_follow_up",
+            "text": "Ask one more question.",
+            "destination": { "blockId": "choice_follow_up_end" }
+          },
+          {
+            "id": "choice_close",
+            "text": "Thank them and leave it there.",
+            "destination": { "blockId": "choice_departure" }
+          }
+        ]
+      },
+      {
+        "id": "choice_follow_up_end",
+        "type": "text",
+        "next": null,
+        "content": "You agree to keep an eye out and continue with the day."
+      },
+      {
+        "id": "choice_departure",
+        "type": "text",
+        "content": "You head back to your own work, leaving the conversation for another time."
+      }
+    ]
+  },
+  {
+    "id": "scene_condition_test",
+    "title": "A Moment of Observation",
+    "blocks": [
+      {
+        "id": "condition_check",
+        "type": "condition",
+        "condition": {
+          "path": "player.attributes.perception",
+          "operator": "gte",
+          "value": 5.5
+        },
+        "trueNext": { "blockId": "condition_success" },
+        "falseNext": { "blockId": "condition_otherwise" }
+      },
+      {
+        "id": "condition_success",
+        "type": "text",
+        "next": null,
+        "content": "You notice a small detail that others might have missed."
+      },
+      {
+        "id": "condition_otherwise",
+        "type": "text",
+        "next": null,
+        "content": "Nothing immediately stands out, so you decide to look again later."
+      }
+    ]
+  },
+  {
+    "id": "scene_jump_test",
+    "title": "Following a Thread",
+    "blocks": [
+      {
+        "id": "jump_intro",
+        "type": "text",
+        "content": "A note points toward another part of the city."
+      },
+      {
+        "id": "jump_to_view",
+        "type": "jump",
+        "destination": {
+          "sceneId": "scene_mixed_media",
+          "blockId": "mixed_text"
+        }
+      }
+    ]
+  },
+  {
+    "id": "scene_local_jump_test",
+    "title": "A Clue in the Margin",
+    "blocks": [
+      {
+        "id": "local_jump_intro",
+        "type": "text",
+        "content": "A handwritten note mentions a detail in the margin."
+      },
+      {
+        "id": "local_jump_redirect",
+        "type": "jump",
+        "destination": { "blockId": "local_jump_target" }
+      },
+      {
+        "id": "local_jump_skipped",
+        "type": "text",
+        "content": "This block is intentionally skipped."
+      },
+      {
+        "id": "local_jump_target",
+        "type": "text",
+        "content": "A faint mark beside the note catches your attention."
+      }
+    ]
+  },
+  {
+    "id": "scene_d100_check_demo",
+    "title": "A Closer Look",
+    "blocks": [
+      {
+        "id": "check_intro",
+        "type": "text",
+        "content": "A faint mark is almost hidden in the paper grain."
+      },
+      {
+        "id": "check_choice",
+        "type": "choice",
+        "choices": [
+          {
+            "id": "check_inspect_mark",
+            "text": "Study the mark carefully.",
+            "check": {
+              "attributeId": "perception",
+              "skillId": "observation",
+              "difficulty": 25,
+              "modifiers": [
+                { "id": "steady_light", "value": 5 }
+              ],
+              "successNext": { "blockId": "check_success" },
+              "failureNext": { "blockId": "check_failure" }
+            }
+          }
+        ]
+      },
+      {
+        "id": "check_success",
+        "type": "text",
+        "content": "You notice a second impression beneath the visible writing.",
+        "next": null
+      },
+      {
+        "id": "check_failure",
+        "type": "text",
+        "content": "The details blur together, and the faint mark remains unclear.",
+        "next": null
+      }
+    ]
+  }
+]
