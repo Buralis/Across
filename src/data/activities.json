@@ -12,22 +12,20 @@
         "sub_activity_do_pushups",
         "sub_activity_watch_television",
         "sub_activity_rest",
-        "sub_activity_practice_observation",
-        "sub_activity_pass_time"
+        "sub_activity_practice_observation"
       ],
       "requirements": {}
     },
     {
       "id": "activity_go_to_gym",
       "name": "Go to the Gym",
-      "description": "Choose a training activity at the gym.",
+      "description": "Travel to the gym and choose a training activity.",
       "locationId": "location_gym",
       "subActivityIds": [
         "sub_activity_weightlifting",
         "sub_activity_treadmill",
         "sub_activity_cycling",
-        "sub_activity_stretching",
-        "sub_activity_pass_time"
+        "sub_activity_stretching"
       ],
       "requirements": {}
     },
@@ -36,27 +34,15 @@
       "name": "Visit Riverside Bar",
       "description": "Spend the period at a neighborhood bar and see who else is around.",
       "locationId": "location_riverside_bar",
-      "availability": {
-        "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-        "periods": ["Evening"]
-      },
-      "subActivityIds": [
-        "sub_activity_pass_time"],
+      "subActivityIds": [],
       "requirements": {}
     },
     {
       "id": "activity_go_to_work",
       "name": "Go to Work",
-      "description": "Start a shift at the police station.",
+      "description": "Head to the police station for a shift.",
       "locationId": "location_police_station",
-      "availability": {
-        "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-        "periods": ["Day"]
-      },
-      "subActivityIds": [
-        "sub_activity_work_shift",
-        "sub_activity_pass_time"
-      ],
+      "subActivityIds": ["sub_activity_work_shift"],
       "requirements": {}
     },
     {
@@ -76,10 +62,6 @@
       "description": "Freshen up and improve your hygiene.",
       "sceneId": "scene_shower_routine",
       "durationMinutes": 30,
-      "availability": {
-        "days": ["*"],
-        "periods": ["*"]
-      },
       "moneyCost": 0,
       "requirements": {},
       "effects": [
@@ -96,9 +78,6 @@
       "name": "Prepare Breakfast",
       "description": "Make a simple meal and start the day at an easy pace.",
       "durationMinutes": 30,
-      "availability": {
-        "periods": ["Morning"]
-      },
       "moneyCost": 5,
       "requirements": {},
       "effects": [
@@ -115,9 +94,6 @@
       "name": "Read a Book",
       "description": "Spend some quiet time with a book.",
       "durationMinutes": 60,
-      "availability": {
-        "periods": ["Morning", "Day", "Evening", "Night"]
-      },
       "moneyCost": 0,
       "requirements": {},
       "effects": [
@@ -145,9 +121,6 @@
       "name": "Watch Television",
       "description": "Unwind with a favorite show.",
       "durationMinutes": 60,
-      "availability": {
-        "periods": ["Evening"]
-      },
       "moneyCost": 0,
       "requirements": {},
       "effects": [
@@ -230,10 +203,6 @@
       "name": "Work a Shift",
       "description": "Complete routine work and earn your shift pay.",
       "durationMinutes": 120,
-      "availability": {
-        "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-        "periods": ["Day"]
-      },
       "moneyReward": 40,
       "requirements": {},
       "effects": [

@@ -1124,3 +1124,11 @@
     flex-wrap: wrap;
   }
 }
+.sub-activity-card.is-pass-time {
+  border-style: dashed;
+  opacity: 0.85;
+}
+
+.sub-activity-card.is-pass-time:hover {
+  opacity: 1;
+}

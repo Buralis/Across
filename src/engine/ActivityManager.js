@@ -110,29 +110,49 @@ export class ActivityManager {
   getSubActivityOptions(state, time) {
     const selectedId = state.activity?.mainActivityId;
     const activity = this.getMainActivityById(selectedId);
+
     if (!activity || state.activity?.isFinished) {
       return [];
     }
 
-    return activity.subActivityIds.map((subActivityId) => {
-      const subActivity = this.getSubActivityById(subActivityId);
-      if (!subActivity) {
-        throw new Error(
-          `Activity "${activity.id}" references unknown sub-activity "${subActivityId}".`,
+    const options = activity.subActivityIds
+      .map((subActivityId) => {
+        const subActivity = this.getSubActivityById(subActivityId);
+
+        if (!subActivity) {
+          throw new Error(
+            `Activity "${activity.id}" references unknown sub-activity "${subActivityId}".`,
+          );
+        }
+
+        const validation = this.validateSubActivity(
+          activity,
+          subActivity,
+          state,
+          time,
         );
-      }
 
-      const validation = this.validateSubActivity(
-        activity,
-        subActivity,
-        state,
-        time,
-      );
+        return validation.success
+          ? { subActivity, available: true, reason: "" }
+          : null;
+      })
+      .filter(Boolean);
 
-      return validation.success
-        ? { subActivity, available: true, reason: "" }
-        : null;
-    }).filter(Boolean);
+    // Pass Time is always available as a system action.
+    options.push({
+      subActivity: {
+        id: "sub_activity_pass_time",
+        name: "Pass Time",
+        description: "Let the rest of this period go by.",
+        durationMinutes: 0,
+        moneyCost: 0,
+        moneyReward: 0,
+      },
+      available: true,
+      reason: "",
+    });
+
+    return options;
   }
 
   isAvailableBySchedule(availability, time) {
@@ -267,6 +287,28 @@ export class ActivityManager {
     const activity = this.getMainActivityById(
       state.activity?.mainActivityId,
     );
+    if (subActivityId === "sub_activity_pass_time") {
+      if (!activity || state.activity?.isFinished) {
+        return {
+          success: false,
+          message: "There is no active activity.",
+        };
+      }
+
+      return {
+        success: true,
+        subActivity: {
+          id: "sub_activity_pass_time",
+          name: "Pass Time",
+          durationMinutes: 0,
+        },
+        durationMinutes: 0,
+        sceneId: null,
+        effects: [],
+        message: "You passed time.",
+        isPassTime: true,
+      };
+    }
     if (!activity || !activity.subActivityIds.includes(subActivityId)) {
       return {
         success: false,

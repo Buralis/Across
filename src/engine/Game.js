@@ -1313,7 +1313,10 @@ export class Game {
     }
 
     const activityView = this.getActivityView();
-    const hasAvailableSubActivity = activityView.subActivities.length > 0;
+
+    const hasAvailableSubActivity = activityView.subActivities.some(
+      (option) => option.subActivity.id !== "sub_activity_pass_time",
+    );
     const hasAvailableConversation =
       activityView.npcPresence?.knownNpcs.some(
         (npc) => npc.dialogues.length > 0,
@@ -1465,7 +1468,9 @@ export class Game {
     if (!this.activityManager) {
       throw new Error("Game content must be loaded before performing activities.");
     }
-
+    if (subActivityId === "sub_activity_pass_time") {
+      return this.passTime();
+    }
     if (this.getSnapshot().scene.active) {
       return this.reportActionResult({
         success: false,

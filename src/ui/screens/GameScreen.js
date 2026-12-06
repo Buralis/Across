@@ -242,6 +242,8 @@ function renderNpcPresence(presence) {
 
 function renderSubActivity(option) {
   const subActivity = option.subActivity;
+  const isPassTime = subActivity.id === "sub_activity_pass_time";
+
   const costs = [
     subActivity.moneyCost > 0
       ? `Costs $${Number(subActivity.moneyCost).toLocaleString("en-US")}`
@@ -250,17 +252,24 @@ function renderSubActivity(option) {
       ? `Earns $${Number(subActivity.moneyReward).toLocaleString("en-US")}`
       : "",
   ].filter(Boolean);
+
   return `
-    <article class="sub-activity-card">
+    <article class="sub-activity-card ${isPassTime ? "is-pass-time" : ""}">
       <div class="sub-activity-card__topline">
-        <span class="sub-activity-card__symbol" aria-hidden="true">◌</span>
-        <span>${escapeHtml(formatDuration(subActivity.durationMinutes ?? 0))}</span>
+        <span class="sub-activity-card__symbol" aria-hidden="true">
+          ${isPassTime ? "◷" : "◌"}
+        </span>
+        <span>${isPassTime ? "End period" : escapeHtml(formatDuration(subActivity.durationMinutes ?? 0))}</span>
       </div>
+
       <h3>${escapeHtml(subActivity.name)}</h3>
       <p>${escapeHtml(subActivity.description)}</p>
+
       <div class="sub-activity-card__footer">
-        <span>${escapeHtml(costs.join(" · ") || "No cost")}</span>
-        <button type="button" data-sub-activity="${escapeHtml(subActivity.id)}">Do this</button>
+        <span>${isPassTime ? "Skip remaining time" : escapeHtml(costs.join(" · ") || "No cost")}</span>
+        <button type="button" data-sub-activity="${escapeHtml(subActivity.id)}">
+          ${isPassTime ? "Pass Time" : "Do this"}
+        </button>
       </div>
     </article>
   `;
