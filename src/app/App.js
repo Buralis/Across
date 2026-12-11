@@ -31,7 +31,8 @@ export class App {
     this.characterDraft = null;
     this.gameSection = "home";
     this.gameMessage = null;
-    this.questNotice = null;
+    this.notifications = [];
+    this.notificationSequence = 0;
     this.relationshipFeedback = null;
     this.sceneMessage = null;
     this.saveLoadMessage = null;
@@ -53,11 +54,26 @@ export class App {
       ({ objectiveTitle }) => {
         if (!objectiveTitle) return;
 
-        this.questNotice = `Objective completed: ${objectiveTitle}`;
+        const notification = {
+          id: ++this.notificationSequence,
+          message: `Objective completed: ${objectiveTitle}`,
+        };
+
+        this.notifications.push(notification);
 
         if (this.screen === "game") {
           this.renderGameScreen();
         }
+
+        setTimeout(() => {
+          this.notifications = this.notifications.filter(
+            (item) => item.id !== notification.id,
+          );
+
+          this.root
+            .querySelector(`[data-toast-id="${notification.id}"]`)
+            ?.remove();
+        }, 5000);
       },
     );
     this.game.events.subscribe("game:domain-event", (event) => {
@@ -446,7 +462,7 @@ export class App {
       this.game.getQuestJournalView(),
       this.game.getInfluenceView(),
       this.game.getPortraitView(),
-      this.questNotice,
+      this.notifications,
       this.relationshipFeedback,
     );
 

@@ -195,6 +195,27 @@ function renderPeriodProgress(state) {
   `;
 }
 
+function renderQuestNotifications(notifications = []) {
+  if (!notifications.length) return "";
+
+  return `
+    <div class="toast-stack" aria-live="polite" aria-relevant="additions">
+      ${notifications.map((notification) => `
+        <div
+          class="toast-notification"
+          data-toast-id="${notification.id}"
+          role="status"
+        >
+          <span class="toast-notification__icon" aria-hidden="true">✓</span>
+          <span class="toast-notification__message">
+            ${escapeHtml(notification.message)}
+          </span>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
 function renderNpcPresence(presence) {
   if (!presence) return "";
   const people = [
@@ -464,7 +485,7 @@ export function renderGameScreen(
   questView = [],
   influences = [],
   portrait = null,
-  questNotice = null,
+  notifications = [],
   relationshipFeedback = null,
 ) {
   const panel = activePanel === "home" ? "activities" : activePanel;
@@ -496,7 +517,7 @@ export function renderGameScreen(
           </div>
         </header>
         ${renderNotice(relationshipFeedback, "relationship-feedback")}
-        ${renderNotice(questNotice, "quest-toast")}
+        ${renderQuestNotifications(notifications)}        
         ${renderNotice(notice)}
         <div class="life-game__content" aria-label="Game content">
           ${renderMainContent(state, panel, activityView, questView)}
