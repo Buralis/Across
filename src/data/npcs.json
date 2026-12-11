@@ -40,6 +40,13 @@
     "availability": {
       "schedule": "not_configured"
     },
+    "portraits": {
+      "conversation": {
+        "default": {
+          "normal": "assets/characters/maya_chen/normal.png"
+        }
+      }
+    },
     "presence": {
       "locations": {
         "location_police_station": {

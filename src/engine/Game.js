@@ -15,6 +15,7 @@ import { RelationshipManager } from "../systems/RelationshipManager.js";
 import { NPCPresenceManager } from "../systems/NPCPresenceManager.js";
 import { QuestManager } from "../systems/QuestManager.js";
 import { PortraitManager } from "../systems/PortraitManager.js";
+import { NpcPortraitManager  } from "../systems/NpcPortraitManager.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -87,6 +88,7 @@ export class Game {
     this.dialogueManager = null;
     this.questManager = null;
     this.portraitManager = null;
+    this.npcPortraitManager = null;
     this.events.subscribe("effect:applied", (entry) => {
       const effect = entry.effect;
       this.emitDomainEvent("effect.applied", {
@@ -231,6 +233,9 @@ export class Game {
       scheduleTrigger: (trigger) => this.scheduleQuestTrigger(trigger),
     });
     this.portraitManager = new PortraitManager({
+      contentRegistry: this.content,
+    });
+    this.npcPortraitManager = new NpcPortraitManager({
       contentRegistry: this.content,
     });
     const initializedState = this.npcManager.reconcileSnapshot(
@@ -1790,10 +1795,34 @@ this.portraitManager.validateAppearance(player.appearance);
   }
 
   getDialogueView() {
-    if (!this.dialogueManager) {
+    if (!this.dialogueManager || !this.npcPortraitManager) {
       throw new Error("Game content must be loaded before requesting dialogue.");
     }
-    return this.dialogueManager.getView();
+
+    const view = this.dialogueManager.getView();
+
+    if (!view.active || !view.npc) {
+      return view;
+    }
+
+    const state = this.getSnapshot();
+    const isKnown = state.npcStates?.[view.npc.id]?.known === true;
+
+    const portrait = isKnown
+      ? this.npcPortraitManager.getConversationPortrait(view.npc.id, {
+          locationId: state.location,
+          periodId: state.time.periodName?.toLowerCase() ?? null,
+          expression: view.npc.expression,
+        })
+      : null;
+
+    return {
+      ...view,
+      npc: {
+        ...view.npc,
+        portrait,
+      },
+    };
   }
 
   startConversation(npcId, dialogueId) {

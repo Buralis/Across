@@ -3,6 +3,7 @@ import { ConditionEvaluator } from "./ConditionEvaluator.js";
 const EMPTY_DIALOGUE_STATE = {
   active: false,
   npcId: null,
+  expression: "normal",
   dialogueId: null,
   currentNodeId: null,
   previousChoices: [],
@@ -162,6 +163,7 @@ export class DialogueManager {
       ...previousState,
       active: true,
       npcId,
+      expression: "normal",
       dialogueId: definition.id,
       currentNodeId: definition.startNodeId,
       previousChoices: [],
@@ -188,6 +190,22 @@ export class DialogueManager {
       });
     }
     return result;
+  }
+
+  setExpression(expression) {
+    if (!this.state.active) {
+      return false;
+    }
+
+    if (typeof expression !== "string" || expression.trim().length === 0) {
+      return false;
+    }
+
+    this.updateDialogueState({
+      expression,
+    });
+
+    return true;
   }
 
   startConversationAtUnknownSlot(slot) {
@@ -367,6 +385,7 @@ export class DialogueManager {
             ? `${npcDefinition.firstName} ${npcDefinition.lastName}`
             : "Someone unfamiliar",
         portrait: isKnown ? npcDefinition?.portrait ?? null : null,
+        expression: dialogueState.expression ?? "normal",
       },
       lastResponseText: dialogueState.lastResponseText,
       previousChoices: structuredClone(dialogueState.previousChoices),
