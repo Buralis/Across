@@ -100,12 +100,6 @@ export function renderPlayerSidebar(
 ) {
   const player = state.player ?? {};
   const attributes = player.attributes ?? {};
-  const locationName =
-    locations.find((location) => location.id === state.location)?.name ??
-    state.location ??
-    "Unknown";
-  const { date, weekdayName, periodName } = state.time;
-  const dateLabel = `${weekdayName}, ${MONTHS[(date?.month ?? 1) - 1]} ${date?.dayOfMonth ?? 1}`;
 
   return `
     <aside class="player-sidebar" aria-label="Player">
@@ -164,13 +158,6 @@ export function renderPlayerSidebar(
               </ul>`
             : '<p class="player-influences__empty">No notable influences</p>'
         }
-      </section>
-
-      <section class="player-time-location" aria-label="Current time and location">
-        <span class="player-sidebar__label">RIGHT NOW</span>
-        <strong>${escapeHtml(periodName)}</strong>
-        <span>${escapeHtml(dateLabel)} · Day ${escapeHtml(String(state.time.day))}</span>
-        <span class="player-time-location__place"><span aria-hidden="true">⌖</span> ${escapeHtml(locationName)}</span>
       </section>
 
       <button type="button" class="player-inventory-button" data-action="inventory">
@@ -289,7 +276,13 @@ function renderSubActivity(option) {
       <p>${escapeHtml(subActivity.description)}</p>
 
       <div class="sub-activity-card__footer">
-        <span>${isPassTime ? "Skip remaining time" : escapeHtml(costs.join(" · ") || "No cost")}</span>
+        ${
+          isPassTime
+            ? "<span>Skip remaining time</span>"
+            : costs.length
+              ? `<span>${escapeHtml(costs.join(" · "))}</span>`
+              : ""
+        }
         <button type="button" data-sub-activity="${escapeHtml(subActivity.id)}">
           ${isPassTime ? "Pass Time" : "Do this"}
         </button>
@@ -300,26 +293,29 @@ function renderSubActivity(option) {
 
 function renderSelectedActivity(state, activityView) {
   const activity = activityView.selectedActivity;
-  const location = activityView.locations.find(
-    (entry) => entry.id === activity.locationId,
-  );
+
   return `
     <section class="activity-detail">
       <div class="activity-detail__hero">
         <div class="activity-detail__heading">
-          <span class="game-eyebrow">${escapeHtml(location?.name ?? "THIS PERIOD")}</span>
           <h2>${escapeHtml(activity.name)}</h2>
-          <p>${escapeHtml(activity.description)}</p>
         </div>
         ${renderPeriodProgress(state)}
       </div>
-      ${activityView.subActivities.length
-        ? `<div class="sub-activity-grid">${activityView.subActivities.map(renderSubActivity).join("")}</div>`
-        : '<p class="activity-finished">There are no planned actions here. See who is around.</p>'}
+
+      ${
+        activityView.subActivities.length
+          ? `<div class="sub-activity-grid">${activityView.subActivities.map(renderSubActivity).join("")}</div>`
+          : '<p class="activity-finished">There are no planned actions here. See who is around.</p>'
+      }
+
       ${renderNpcPresence(activityView.npcPresence)}
-      ${state.location === "location_apartment" && state.time.periodIndex >= 2
-        ? '<div class="activity-footer"><button type="button" class="button-secondary" data-action="sleep">Sleep until morning</button></div>'
-        : ""}
+
+      ${
+        state.location === "location_apartment" && state.time.periodIndex >= 2
+          ? '<div class="activity-footer"><button type="button" class="button-secondary" data-action="sleep">Sleep until morning</button></div>'
+          : ""
+      }
     </section>
   `;
 }
@@ -329,7 +325,6 @@ function renderActivityCards(state, activityView) {
     <section class="activity-planner" aria-labelledby="activity-planner-heading">
       <div class="activity-planner__intro">
         <div>
-          <span class="game-eyebrow">${escapeHtml(state.time.periodName)} · DAY ${escapeHtml(String(state.time.day))}</span>
           <h2 id="activity-planner-heading">How will you spend this time?</h2>
           <p>Choose a place to begin. Your time is yours to shape.</p>
         </div>
@@ -407,18 +402,6 @@ function renderQuestCard(quest) {
       ${
         quest.deadline
           ? `<small>Due · Day ${escapeHtml(String(quest.deadline.day))}, ${escapeHtml(quest.deadline.periodName)}</small>`
-          : ""
-      }
-      ${
-        quest.objectives.length
-          ? `<ul class="journal-objectives">${quest.objectives.map((objective) => `
-              <li class="${objective.completed ? "is-complete" : ""}">
-                <span aria-hidden="true">${objective.completed ? "✓" : "○"}</span>
-                <div><strong>${escapeHtml(objective.title)}${objective.optional ? " · Optional" : ""}</strong>
-                  ${objective.requiredCount > 1 ? `<small>${objective.progress} / ${objective.requiredCount}</small>` : ""}
-                </div>
-              </li>
-            `).join("")}</ul>`
           : ""
       }
     </article>
@@ -502,7 +485,9 @@ export function renderGameScreen(
       <main class="life-game__main">
         <header class="life-game__header">
           <div class="life-game__greeting">
-            <span class="game-eyebrow">${escapeHtml(dateLabel)} · ${escapeHtml(state.time.weekdayName)}</span>
+            <span class="game-eyebrow">
+              ${escapeHtml(dateLabel)} · ${escapeHtml(state.time.weekdayName)} · Day ${escapeHtml(String(state.time.day))}
+            </span>
             <h1>${panel === "activities" ? `Good ${escapeHtml(state.time.periodName.toLowerCase())}, ${escapeHtml(state.player?.firstName ?? "there")}.` : escapeHtml(playerName)}</h1>
           </div>
           <div class="life-game__tools">

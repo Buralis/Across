@@ -48,11 +48,18 @@ export class App {
     this.game.events.subscribe("quest:trigger-failed", ({ message }) =>
       showQuestNotice(message),
     );
-    this.game.events.subscribe("quest:started", ({ title }) => {
-      if (!title) return;
-      this.questNotice = `New objective: ${title}`;
-      if (this.screen === "game") this.renderGameScreen();
-    });
+    this.game.events.subscribe(
+      "quest:objective-completed",
+      ({ objectiveTitle }) => {
+        if (!objectiveTitle) return;
+
+        this.questNotice = `Objective completed: ${objectiveTitle}`;
+
+        if (this.screen === "game") {
+          this.renderGameScreen();
+        }
+      },
+    );
     this.game.events.subscribe("game:domain-event", (event) => {
       if (event.type !== "relationship.changed") return;
       const sourceType = event.payload.source?.type;
@@ -114,15 +121,7 @@ export class App {
       this.screen = "game";
       this.sceneMessage = null;
       this.gameMessage = result.completed
-        ? {
-            success: true,
-            message:
-              result.source?.type === "dialogue"
-                ? "You return to your activity."
-                : result.source?.type === "activity"
-                ? "Scene and activity completed."
-                : "Scene completed.",
-          }
+        ? null
         : {
             success: false,
             message: result.message,
@@ -516,15 +515,17 @@ export class App {
       .querySelectorAll("[data-sub-activity]")
       .forEach((control) => {
         control.addEventListener("click", () => {
-          this.gameMessage = this.game.performSubActivity(
+          const result = this.game.performSubActivity(
             control.dataset.subActivity,
           );
+
+          this.gameMessage = result.success ? null : result;
+
           if (this.screen !== "scene") {
             this.renderGameScreen();
           }
         });
       });
-
     this.root
       .querySelectorAll('[data-action="sleep"]')
       .forEach((control) => {
@@ -761,15 +762,14 @@ export class App {
       const notice = result.notifications?.length
         ? result.notifications.join(" ")
         : result.message;
+
       if (this.screen === "scene") {
-        this.sceneMessage = result.success ? notice || null : notice;
+        this.sceneMessage = result.success ? null : notice;
       } else if (this.screen === "conversation") {
         this.sceneMessage = result.success ? null : notice;
       } else {
         this.gameMessage = result.success
-          ? notice
-            ? { success: true, message: notice }
-            : null
+          ? null
           : { success: false, message: notice };
       }
     }
@@ -783,7 +783,7 @@ export class App {
       this.renderSceneScreen();
     } else if (
       this.screen === "game" &&
-      (result.checkResult || result.notifications?.length > 0 || !result.success)
+      (result.checkResult || !result.success)
     ) {
       this.renderGameScreen();
     }

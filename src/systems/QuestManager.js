@@ -477,9 +477,11 @@ export class QuestManager {
         ]
       : stageObjectives;
 
+    const completedObjectives = [];
     for (const objective of availableObjectives) {
       const objectiveState = record.objectives[objective.id];
       if (objectiveState.completed) continue;
+      const wasCompleted = objectiveState.completed;
       if (
         objective.hidden &&
         !objectiveState.revealed &&
@@ -528,9 +530,24 @@ export class QuestManager {
       }
       objectiveState.completed =
         objectiveState.progress >= (objective.requiredCount ?? 1);
+
+      if (!wasCompleted && objectiveState.completed) {
+        completedObjectives.push({
+          id: objective.id,
+          title: objective.title,
+        });
+      }
     }
 
     this.commit(progress);
+    for (const objective of completedObjectives) {
+      this.events.emit("quest:objective-completed", {
+        questId,
+        questTitle: definition.title,
+        objectiveId: objective.id,
+        objectiveTitle: objective.title,
+      });
+    }
     this.events.emit("quest:progressed", {
       questId,
       stageId: record.stageId,
