@@ -193,7 +193,9 @@ export class DialogueManager {
   }
 
   setExpression(expression) {
-    if (!this.state.active) {
+    const current = this.getCurrentDialogueState();
+
+    if (!current.active) {
       return false;
     }
 
@@ -202,8 +204,11 @@ export class DialogueManager {
     }
 
     this.updateDialogueState({
+      ...current,
       expression,
     });
+
+    this.events.emit("game:state-changed", this.getGameState());
 
     return true;
   }

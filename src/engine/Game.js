@@ -1832,6 +1832,14 @@ this.portraitManager.validateAppearance(player.appearance);
     return this.dialogueManager.startConversation(npcId, dialogueId);
   }
 
+  setDialogueExpression(expression) {
+    if (!this.dialogueManager) {
+      throw new Error("Game content must be loaded before changing dialogue expression.");
+    }
+
+    return this.dialogueManager.setExpression(expression);
+  }
+
   startQuest(questId) {
     if (!this.questManager) {
       throw new Error("Game content must be loaded before starting quests.");
