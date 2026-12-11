@@ -188,60 +188,62 @@ function renderPeriodProgress(state) {
   `;
 }
 
-function renderNpcPresence(presence) {
+
+function renderNpcCards(presence) {
   if (!presence) return "";
+
   const people = [
     ...(presence.knownNpcs ?? []).map((npc) => ({
       id: npc.id,
       name: `${npc.firstName} ${npc.lastName}`,
-      detail: npc.occupation,
+      detail: npc.occupation ?? "Person",
       availability: npc.interactionAvailability,
       dialogues: npc.dialogues ?? [],
+      initials: `${npc.firstName?.[0] ?? ""}${npc.lastName?.[0] ?? ""}`,
     })),
     ...(presence.unknownPresenceSlots ?? []).map(({ slot, dialogues }) => ({
       slot,
       name: "Someone unfamiliar",
-      detail: "A new face",
+      detail: "Unknown person",
       availability: "available",
       dialogues: dialogues ?? [],
+      initials: "?",
     })),
   ];
-  return `
-    <section class="people-present" aria-labelledby="people-present-heading">
-      <div class="game-section-heading">
-        <div>
-          <span class="game-eyebrow">AROUND YOU</span>
-          <h2 id="people-present-heading">People here</h2>
-        </div>
+
+  return people.map((person) => `
+    <article class="sub-activity-card person-activity-card">
+      <div class="sub-activity-card__topline">
+        <span class="person-activity-card__avatar">
+          ${escapeHtml(person.initials)}
+        </span>
+        <span>Person present</span>
       </div>
-      ${
-        people.length
-          ? `<div class="people-present__list">${people.map((person) => `
-              <article class="person-card">
-                <div>
-                  <strong>${escapeHtml(person.name)}</strong>
-                  <span>${escapeHtml(person.detail)}</span>
-                </div>
-                <div class="person-card__actions">
-                  ${
-                    person.availability === "available"
-                      ? person.dialogues.map((dialogue) => `
-                          <button type="button" class="button-small"
-                            ${person.slot === undefined
-                              ? `data-start-conversation="${escapeHtml(dialogue.id)}" data-conversation-npc="${escapeHtml(person.id)}"`
-                              : `data-start-unknown-conversation="${person.slot}"`}
-                          >Talk</button>
-                        `).join("")
-                      : '<span class="person-card__unavailable">Unavailable</span>'
-                  }
-                </div>
-              </article>
-            `).join("")}</div>`
-          : '<p class="people-present__empty">It is quiet here.</p>'
-      }
-    </section>
-  `;
+
+      <h3>${escapeHtml(person.name)}</h3>
+      <p>${escapeHtml(person.detail)}</p>
+
+      <div class="sub-activity-card__footer">
+        ${
+          person.availability !== "available"
+            ? '<span>Unavailable</span>'
+            : person.dialogues.length
+              ? person.dialogues.map((dialogue) => `
+                  <button type="button"
+                    ${person.slot === undefined
+                      ? `data-start-conversation="${escapeHtml(dialogue.id)}" data-conversation-npc="${escapeHtml(person.id)}"`
+                      : `data-start-unknown-conversation="${person.slot}"`}
+                  >
+                    Talk
+                  </button>
+                `).join("")
+              : "<span>No conversation available</span>"
+        }
+      </div>
+    </article>
+  `).join("");
 }
+
 
 function renderSubActivity(option) {
   const subActivity = option.subActivity;
@@ -284,8 +286,12 @@ function renderSubActivity(option) {
   `;
 }
 
+
 function renderSelectedActivity(state, activityView) {
   const activity = activityView.selectedActivity;
+  const npcCards = renderNpcCards(activityView.npcPresence);
+  const hasSubActivities = activityView.subActivities.length > 0;
+  const hasNpcCards = npcCards.length > 0;
 
   return `
     <section class="activity-detail">
@@ -297,12 +303,20 @@ function renderSelectedActivity(state, activityView) {
       </div>
 
       ${
-        activityView.subActivities.length
-          ? `<div class="sub-activity-grid">${activityView.subActivities.map(renderSubActivity).join("")}</div>`
-          : '<p class="activity-finished">There are no planned actions here. See who is around.</p>'
+        hasSubActivities || hasNpcCards
+          ? `<div class="sub-activity-grid">
+            ${[
+              ...renderNpcCards(activityView.npcPresence),
+              ...activityView.subActivities
+                .filter((option) => option.subActivity.id !== "sub_activity_pass_time")
+                .map(renderSubActivity),
+              ...activityView.subActivities
+                .filter((option) => option.subActivity.id === "sub_activity_pass_time")
+                .map(renderSubActivity),
+            ].join("")}
+          </div>`
+          : '<p class="activity-finished">There are no planned actions here.</p>'
       }
-
-      ${renderNpcPresence(activityView.npcPresence)}
 
       ${
         state.location === "location_apartment" && state.time.periodIndex >= 2
@@ -312,6 +326,7 @@ function renderSelectedActivity(state, activityView) {
     </section>
   `;
 }
+
 
 function renderActivityCards(state, activityView) {
   return `

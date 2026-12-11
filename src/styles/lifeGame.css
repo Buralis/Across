@@ -792,46 +792,12 @@
   font-size: 0.82rem;
 }
 
-.people-present {
-  display: grid;
-  gap: 0.8rem;
-  margin-top: 0.5rem;
-}
-
 .game-section-heading h2 {
   margin: 0.35rem 0 0;
   font-size: 1.1rem;
   font-weight: 550;
 }
 
-.people-present__list {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.person-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.8rem 0.9rem;
-  border: 1px solid var(--life-line);
-  border-radius: 8px;
-  background: rgb(234 243 252 / 3%);
-}
-
-.person-card > div:first-child {
-  display: grid;
-  gap: 0.2rem;
-}
-
-.person-card > div:first-child strong {
-  color: #e5ebf1;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.person-card > div:first-child span,
 .person-card__unavailable {
   color: var(--life-muted);
   font-size: 0.7rem;
@@ -1105,10 +1071,6 @@
     grid-template-columns: minmax(95px, 0.65fr) minmax(0, 1.35fr);
   }
 
-  .person-card {
-    align-items: flex-start;
-  }
-
   .person-card__actions {
     flex-direction: column;
   }
@@ -1255,4 +1217,24 @@
     width: calc(100vw - 1.5rem);
     max-height: calc(100vh - 1.5rem);
   }
+}
+
+
+/* NPC cards integrated into the sub-activity grid */
+
+.person-activity-card {
+  background: linear-gradient(145deg, #202e40, #151f2c);
+}
+
+.person-activity-card__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #354a60;
+  color: #f0d7b2;
+  font-size: 0.72rem;
+  font-weight: 650;
 }
