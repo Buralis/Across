@@ -109,7 +109,14 @@
         "type": "video",
         "src": "assets/scenes/test/scene_motion.mp4",
         "controls": true,
-        "autoplay": false
+        "autoplay": true
+      },
+      {
+        "id": "breakfast_text",
+        "type": "text",
+        "speaker": "Narration",
+        "presentationStyle": "thought",
+        "content": "You start to prepare a delicious breakfast."
       }
     ]
   },

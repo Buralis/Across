@@ -77,6 +77,7 @@
       "id": "sub_activity_prepare_breakfast",
       "name": "Prepare Breakfast",
       "description": "Make a simple meal and start the day at an easy pace.",
+      "sceneId": "scene_video_only",
       "durationMinutes": 30,
       "moneyCost": 5,
       "requirements": {},
