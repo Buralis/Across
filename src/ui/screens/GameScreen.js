@@ -171,13 +171,6 @@ export function renderPlayerSidebar(
   `;
 }
 
-function renderNotice(notice, className = "game-notice") {
-  if (!notice) return "";
-  const message = typeof notice === "string" ? notice : notice.message;
-  if (!message) return "";
-  return `<p class="${className}" role="status">${escapeHtml(message)}</p>`;
-}
-
 function renderPeriodProgress(state) {
   const { periodDurationMinutes, minutesConsumed, minutesRemaining } = state.time;
   const percent =
@@ -191,27 +184,6 @@ function renderPeriodProgress(state) {
         <strong>${escapeHtml(formatDuration(minutesRemaining))}</strong>
       </div>
       <div class="period-progress__track"><span style="width:${percent}%"></span></div>
-    </div>
-  `;
-}
-
-function renderQuestNotifications(notifications = []) {
-  if (!notifications.length) return "";
-
-  return `
-    <div class="toast-stack" aria-live="polite" aria-relevant="additions">
-      ${notifications.map((notification) => `
-        <div
-          class="toast-notification"
-          data-toast-id="${notification.id}"
-          role="status"
-        >
-          <span class="toast-notification__icon" aria-hidden="true">✓</span>
-          <span class="toast-notification__message">
-            ${escapeHtml(notification.message)}
-          </span>
-        </div>
-      `).join("")}
     </div>
   `;
 }
@@ -356,11 +328,6 @@ function renderActivityCards(state, activityView) {
           <article class="main-activity-card ${option.activity.type === "pass_time" ? "is-pass-time" : ""}">
             <div class="main-activity-card__visual" aria-hidden="true">
               <span>${escapeHtml(ACTIVITY_ICONS[option.activity.id] ?? "○")}</span>
-              <small>${escapeHtml(option.activity.type === "pass_time"
-                ? "End this period"
-                : option.isCurrentLocation
-                  ? "Current location"
-                  : "No time cost")}</small>
             </div>
             <div class="main-activity-card__copy">
               <span class="main-activity-card__location">${escapeHtml(option.activity.type === "pass_time" ? "THE REST OF THIS PERIOD" : option.locationName)}</span>
@@ -481,12 +448,9 @@ export function renderGameScreen(
   state,
   activePanel = "activities",
   activityView = { mainActivities: [], subActivities: [], locations: [] },
-  notice = null,
   questView = [],
   influences = [],
   portrait = null,
-  notifications = [],
-  relationshipFeedback = null,
 ) {
   const panel = activePanel === "home" ? "activities" : activePanel;
   const date = state.time.date;
@@ -516,9 +480,6 @@ export function renderGameScreen(
             <button type="button" class="button-secondary" data-action="save-load">Save &amp; Load</button>
           </div>
         </header>
-        ${renderNotice(relationshipFeedback, "relationship-feedback")}
-        ${renderQuestNotifications(notifications)}        
-        ${renderNotice(notice)}
         <div class="life-game__content" aria-label="Game content">
           ${renderMainContent(state, panel, activityView, questView)}
         </div>

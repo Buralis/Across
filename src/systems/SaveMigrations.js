@@ -1,4 +1,4 @@
-export const CURRENT_SAVE_FORMAT_VERSION = 0;
+export const CURRENT_SAVE_FORMAT_VERSION = 1;
 
 const migrations = new Map();
 

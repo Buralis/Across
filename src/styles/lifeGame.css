@@ -1127,19 +1127,21 @@
   opacity: 1;
 }
 
-/* Floating notifications */
+/* Global floating notifications */
 
 .toast-stack {
   position: fixed;
   top: 1.25rem;
   right: 1.25rem;
-  z-index: 1000;
+  z-index: 10000;
 
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 
   width: min(380px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2.5rem);
+  overflow-y: auto;
 
   pointer-events: none;
 }
@@ -1151,7 +1153,7 @@
 
   padding: 1rem 1.15rem;
 
-  border: 1px solid rgb(157 196 161 / 30%);
+  border: 1px solid;
   border-radius: 10px;
 
   color: #e4eee5;
@@ -1165,6 +1167,46 @@
   animation: toast-enter 0.25s ease-out;
 }
 
+.toast-notification--success {
+  border-color: rgb(157 196 161 / 35%);
+  background: #192b25;
+}
+
+.toast-notification--success .toast-notification__icon {
+  color: #172b20;
+  background: #9dc4a1;
+}
+
+.toast-notification--info {
+  border-color: rgb(130 173 205 / 35%);
+  background: #192936;
+}
+
+.toast-notification--info .toast-notification__icon {
+  color: #14232e;
+  background: #91b9d5;
+}
+
+.toast-notification--warning {
+  border-color: rgb(226 183 111 / 40%);
+  background: #30291d;
+}
+
+.toast-notification--warning .toast-notification__icon {
+  color: #302414;
+  background: #e2b76f;
+}
+
+.toast-notification--error {
+  border-color: rgb(220 125 125 / 40%);
+  background: #321f23;
+}
+
+.toast-notification--error .toast-notification__icon {
+  color: #321f23;
+  background: #dc8585;
+}
+
 .toast-notification__icon {
   display: grid;
   place-items: center;
@@ -1174,15 +1216,17 @@
   height: 26px;
 
   border-radius: 50%;
-
-  color: #172b20;
-  background: #9dc4a1;
-
   font-weight: 800;
 }
 
 .toast-notification__message {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toast-notification.is-leaving {
+  animation: toast-leave 0.2s ease-in forwards;
 }
 
 @keyframes toast-enter {
@@ -1197,10 +1241,18 @@
   }
 }
 
+@keyframes toast-leave {
+  to {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+}
+
 @media (max-width: 600px) {
   .toast-stack {
     top: 0.75rem;
     right: 0.75rem;
     width: calc(100vw - 1.5rem);
+    max-height: calc(100vh - 1.5rem);
   }
 }

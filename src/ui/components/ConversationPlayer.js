@@ -97,7 +97,7 @@ export class ConversationPlayer {
     this.onSaveLoad = onSaveLoad;
   }
 
-  render(view, notice = null, playerSidebar = "", relationshipFeedback = null) {
+  render(view, notice = null, playerSidebar = "") {
     if (!view?.active || !view.scene?.active || !view.scene.block) {
       throw new Error("ConversationPlayer requires an active conversation view.");
     }
@@ -135,11 +135,6 @@ export class ConversationPlayer {
             <p>${view.activityName ? `At ${escapeHtml(view.activityName)}` : "Conversation"}</p>
           </div>
         </section>
-        ${
-          relationshipFeedback
-            ? `<p class="relationship-feedback" role="status">${escapeHtml(relationshipFeedback)}</p>`
-            : ""
-        }
         <section class="scene-stage conversation-screen__stage" aria-live="polite">
           ${
             view.lastResponseText

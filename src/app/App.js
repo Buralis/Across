@@ -30,70 +30,19 @@ export class App {
     this.screen = "main-menu";
     this.characterDraft = null;
     this.gameSection = "home";
-    this.gameMessage = null;
-    this.notifications = [];
     this.notificationSequence = 0;
-    this.relationshipFeedback = null;
-    this.sceneMessage = null;
-    this.saveLoadMessage = null;
+    this.notificationHost = document.createElement("div");
+    this.notificationHost.className = "toast-stack";
+    this.notificationHost.setAttribute("aria-live", "polite");
+    this.notificationHost.setAttribute("aria-relevant", "additions");
+    document.body.appendChild(this.notificationHost);
+
     this.saveReturnScreen = "main-menu";
     const showQuestNotice = (message) => {
       queueMicrotask(() => {
-        this.gameMessage = { success: false, message };
         if (this.screen === "game") this.renderGameScreen();
       });
     };
-    this.game.events.subscribe("quest:outcome-failed", ({ message }) =>
-      showQuestNotice(`Quest outcome effects could not be applied: ${message}`),
-    );
-    this.game.events.subscribe("quest:trigger-failed", ({ message }) =>
-      showQuestNotice(message),
-    );
-    this.game.events.subscribe(
-      "quest:objective-completed",
-      ({ objectiveTitle }) => {
-        if (!objectiveTitle) return;
-
-        const notification = {
-          id: ++this.notificationSequence,
-          message: `Objective completed: ${objectiveTitle}`,
-        };
-
-        this.notifications.push(notification);
-
-        if (this.screen === "game") {
-          this.renderGameScreen();
-        }
-
-        setTimeout(() => {
-          this.notifications = this.notifications.filter(
-            (item) => item.id !== notification.id,
-          );
-
-          this.root
-            .querySelector(`[data-toast-id="${notification.id}"]`)
-            ?.remove();
-        }, 5000);
-      },
-    );
-    this.game.events.subscribe("game:domain-event", (event) => {
-      if (event.type !== "relationship.changed") return;
-      const sourceType = event.payload.source?.type;
-      if (
-        sourceType !== "dialogue" &&
-        !(sourceType === "scene_choice" && this.screen === "conversation")
-      ) {
-        return;
-      }
-      const feedback = this.game.getRelationshipFeedback(
-        event.payload.characterId,
-        event.payload.change,
-      );
-      if (feedback) {
-        this.relationshipFeedback = feedback;
-        if (this.screen === "game") this.renderGameScreen();
-      }
-    });
     this.game.events.subscribe("player:appearance-changed", () => {
       if (this.screen === "game") this.renderGameScreen();
       if (this.screen === "conversation") this.renderConversationScreen();
@@ -126,54 +75,81 @@ export class App {
       this.screen = this.game.getSnapshot().dialogue.active
         ? "conversation"
         : "scene";
-      this.sceneMessage = null;
       this.render();
     });
+
+    this.game.events.subscribe("quest:outcome-failed", ({ message }) => {
+      this.notify(
+        `Quest outcome effects could not be applied: ${message}`,
+        "error",
+      );
+    });
+
+    this.game.events.subscribe("quest:trigger-failed", ({ message }) => {
+      this.notify(message, "error");
+    });
+
+    this.game.events.subscribe(
+      "quest:objective-completed",
+      ({ objectiveTitle }) => {
+        if (!objectiveTitle) return;
+
+        this.notify(
+          `Objective completed: ${objectiveTitle}`,
+          "success",
+        );
+      },
+    );
+
+    this.game.events.subscribe("game:domain-event", (event) => {
+      if (event.type !== "relationship.changed") return;
+
+      const sourceType = event.payload.source?.type;
+
+      if (
+        sourceType !== "dialogue" &&
+        !(sourceType === "scene_choice" && this.screen === "conversation")
+      ) {
+        return;
+      }
+
+      const feedback = this.game.getRelationshipFeedback(
+        event.payload.characterId,
+        event.payload.change,
+      );
+
+      if (feedback) {
+        this.notify(feedback, "info");
+      }
+    });
+
     this.game.events.subscribe("scene:completed", (result) => {
       if (!["scene", "conversation"].includes(this.screen)) {
         return;
       }
 
       this.screen = "game";
-      this.sceneMessage = null;
-      this.gameMessage = result.completed
-        ? null
-        : {
-            success: false,
-            message: result.message,
-          };
+
+      if (!result.completed && result.message) {
+        this.notify(result.message, "error");
+      }
+
       this.render();
     });
+
     this.game.events.subscribe("check:resolved", (result) => {
-      const notice = formatCheckResult(
-        result,
-        this.screen !== "conversation",
+      this.notify(
+        formatCheckResult(result, this.screen !== "conversation"),
+        result.success ? "success" : "warning",
       );
-      if (this.screen === "scene") {
-        this.sceneMessage = notice;
-        return;
-      }
-      if (this.screen === "conversation") {
-        return;
-      }
-      if (this.screen === "game") {
-        this.gameMessage = { success: result.success, message: notice };
-        this.render();
-      }
     });
+
     this.game.events.subscribe("effect:expired", ({ notification }) => {
-      const previous =
-        this.gameMessage?.success === true ? this.gameMessage.message : "";
-      this.gameMessage = {
-        success: true,
-        message: [previous, notification].filter(Boolean).join(" "),
-      };
+      this.notify(notification, "info");
     });
+
     this.game.events.subscribe("save:autosave-failed", ({ message }) => {
-      this.gameMessage = {
-        success: false,
-        message: `Autosave failed: ${message}`,
-      };
+      this.notify(`Autosave failed: ${message}`, "error");
     });
   }
 
@@ -193,6 +169,40 @@ export class App {
 
     this.screen = screen;
     this.render();
+  }
+
+  notify(message, type = "info") {
+    if (!message) return;
+
+    const id = ++this.notificationSequence;
+
+    const toast = document.createElement("div");
+    toast.className = `toast-notification toast-notification--${type}`;
+    toast.dataset.toastId = String(id);
+    toast.setAttribute("role", type === "error" ? "alert" : "status");
+
+    const icon = document.createElement("span");
+    icon.className = "toast-notification__icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent =
+      type === "success" ? "✓" :
+      type === "error" ? "!" :
+      type === "warning" ? "⚠" : "i";
+
+    const content = document.createElement("span");
+    content.className = "toast-notification__message";
+    content.textContent = String(message);
+
+    toast.append(icon, content);
+    this.notificationHost.appendChild(toast);
+
+    setTimeout(() => {
+      toast.classList.add("is-leaving");
+
+      setTimeout(() => {
+        toast.remove();
+      }, 200);
+    }, 5000);
   }
 
   render() {
@@ -458,12 +468,9 @@ export class App {
       this.game.getSnapshot(),
       this.gameSection,
       activityView,
-      this.gameMessage,
       this.game.getQuestJournalView(),
       this.game.getInfluenceView(),
       this.game.getPortraitView(),
-      this.notifications,
-      this.relationshipFeedback,
     );
 
     this.root.querySelectorAll("[data-game-panel]").forEach((control) => {
@@ -490,9 +497,17 @@ export class App {
       .querySelectorAll("[data-main-activity]")
       .forEach((control) => {
         control.addEventListener("click", () => {
-          this.gameMessage = this.game.selectMainActivity(
+          const result = this.game.selectMainActivity(
             control.dataset.mainActivity,
           );
+
+          if (result?.message) {
+            this.notify(
+              result.message,
+              result.success === false ? "error" : "info",
+            );
+          }
+
           this.gameSection = "activities";
           this.renderGameScreen();
         });
@@ -506,9 +521,9 @@ export class App {
             control.dataset.conversationNpc,
             control.dataset.startConversation,
           );
+
           if (!result.success) {
-            this.gameMessage = { success: false, message: result.message };
-            this.render();
+            this.notify(result.message, "error");
           }
         });
       });
@@ -520,9 +535,9 @@ export class App {
           const result = this.game.startConversationAtUnknownSlot(
             Number(control.dataset.startUnknownConversation),
           );
+
           if (!result.success) {
-            this.gameMessage = { success: false, message: result.message };
-            this.render();
+            this.notify(result.message, "error");
           }
         });
       });
@@ -535,7 +550,15 @@ export class App {
             control.dataset.subActivity,
           );
 
-          this.gameMessage = result.success ? null : result;
+          if (!result.success) {
+            this.notify(result.message, "error");
+          }
+
+          if (result.notifications?.length) {
+            result.notifications.forEach((message) => {
+              this.notify(message, "info");
+            });
+          }
 
           if (this.screen !== "scene") {
             this.renderGameScreen();
@@ -546,7 +569,12 @@ export class App {
       .querySelectorAll('[data-action="sleep"]')
       .forEach((control) => {
         control.addEventListener("click", () => {
-          this.gameMessage = this.game.sleep();
+          const result = this.game.sleep();
+
+          if (!result.success) {
+            this.notify(result.message, "error");
+          }
+
           this.renderGameScreen();
         });
       });
@@ -590,7 +618,7 @@ export class App {
 
     this.scenePlayer.render(
       view,
-      this.sceneMessage,
+      null,
       view.source?.type === "activity" &&
         Boolean(this.game.getSnapshot().activity.mainActivityId),
     );
@@ -615,9 +643,8 @@ export class App {
       : "";
     this.conversationPlayer.render(
       view,
-      this.sceneMessage,
+      null,
       sidebar,
-      this.relationshipFeedback,
     );
     this.bindPassTimeAction();
     this.bindPortraitFallbacks();
@@ -631,18 +658,19 @@ export class App {
 
   handlePassTime() {
     const result = this.game.passTime();
-    this.gameMessage = result;
-    if (result.success) {
+
+    if (!result.success) {
+      this.notify(result.message, "error");
+    } else {
       this.screen = "game";
       this.gameSection = "activities";
-      this.sceneMessage = null;
     }
+
     this.render();
   }
 
   openSaveLoad(returnScreen) {
     this.saveReturnScreen = returnScreen;
-    this.saveLoadMessage = null;
     this.screen = "save-load";
     this.render();
   }
@@ -650,11 +678,9 @@ export class App {
   renderSaveLoadScreen() {
     const listing = this.game.listSaves();
     const saves = listing.success ? listing.saves : [];
-    const message =
-      this.saveLoadMessage ??
-      (!listing.success
-        ? { success: false, text: listing.message }
-        : null);
+    const message = !listing.success
+      ? { success: false, text: listing.message }
+      : null;
     this.root.innerHTML = renderSaveLoadScreen({
       saves,
       canSave: Boolean(this.game.getSnapshot().player),
@@ -685,7 +711,6 @@ export class App {
             : this.saveReturnScreen === "game" && state.player
               ? "game"
               : "main-menu";
-        this.saveLoadMessage = null;
         this.render();
       });
 
@@ -693,51 +718,53 @@ export class App {
       .querySelector('[data-action="save-create"]')
       ?.addEventListener("click", () => {
         const result = this.game.createSave();
-        this.saveLoadMessage = {
-          success: result.success,
-          text: result.success
-            ? "Game saved to a new slot."
-            : result.message,
-        };
+
+        this.notify(
+          result.success ? "Game saved to a new slot." : result.message,
+          result.success ? "success" : "error",
+        );
+
         this.renderSaveLoadScreen();
       });
-
     this.root.querySelectorAll("[data-save-load]").forEach((button) => {
       button.addEventListener("click", () => {
         const result = this.game.loadSave(button.dataset.saveLoad);
+
         if (!result.success) {
-          this.saveLoadMessage = { success: false, text: result.message };
-          this.renderSaveLoadScreen();
+          this.notify(result.message, "error");
           return;
         }
 
         const state = this.game.getSnapshot();
         this.gameSection = "home";
+
         if (state.scene.active) {
-          this.sceneMessage = "Game loaded.";
           this.screen = state.dialogue.active ? "conversation" : "scene";
         } else {
-          this.gameMessage = { success: true, message: "Game loaded." };
           this.screen = "game";
         }
-        this.saveLoadMessage = null;
+
+        this.notify("Game loaded.", "success");
         this.render();
       });
     });
-
     this.root
       .querySelectorAll("[data-save-overwrite]")
       .forEach((button) => {
         button.addEventListener("click", () => {
           const slotId = button.dataset.saveOverwrite;
+
           if (!globalThis.confirm("Overwrite this save slot?")) {
             return;
           }
+
           const result = this.game.overwriteSave(slotId);
-          this.saveLoadMessage = {
-            success: result.success,
-            text: result.success ? "Save overwritten." : result.message,
-          };
+
+          this.notify(
+            result.success ? "Save overwritten." : result.message,
+            result.success ? "success" : "error",
+          );
+
           this.renderSaveLoadScreen();
         });
       });
@@ -747,11 +774,14 @@ export class App {
         if (!globalThis.confirm("Delete this save? This cannot be undone.")) {
           return;
         }
+
         const result = this.game.deleteSave(button.dataset.saveDelete);
-        this.saveLoadMessage = {
-          success: result.success,
-          text: result.success ? "Save deleted." : result.message,
-        };
+
+        this.notify(
+          result.success ? "Save deleted." : result.message,
+          result.success ? "success" : "error",
+        );
+
         this.renderSaveLoadScreen();
       });
     });
@@ -759,34 +789,16 @@ export class App {
 
   handleSceneAction(action) {
     const result = action();
-    if (result.checkResult) {
-      const notice = formatCheckResult(
-        result.checkResult,
-        this.screen !== "conversation",
-      );
-      if (this.screen === "scene") {
-        this.sceneMessage = notice;
-      } else if (this.screen === "conversation") {
-        this.sceneMessage = null;
-      } else {
-        this.gameMessage = {
-          success: result.checkResult.success,
-          message: notice,
-        };
-      }
-    } else {
-      const notice = result.notifications?.length
-        ? result.notifications.join(" ")
-        : result.message;
 
-      if (this.screen === "scene") {
-        this.sceneMessage = result.success ? null : notice;
-      } else if (this.screen === "conversation") {
-        this.sceneMessage = result.success ? null : notice;
-      } else {
-        this.gameMessage = result.success
-          ? null
-          : { success: false, message: notice };
+    if (result.checkResult) {
+      // The check:resolved event handles this notification.
+    } else {
+      if (result.notifications?.length) {
+        result.notifications.forEach((message) => {
+          this.notify(message, "info");
+        });
+      } else if (!result.success && result.message) {
+        this.notify(result.message, "error");
       }
     }
 
@@ -795,12 +807,12 @@ export class App {
       this.game.getDialogueView().active
     ) {
       this.renderConversationScreen();
-    } else if (this.screen === "scene" && this.game.getSceneView().active) {
-      this.renderSceneScreen();
     } else if (
-      this.screen === "game" &&
-      (result.checkResult || !result.success)
+      this.screen === "scene" &&
+      this.game.getSceneView().active
     ) {
+      this.renderSceneScreen();
+    } else if (this.screen === "game") {
       this.renderGameScreen();
     }
   }
