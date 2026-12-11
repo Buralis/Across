@@ -98,6 +98,7 @@
         "id": "opening",
         "type": "text",
         "speaker": "npc",
+        "expression": "happy",
         "text": "Maya gives you a brief nod. \"What can I do for you?\"",
         "next": "responses"
       },

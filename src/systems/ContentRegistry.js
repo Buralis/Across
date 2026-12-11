@@ -758,7 +758,10 @@ export class ContentRegistry {
                 !["npc", "player", "narrator"].includes(node.speaker)) ||
               (node.next !== undefined &&
                 node.next !== null &&
-                typeof node.next !== "string")
+                typeof node.next !== "string") ||
+              (node.expression !== undefined &&
+                (typeof node.expression !== "string" ||
+                  node.expression.trim().length === 0))
             ) {
               throw new Error(`Dialogue node "${node.id}" has invalid text content.`);
             }

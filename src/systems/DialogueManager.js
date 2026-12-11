@@ -240,24 +240,38 @@ export class DialogueManager {
     );
   }
 
-  syncFromScene() {
-    const state = this.getGameState();
-    const dialogueState = state.dialogue;
-    const scene = state.scene;
-    if (
-      !dialogueState?.active ||
-      !scene.active ||
-      scene.source?.type !== "dialogue"
-    ) {
-      return;
-    }
+syncFromScene() {
+  const state = this.getGameState();
+  const dialogueState = state.dialogue;
+  const scene = state.scene;
 
-    this.updateDialogueState({
-      ...dialogueState,
-      currentNodeId: scene.blockId,
-      variables: structuredClone(scene.variables),
-    });
+  if (
+    !dialogueState?.active ||
+    !scene.active ||
+    scene.source?.type !== "dialogue"
+  ) {
+    return;
   }
+
+  const dialogue = this.getDialogue(dialogueState.dialogueId);
+  const currentNode = dialogue?.nodes.find(
+    (node) => node.id === scene.blockId,
+  );
+
+  const expression =
+    currentNode?.type === "text"
+      ? currentNode.expression ?? "normal"
+      : dialogueState.expression ?? "normal";
+
+  this.updateDialogueState({
+    ...dialogueState,
+    currentNodeId: scene.blockId,
+    variables: structuredClone(scene.variables),
+    expression,
+  });
+  this.events.emit("game:state-changed", this.getGameState());
+}
+
 
   recordChoice({ sceneId, blockId, choiceId }) {
     const current = this.getCurrentDialogueState();
@@ -363,6 +377,15 @@ export class DialogueManager {
 
     const definition = this.getDialogue(dialogueState.dialogueId);
     const scene = this.sceneManager.getView();
+
+    const currentNode = definition?.nodes.find(
+      (node) => node.id === scene.blockId,
+    );
+
+    const expression =
+      currentNode?.type === "text"
+        ? currentNode.expression ?? "normal"
+        : dialogueState.expression ?? "normal";
     if (!definition || !scene.active) {
       throw new Error("The active conversation points to missing dialogue state.");
     }
@@ -390,7 +413,7 @@ export class DialogueManager {
             ? `${npcDefinition.firstName} ${npcDefinition.lastName}`
             : "Someone unfamiliar",
         portrait: isKnown ? npcDefinition?.portrait ?? null : null,
-        expression: dialogueState.expression ?? "normal",
+        expression,
       },
       lastResponseText: dialogueState.lastResponseText,
       previousChoices: structuredClone(dialogueState.previousChoices),

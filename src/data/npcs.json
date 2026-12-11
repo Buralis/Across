@@ -43,7 +43,8 @@
     "portraits": {
       "conversation": {
         "default": {
-          "normal": "assets/characters/maya_chen/normal.png"
+          "normal": "assets/characters/maya_chen/normal.png",
+          "happy": "assets/characters/maya_chen/happy.png"
         }
       }
     },
