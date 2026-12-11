@@ -102,6 +102,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  grid-template-columns: 50% auto;
 }
 
 .player-attribute {
@@ -246,7 +247,6 @@
 .player-portrait {
   position: relative;
   width: 100%;
-  max-width: 155px;
   min-height: 160px;
   margin: auto 0 0;
   overflow: hidden;
@@ -258,13 +258,21 @@
     linear-gradient(165deg, #263746, #121b26 72%);
 }
 
-.player-portrait.has-image img {
+.player-portrait__layers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.player-portrait__layers img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 30%;
+  object-fit: contain;
+  object-position: center center;
+  pointer-events: none;
+  user-select: none;
 }
 
 .player-portrait__placeholder {
@@ -322,20 +330,6 @@
   background: rgb(9 15 22 / 60%);
   font-size: 0.62rem;
   text-align: center;
-}
-
-.player-portrait figcaption {
-  position: absolute;
-  z-index: 1;
-  top: 0.7rem;
-  right: 0.7rem;
-  left: 0.7rem;
-  overflow: hidden;
-  color: rgb(255 255 255 / 78%);
-  font-size: 0.72rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-shadow: 0 1px 5px #000;
 }
 
 .life-game__main {

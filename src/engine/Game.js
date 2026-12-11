@@ -249,25 +249,94 @@ export class Game {
     if (!this.portraitManager) {
       throw new Error("Game content must be loaded before requesting a portrait.");
     }
-    return this.portraitManager.select(
-      this.getSnapshot().player?.appearance ?? {
-        profileId: "default",
-        characteristics: {},
-        flags: {},
-      },
-    );
+
+    const appearance = this.getSnapshot().player?.appearance;
+
+    if (!appearance) {
+      throw new Error("Player appearance is unavailable.");
+    }
+
+    return this.portraitManager.select(appearance);
   }
 
   updatePlayerAppearance(appearance) {
     if (!this.portraitManager) {
       throw new Error("Game content must be loaded before changing appearance.");
     }
-    this.portraitManager.select(appearance);
+
+    this.portraitManager.validateAppearance(appearance);
     this.state.updatePlayerAppearance(appearance);
+
     this.events.emit("game:state-changed", this.getSnapshot());
+
     const portrait = this.getPortraitView();
+
     this.events.emit("player:appearance-changed", portrait);
+
     return portrait;
+  }
+
+  setTemporaryPlayerAppearance(changes) {
+    if (
+      !changes ||
+      typeof changes !== "object" ||
+      Array.isArray(changes)
+    ) {
+      throw new Error("Temporary appearance changes must be an object.");
+    }
+
+    const appearance = this.getSnapshot().player?.appearance;
+
+    if (!appearance) {
+      throw new Error("Player appearance is unavailable.");
+    }
+
+    const nextAppearance = {
+      ...appearance,
+      temporary: {
+        ...(appearance.temporary ?? {}),
+        ...structuredClone(changes),
+      },
+    };
+
+    return this.updatePlayerAppearance(nextAppearance);
+  }
+
+  clearTemporaryPlayerAppearance() {
+    const appearance = this.getSnapshot().player?.appearance;
+
+    if (!appearance) {
+      throw new Error("Player appearance is unavailable.");
+    }
+
+    return this.updatePlayerAppearance({
+      ...appearance,
+      temporary: null,
+    });
+  }
+
+  updateOriginalPlayerAppearance(changes) {
+    if (
+      !changes ||
+      typeof changes !== "object" ||
+      Array.isArray(changes)
+    ) {
+      throw new Error("Original appearance changes must be an object.");
+    }
+
+    const appearance = this.getSnapshot().player?.appearance;
+
+    if (!appearance) {
+      throw new Error("Player appearance is unavailable.");
+    }
+
+    return this.updatePlayerAppearance({
+      ...appearance,
+      original: {
+        ...appearance.original,
+        ...structuredClone(changes),
+      },
+    });
   }
 
   getInfluenceView() {
@@ -529,23 +598,11 @@ export class Game {
         throw new Error(`Save data has incomplete player ${field}.`);
       }
     }
-    if (
-      !isRecord(player.appearance) ||
-      typeof player.appearance.profileId !== "string" ||
-      !/^[a-z][a-z0-9_]*$/.test(player.appearance.profileId) ||
-      !isRecord(player.appearance.characteristics) ||
-      !isRecord(player.appearance.flags) ||
-      Object.values(player.appearance.flags).some(
-        (value) => typeof value !== "boolean",
-      ) ||
-      Object.values(player.appearance.characteristics).some(
-        (value) =>
-          !["string", "boolean", "number"].includes(typeof value) ||
-          (typeof value === "number" && !Number.isFinite(value)),
-      )
-    ) {
-      throw new Error("Save data has an invalid player appearance profile.");
+    if (!isRecord(player.appearance)) {
+      throw new Error("Save data has an invalid player appearance.");
     }
+
+this.portraitManager.validateAppearance(player.appearance);
 
     if (
       !Number.isFinite(snapshot.money) ||

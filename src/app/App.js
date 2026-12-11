@@ -542,11 +542,16 @@ export class App {
       image.addEventListener(
         "error",
         () => {
-          image.closest(".player-portrait")?.classList.replace(
-            "has-image",
-            "is-fallback",
-          );
           image.remove();
+
+          const portrait = this.root.querySelector(".player-portrait");
+
+          if (
+            portrait &&
+            !portrait.querySelector("[data-portrait-image]")
+          ) {
+            portrait.classList.replace("has-image", "is-fallback");
+          }
         },
         { once: true },
       );

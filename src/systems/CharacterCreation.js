@@ -151,9 +151,12 @@ export class CharacterCreation {
       traits: [],
       conditions: [],
       appearance: {
-        profileId: "default",
-        characteristics: {},
-        flags: {},
+        original: {
+          body: "body_00",
+          haircut: "haircut_03",
+          outfit: "outfit_01",
+        },
+        temporary: null,
       },
     };
   }

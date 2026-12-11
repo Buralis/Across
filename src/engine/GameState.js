@@ -102,9 +102,12 @@ export class GameState {
       skills,
       appearance: structuredClone(
         player.appearance ?? {
-          profileId: "default",
-          characteristics: {},
-          flags: {},
+          original: {
+            body: "body_00",
+            haircut: "haircut_03",
+            outfit: "outfit_01",
+          },
+          temporary: null,
         },
       ),
     };
@@ -118,8 +121,9 @@ export class GameState {
       typeof appearance !== "object" ||
       Array.isArray(appearance)
     ) {
-      throw new Error("A player and valid appearance profile are required.");
+      throw new Error("A player and valid appearance are required.");
     }
+
     this.state.player.appearance = structuredClone(appearance);
   }
 

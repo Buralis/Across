@@ -48,26 +48,49 @@ function formatAttribute(value) {
   return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(1)));
 }
 
+
 function renderPortrait(state, portrait) {
   const playerName = `${state.player?.firstName ?? "Player"} ${state.player?.lastName ?? ""}`.trim();
-  const image = typeof portrait?.image === "string" ? portrait.image : null;
+
+  const layers = Array.isArray(portrait?.layers)
+    ? portrait.layers
+    : [];
+
+  const hasImage = layers.length > 0;
+
   return `
-    <figure class="player-portrait ${image ? "has-image" : "is-fallback"}" aria-label="Player portrait" style="aspect-ratio:1 / 2">
+    <figure
+      class="player-portrait ${hasImage ? "has-image" : "is-fallback"}"
+      aria-label="Player portrait"
+      style="aspect-ratio:1 / 2"
+    >
       ${
-        image
-          ? `<img data-portrait-image src="/${escapeHtml(image)}" alt="Portrait of ${escapeHtml(playerName)}">`
+        hasImage
+          ? `
+            <div class="player-portrait__layers">
+              ${layers.map((layer) => `
+                <img
+                  data-portrait-image
+                  src="/${escapeHtml(layer.image)}"
+                  alt=""
+                  style="z-index:${layer.zIndex}"
+                >
+              `).join("")}
+            </div>
+          `
           : ""
       }
+
       <div class="player-portrait__placeholder" aria-hidden="true">
         <span class="player-portrait__halo"></span>
         <span class="player-portrait__head"></span>
         <span class="player-portrait__body"></span>
         <span class="player-portrait__caption">Portrait unavailable</span>
       </div>
-      <figcaption>${escapeHtml(playerName)}</figcaption>
     </figure>
   `;
 }
+
 
 export function renderPlayerSidebar(
   state,
