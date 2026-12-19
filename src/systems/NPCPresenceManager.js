@@ -321,6 +321,7 @@ export class NPCPresenceManager {
         lastName: definition.lastName,
         occupation: definition.occupation,
         description: definition.description,
+        portrait: definition.portraits?.card ?? null,
         interactionAvailability: this.canInteract(entry.npcId).available
           ? "available"
           : "unavailable",

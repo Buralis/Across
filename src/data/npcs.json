@@ -41,10 +41,25 @@
       "schedule": "not_configured"
     },
     "portraits": {
+      "card": "assets/characters/maya_chen/card.png",
       "conversation": {
         "default": {
           "normal": "assets/characters/maya_chen/normal.png",
           "happy": "assets/characters/maya_chen/happy.png"
+        },
+        "location_police_station": {
+          "default": {
+            "normal": "assets/characters/maya_chen/police_station/normal.png",
+            "happy": "assets/characters/maya_chen/police_station/happy.png"
+          },
+          "morning": {
+            "normal": "assets/characters/maya_chen/police_station/morning/normal.png",
+            "happy": "assets/characters/maya_chen/police_station/morning/happy.png"
+          },
+          "evening": {
+            "normal": "assets/characters/maya_chen/police_station/evening/normal.png",
+            "happy": "assets/characters/maya_chen/police_station/evening/happy.png"
+          }
         }
       }
     },

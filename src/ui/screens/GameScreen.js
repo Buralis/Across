@@ -200,6 +200,7 @@ function renderNpcCards(presence) {
       availability: npc.interactionAvailability,
       dialogues: npc.dialogues ?? [],
       initials: `${npc.firstName?.[0] ?? ""}${npc.lastName?.[0] ?? ""}`,
+      portrait: npc.portrait ?? null,
     })),
     ...(presence.unknownPresenceSlots ?? []).map(({ slot, dialogues }) => ({
       slot,
@@ -214,9 +215,17 @@ function renderNpcCards(presence) {
   return people.map((person) => `
     <article class="sub-activity-card person-activity-card">
       <div class="sub-activity-card__topline">
-        <span class="person-activity-card__avatar">
-          ${escapeHtml(person.initials)}
-        </span>
+        ${
+          person.portrait
+            ? `<img
+                class="person-activity-card__avatar"
+                src="/${escapeHtml(person.portrait)}"
+                alt="${escapeHtml(person.name)}"
+              />`
+            : `<span class="person-activity-card__avatar">
+                ${escapeHtml(person.initials)}
+              </span>`
+        }
         <span>Person present</span>
       </div>
 
