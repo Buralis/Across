@@ -462,6 +462,24 @@ export class App {
       .replaceAll("'", "&#039;");
   }
 
+  bindCardActivation(selector, callback) {
+    this.root.querySelectorAll(selector).forEach((card) => {
+      const activate = () => {
+        if (card.classList.contains("is-unavailable")) return;
+        callback(card);
+      };
+
+      card.addEventListener("click", activate);
+
+      card.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+
+        event.preventDefault();
+        activate();
+      });
+    });
+  }
+
   renderGameScreen() {
     const activityView = this.game.getActivityView();
     this.root.innerHTML = renderGameScreen(
@@ -493,78 +511,67 @@ export class App {
       .querySelector('[data-action="save-load"]')
       ?.addEventListener("click", () => this.openSaveLoad("game"));
 
-    this.root
-      .querySelectorAll("[data-main-activity]")
-      .forEach((control) => {
-        control.addEventListener("click", () => {
-          const result = this.game.selectMainActivity(
-            control.dataset.mainActivity,
-          );
 
-          if (result?.message) {
-            this.notify(
-              result.message,
-              result.success === false ? "error" : "info",
-            );
-          }
+    this.bindCardActivation("[data-main-activity]", (card) => {
+      const result = this.game.selectMainActivity(
+        card.dataset.mainActivity,
+      );
 
-          this.gameSection = "activities";
-          this.renderGameScreen();
+      if (result?.message) {
+        this.notify(
+          result.message,
+          result.success === false ? "error" : "info",
+        );
+      }
+
+      this.gameSection = "activities";
+      this.renderGameScreen();
+    });
+
+    this.bindCardActivation("[data-start-conversation]", (card) => {
+      const result = this.game.startConversation(
+        card.dataset.conversationNpc,
+        card.dataset.startConversation,
+      );
+
+      if (!result.success) {
+        this.notify(result.message, "error");
+      }
+    });
+
+    this.bindCardActivation(
+      "[data-start-unknown-conversation]",
+      (card) => {
+        const result = this.game.startConversationAtUnknownSlot(
+          Number(card.dataset.startUnknownConversation),
+        );
+
+        if (!result.success) {
+          this.notify(result.message, "error");
+        }
+      },
+    );
+
+    this.bindCardActivation("[data-sub-activity]", (card) => {
+      const result = this.game.performSubActivity(
+        card.dataset.subActivity,
+      );
+
+      if (!result.success) {
+        this.notify(result.message, "error");
+      }
+
+      if (result.notifications?.length) {
+        result.notifications.forEach((message) => {
+          this.notify(message, "info");
         });
-      });
+      }
 
-    this.root
-      .querySelectorAll("[data-start-conversation]")
-      .forEach((control) => {
-        control.addEventListener("click", () => {
-          const result = this.game.startConversation(
-            control.dataset.conversationNpc,
-            control.dataset.startConversation,
-          );
+      if (this.screen !== "scene") {
+        this.renderGameScreen();
+      }
+    });
 
-          if (!result.success) {
-            this.notify(result.message, "error");
-          }
-        });
-      });
-
-    this.root
-      .querySelectorAll("[data-start-unknown-conversation]")
-      .forEach((control) => {
-        control.addEventListener("click", () => {
-          const result = this.game.startConversationAtUnknownSlot(
-            Number(control.dataset.startUnknownConversation),
-          );
-
-          if (!result.success) {
-            this.notify(result.message, "error");
-          }
-        });
-      });
-
-    this.root
-      .querySelectorAll("[data-sub-activity]")
-      .forEach((control) => {
-        control.addEventListener("click", () => {
-          const result = this.game.performSubActivity(
-            control.dataset.subActivity,
-          );
-
-          if (!result.success) {
-            this.notify(result.message, "error");
-          }
-
-          if (result.notifications?.length) {
-            result.notifications.forEach((message) => {
-              this.notify(message, "info");
-            });
-          }
-
-          if (this.screen !== "scene") {
-            this.renderGameScreen();
-          }
-        });
-      });
     this.root
       .querySelectorAll('[data-action="sleep"]')
       .forEach((control) => {

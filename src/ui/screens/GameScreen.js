@@ -49,6 +49,48 @@ function formatAttribute(value) {
 }
 
 
+function renderVisualCard({
+  className = "",
+  image = null,
+  fallback = "○",
+  eyebrow = "",
+  title,
+  description = "",
+  metadata = "",
+  actionAttributes = "",
+  interactive = true,
+}) {
+  return `
+    <article
+      class="visual-card ${className} ${interactive ? "is-interactive" : "is-unavailable"}"
+      ${actionAttributes}
+      ${interactive ? 'role="button" tabindex="0"' : ""}
+      ${interactive ? `aria-label="${escapeHtml(title)}"` : ""}
+    >
+      <div class="visual-card__media">
+        ${
+          image
+            ? `<img src="/${escapeHtml(image)}" alt="" />`
+            : `<span class="visual-card__fallback">${escapeHtml(fallback)}</span>`
+        }
+      </div>
+
+      <div class="visual-card__content">
+        ${eyebrow ? `<span class="visual-card__eyebrow">${escapeHtml(eyebrow)}</span>` : ""}
+        <h3>${escapeHtml(title)}</h3>
+        ${description ? `<p>${escapeHtml(description)}</p>` : ""}
+        ${
+          metadata
+            ? `<div class="visual-card__metadata">${metadata}</div>`
+            : ""
+        }
+        ${interactive ? '<span class="visual-card__arrow" aria-hidden="true">→</span>' : ""}
+      </div>
+    </article>
+  `;
+}
+
+
 function renderPortrait(state, portrait) {
   const playerName = `${state.player?.firstName ?? "Player"} ${state.player?.lastName ?? ""}`.trim();
 
@@ -189,6 +231,7 @@ function renderPeriodProgress(state) {
 }
 
 
+
 function renderNpcCards(presence) {
   if (!presence) return "";
 
@@ -199,60 +242,51 @@ function renderNpcCards(presence) {
       detail: npc.occupation ?? "Person",
       availability: npc.interactionAvailability,
       dialogues: npc.dialogues ?? [],
-      initials: `${npc.firstName?.[0] ?? ""}${npc.lastName?.[0] ?? ""}`,
       portrait: npc.portrait ?? null,
     })),
+
     ...(presence.unknownPresenceSlots ?? []).map(({ slot, dialogues }) => ({
       slot,
       name: "Someone unfamiliar",
       detail: "Unknown person",
       availability: "available",
       dialogues: dialogues ?? [],
-      initials: "?",
+      portrait: null,
     })),
   ];
 
-  return people.map((person) => `
-    <article class="sub-activity-card person-activity-card">
-      <div class="sub-activity-card__topline">
-        ${
-          person.portrait
-            ? `<img
-                class="person-activity-card__avatar"
-                src="/${escapeHtml(person.portrait)}"
-                alt="${escapeHtml(person.name)}"
-              />`
-            : `<span class="person-activity-card__avatar">
-                ${escapeHtml(person.initials)}
-              </span>`
-        }
-        <span>Person present</span>
-      </div>
+  return people.map((person) => {
+    const canTalk =
+      person.availability === "available" &&
+      person.dialogues.length > 0;
 
-      <h3>${escapeHtml(person.name)}</h3>
-      <p>${escapeHtml(person.detail)}</p>
+    const actionAttributes = canTalk
+      ? person.slot === undefined
+        ? `data-start-conversation="${escapeHtml(person.dialogues[0].id)}"
+           data-conversation-npc="${escapeHtml(person.id)}"`
+        : `data-start-unknown-conversation="${person.slot}"`
+      : "";
 
-      <div class="sub-activity-card__footer">
-        ${
-          person.availability !== "available"
-            ? '<span>Unavailable</span>'
-            : person.dialogues.length
-              ? person.dialogues.map((dialogue) => `
-                  <button type="button"
-                    ${person.slot === undefined
-                      ? `data-start-conversation="${escapeHtml(dialogue.id)}" data-conversation-npc="${escapeHtml(person.id)}"`
-                      : `data-start-unknown-conversation="${person.slot}"`}
-                  >
-                    Talk
-                  </button>
-                `).join("")
-              : "<span>No conversation available</span>"
-        }
-      </div>
-    </article>
-  `).join("");
+    const status =
+      person.availability !== "available"
+        ? "Unavailable"
+        : canTalk
+          ? "Available to talk"
+          : "No conversation available";
+
+    return renderVisualCard({
+      className: "person-activity-card",
+      image: person.portrait,
+      fallback: "?",
+      eyebrow: "PERSON PRESENT",
+      title: person.name,
+      description: person.detail,
+      metadata: `<span>${escapeHtml(status)}</span>`,
+      actionAttributes,
+      interactive: canTalk,
+    });
+  }).join("");
 }
-
 
 function renderSubActivity(option) {
   const subActivity = option.subActivity;
@@ -267,34 +301,27 @@ function renderSubActivity(option) {
       : "",
   ].filter(Boolean);
 
-  return `
-    <article class="sub-activity-card ${isPassTime ? "is-pass-time" : ""}">
-      <div class="sub-activity-card__topline">
-        <span class="sub-activity-card__symbol" aria-hidden="true">
-          ${isPassTime ? "◷" : "◌"}
-        </span>
-        <span>${isPassTime ? "End period" : escapeHtml(formatDuration(subActivity.durationMinutes ?? 0))}</span>
-      </div>
+  const metadata = isPassTime
+    ? "Skip remaining time"
+    : costs.length
+      ? costs.map(escapeHtml).join(" · ")
+      : "";
 
-      <h3>${escapeHtml(subActivity.name)}</h3>
-      <p>${escapeHtml(subActivity.description)}</p>
-
-      <div class="sub-activity-card__footer">
-        ${
-          isPassTime
-            ? "<span>Skip remaining time</span>"
-            : costs.length
-              ? `<span>${escapeHtml(costs.join(" · "))}</span>`
-              : ""
-        }
-        <button type="button" data-sub-activity="${escapeHtml(subActivity.id)}">
-          ${isPassTime ? "Pass Time" : "Do this"}
-        </button>
-      </div>
-    </article>
-  `;
+  return renderVisualCard({
+    className: `sub-activity-card ${isPassTime ? "is-pass-time" : ""}`,
+    image: subActivity.image ?? null,
+    fallback: isPassTime ? "◷" : "◌",
+    eyebrow: isPassTime
+      ? "END PERIOD"
+      : formatDuration(subActivity.durationMinutes ?? 0),
+    title: subActivity.name,
+    description: subActivity.description,
+    metadata: metadata
+      ? `<span>${metadata}</span>`
+      : "",
+    actionAttributes: `data-sub-activity="${escapeHtml(subActivity.id)}"`,
+  });
 }
-
 
 function renderSelectedActivity(state, activityView) {
   const activity = activityView.selectedActivity;
@@ -336,7 +363,6 @@ function renderSelectedActivity(state, activityView) {
   `;
 }
 
-
 function renderActivityCards(state, activityView) {
   return `
     <section class="activity-planner" aria-labelledby="activity-planner-heading">
@@ -347,25 +373,25 @@ function renderActivityCards(state, activityView) {
         </div>
         ${renderPeriodProgress(state)}
       </div>
+
       <div class="main-activity-grid">
-        ${activityView.mainActivities.map((option) => `
-          <article class="main-activity-card ${option.activity.type === "pass_time" ? "is-pass-time" : ""}">
-            <div class="main-activity-card__visual" aria-hidden="true">
-              <span>${escapeHtml(ACTIVITY_ICONS[option.activity.id] ?? "○")}</span>
-            </div>
-            <div class="main-activity-card__copy">
-              <span class="main-activity-card__location">${escapeHtml(option.activity.type === "pass_time" ? "THE REST OF THIS PERIOD" : option.locationName)}</span>
-              <h3>${escapeHtml(option.activity.name)}</h3>
-              <p>${escapeHtml(option.activity.description)}</p>
-              <button type="button" class="activity-card__button"
-                data-main-activity="${escapeHtml(option.activity.id)}"
-              >
-                Choose this <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          </article>
-        `).join("")}
+        ${activityView.mainActivities.map((option) => {
+          const isPassTime = option.activity.type === "pass_time";
+
+          return renderVisualCard({
+            className: `main-activity-card ${isPassTime ? "is-pass-time" : ""}`,
+            image: option.activity.image ?? null,
+            fallback: ACTIVITY_ICONS[option.activity.id] ?? "○",
+            eyebrow: isPassTime
+              ? "THE REST OF THIS PERIOD"
+              : option.locationName,
+            title: option.activity.name,
+            description: option.activity.description,
+            actionAttributes: `data-main-activity="${escapeHtml(option.activity.id)}"`,
+          });
+        }).join("")}
       </div>
+
       ${
         state.location === "location_apartment" &&
         state.time.periodIndex >= 2
@@ -375,6 +401,7 @@ function renderActivityCards(state, activityView) {
     </section>
   `;
 }
+
 
 function renderInventory(state) {
   const inventory = Object.entries(state.inventory ?? {}).filter(
