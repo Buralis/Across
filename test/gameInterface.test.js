@@ -13,9 +13,9 @@ test("new game state has sensible status and apartment defaults", () => {
   assert.equal(state.money, 250);
   assert.equal(state.time.weekdayName, "Monday");
   assert.deepEqual(state.time.date, {
-    year: 2024,
-    month: 1,
-    dayOfMonth: 1,
+    year: 1,
+    season: "spring",
+    dayOfSeason: 1,
   });
 });
 
@@ -23,7 +23,7 @@ test("time manager advances the in-game date and weekday after Night", () => {
   const time = new TimeManager({
     day: 1,
     periodIndex: 3,
-    date: { year: 2024, month: 1, dayOfMonth: 1 },
+    date: { year: 1, season: "spring", dayOfSeason: 1 },
     weekdayIndex: 0,
   });
 
@@ -33,9 +33,9 @@ test("time manager advances the in-game date and weekday after Night", () => {
   assert.equal(nextDay.periodName, "Morning");
   assert.equal(nextDay.weekdayName, "Tuesday");
   assert.deepEqual(nextDay.date, {
-    year: 2024,
-    month: 1,
-    dayOfMonth: 2,
+    year: 1,
+    season: "spring",
+    dayOfSeason: 2,
   });
 });
 
@@ -57,7 +57,7 @@ test("game screen renders the persistent player sidebar and contextual activitie
   );
 
   assert.match(markup, /Alex Morgan/);
-  assert.match(markup, /January 1, 2024/);
+  assert.match(markup, /Spring 1, Year 1/);
   assert.match(markup, /Monday/);
   assert.match(markup, /Morning/);
   assert.match(markup, /aria-label="Player"/);
@@ -92,7 +92,7 @@ test("game screen escapes player-provided names", () => {
       periodDurationMinutes: 240,
       minutesConsumed: 0,
       minutesRemaining: 240,
-      date: { year: 2024, month: 1, dayOfMonth: 1 },
+      date: { year: 1, season: "spring", dayOfSeason: 1 },
       weekdayName: "Monday",
     },
     location: "location_apartment",
@@ -102,4 +102,27 @@ test("game screen escapes player-provided names", () => {
   const markup = renderGameScreen(state);
   assert.match(markup, /&lt;script&gt; Morgan/);
   assert.doesNotMatch(markup, /<script> Morgan/);
+});
+
+test("time manager advances seasons and years correctly", () => {
+  const time = new TimeManager({
+    day: 112,
+    periodIndex: 3,
+    date: {
+      year: 1,
+      season: "winter",
+      dayOfSeason: 28,
+    },
+    weekdayIndex: 6,
+  });
+
+  const nextDay = time.advancePeriod();
+
+  assert.equal(nextDay.day, 113);
+  assert.equal(nextDay.weekdayName, "Monday");
+  assert.deepEqual(nextDay.date, {
+    year: 2,
+    season: "spring",
+    dayOfSeason: 1,
+  });
 });
