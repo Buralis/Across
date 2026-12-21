@@ -150,36 +150,25 @@ export class NPCPresenceManager {
   canInteract(npcId) {
     const presence = this.getActivityPresence();
     const entry = presence?.npcs.find((npc) => npc.npcId === npcId);
+
     if (!entry || !presence.locationId) {
       return { available: false, reason: "This person is not here." };
     }
 
     const state = this.getGameState();
-    const runtime = state.npcStates?.[npcId] ?? {};
-    const override = runtime.interactionAvailabilityOverride;
-    if (
-      isOverrideActive(override, state.time) &&
-      override.status === "unavailable"
-    ) {
-      return {
-        available: false,
-        reason: "A story condition prevents this conversation.",
-      };
-    }
     const configuration = this.getPresenceConfiguration(
       npcId,
       presence.locationId,
     );
-    const blockedByCondition =
-      this.matchesConditions(
-        configuration?.conditions ?? [],
-        runtime,
-        state,
-      ).some(
-        (condition) =>
-          condition.interactionAvailability === "unavailable",
-      );
-    return blockedByCondition
+
+    const availability = this.getInteractionAvailability(
+      npcId,
+      configuration ?? {},
+      state,
+      state.time,
+    );
+
+    return availability === "unavailable"
       ? {
         available: false,
         reason: "A story condition prevents this conversation.",
@@ -270,6 +259,7 @@ export class NPCPresenceManager {
       this.getDefinitions().map((definition) => definition.id),
     );
     const state = this.getGameState();
+
     return (this.getActivityPresence()?.npcs ?? [])
       .filter(
         (entry) =>
@@ -322,9 +312,16 @@ export class NPCPresenceManager {
         occupation: definition.occupation,
         description: definition.description,
         portrait: definition.portraits?.card ?? null,
-        interactionAvailability: this.canInteract(entry.npcId).available
-          ? "available"
-          : "unavailable",
+        interactionAvailability:
+          presence.locationId &&
+            this.getInteractionAvailability(
+              entry.npcId,
+              definition.presence?.locations?.[presence.locationId] ?? {},
+              state,
+              state.time,
+            ) === "available"
+            ? "available"
+            : "unavailable",
         activityLabel: entry.activityLabel,
       });
     }
