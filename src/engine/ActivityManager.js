@@ -118,9 +118,11 @@ export class ActivityManager {
   }
 
   getSubActivityOptions(state, time) {
-    const selectedId = state.activity?.mainActivityId;
-    const activity = this.getMainActivityById(selectedId);
     const definitions = this.getDefinitions();
+    const selectedId = state.activity?.mainActivityId;
+    const activity = definitions.mainActivities.find(
+      (entry) => entry.id === selectedId,
+    );
 
     if (!activity || state.activity?.isFinished) {
       return [];
@@ -301,8 +303,9 @@ export class ActivityManager {
   }
 
   prepareSubActivity(subActivityId, state, time) {
-    const activity = this.getMainActivityById(
-      state.activity?.mainActivityId,
+    const definitions = this.getDefinitions();
+    const activity = definitions.mainActivities.find(
+      (entry) => entry.id === state.activity?.mainActivityId,
     );
     if (subActivityId === "sub_activity_pass_time") {
       if (!activity || state.activity?.isFinished) {
@@ -333,7 +336,9 @@ export class ActivityManager {
       };
     }
 
-    const subActivity = this.getSubActivityById(subActivityId);
+    const subActivity = definitions.subActivities.find(
+      (entry) => entry.id === subActivityId,
+    );
     if (!subActivity) {
       return {
         success: false,
