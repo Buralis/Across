@@ -1,4 +1,5 @@
 import { escapeHtml } from "./escapeHtml.js";
+import { renderSceneMedia } from "./renderSceneMedia.js";
 
 function renderResponseChoices(choices) {
   return `
@@ -31,38 +32,6 @@ function renderResponseChoices(choices) {
       </div>
     </section>
   `;
-}
-
-function renderSceneMedia(media) {
-  if (!media?.src) return "";
-
-  if (media.type === "video") {
-    return `
-      <div class="scene-media scene-media--hero">
-        <video
-          src="/${escapeHtml(media.src)}"
-          ${media.controls === false ? "" : "controls"}
-          ${media.autoplay ? "autoplay" : ""}
-          playsinline
-          preload="metadata"
-        ></video>
-      </div>
-    `;
-  }
-
-  if (media.type === "image") {
-    return `
-      <figure class="scene-media scene-media--hero">
-        <img
-          src="/${escapeHtml(media.src)}"
-          alt="${escapeHtml(media.alt ?? "")}"
-          loading="eager"
-        />
-      </figure>
-    `;
-  }
-
-  return "";
 }
 
 function renderCurrentBlock(view) {

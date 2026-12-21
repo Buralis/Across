@@ -1,4 +1,5 @@
 import { escapeHtml } from "./escapeHtml.js";
+import { renderSceneMedia } from "./renderSceneMedia.js";
 
 function renderMediaFallback(kind) {
   const label =
@@ -9,34 +10,6 @@ function renderMediaFallback(kind) {
       <span class="scene-media-fallback__symbol" aria-hidden="true">!</span>
       <p>${label}</p>
     </div>
-  `;
-}
-
-function renderSceneMedia(media) {
-  if (!media?.src) return "";
-
-  if (media.type === "video") {
-    return `
-      <div class="scene-media scene-media--hero">
-        <video
-          src="/${escapeHtml(media.src)}"
-          ${media.controls === false ? "" : "controls"}
-          ${media.autoplay ? "autoplay" : ""}
-          playsinline
-          preload="metadata"
-        ></video>
-      </div>
-    `;
-  }
-
-  return `
-    <figure class="scene-media scene-media--hero">
-      <img
-        src="/${escapeHtml(media.src)}"
-        alt="${escapeHtml(media.alt ?? "")}"
-        loading="eager"
-      />
-    </figure>
   `;
 }
 
