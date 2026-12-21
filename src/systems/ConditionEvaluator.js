@@ -55,7 +55,7 @@ export class ConditionEvaluator {
           "Flag conditions must reference a single story flag path.",
         );
       }
-      return;
+      return segments;
     }
 
     if (!Object.hasOwn(condition, "value")) {
@@ -72,11 +72,12 @@ export class ConditionEvaluator {
         `Condition "${condition.operator}" requires a numeric value.`,
       );
     }
+    return segments;
   }
 
   evaluate(condition, state) {
-    this.validate(condition);
-    const actualValue = this.readPath(state, condition.path);
+    const segments = this.validate(condition);
+    const actualValue = this.readPath(state, segments);
 
     switch (condition.operator) {
       case "eq":
@@ -105,7 +106,7 @@ export class ConditionEvaluator {
   }
 
   readPath(state, path) {
-    return path.split(".").reduce((value, segment) => {
+    return path.reduce((value, segment) => {
       if (
         value === null ||
         typeof value !== "object" ||
