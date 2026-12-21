@@ -116,9 +116,6 @@ export class ScenePlayer {
       throw new Error("ScenePlayer requires an active scene view.");
     }
 
-    const blockIndex = view.scene.blocks.findIndex(
-      (block) => block.id === view.blockId,
-    );
     const canContinue = view.block.type === "text";
 
     this.root.innerHTML = `

@@ -175,9 +175,7 @@ export class SceneManager {
       return this.complete(true, "Scene completed.");
     }
 
-    const nextBlock = Object.hasOwn(block, "next")
-      ? block.next
-      : this.getSequentialDestination(scene, block);
+    const nextBlock = this.getNextDestination(scene, block);
     if (!nextBlock) {
       return this.complete(true, "Scene completed.");
     }
@@ -395,7 +393,14 @@ export class SceneManager {
   getSequentialDestination(scene, block) {
     const index = scene.blocks.findIndex((entry) => entry.id === block.id);
     const nextBlock = scene.blocks[index + 1];
+
     return nextBlock ? { blockId: nextBlock.id } : null;
+  }
+
+  getNextDestination(scene, block) {
+    return Object.hasOwn(block, "next")
+      ? block.next
+      : this.getSequentialDestination(scene, block);
   }
 
   navigateTo(destination) {
@@ -508,9 +513,7 @@ export class SceneManager {
           media,
         });
 
-        const nextBlock = Object.hasOwn(block, "next")
-          ? block.next
-          : this.getSequentialDestination(scene, block);
+        const nextBlock = this.getNextDestination(scene, block);
 
         if (!nextBlock) {
           return this.complete(true, "Scene completed.");
