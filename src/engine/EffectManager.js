@@ -42,7 +42,7 @@ const EFFECT_TYPES = new Set([
   "relationship_modifier",
 ]);
 
-class EffectApplicationError extends Error {}
+class EffectApplicationError extends Error { }
 
 function defaultDuration(effectType) {
   return {
@@ -324,11 +324,13 @@ export class EffectManager {
     if (!Array.isArray(effects)) {
       throw new Error("Effects must be provided as an array.");
     }
+    const influenceDefinitions = this.getInfluenceDefinitions();
+
     const normalized = effects.map((effect) =>
       EffectManager.validateDefinition(
         effect,
         this.relationshipMetrics,
-        this.getInfluenceDefinitions(),
+        influenceDefinitions,
       ),
     );
     const nextState = this.getGameState();
@@ -376,10 +378,10 @@ export class EffectManager {
               value === previousValue
                 ? null
                 : {
-                    previous: previousValue,
-                    value,
-                    delta: value - previousValue,
-                  };
+                  previous: previousValue,
+                  value,
+                  delta: value - previousValue,
+                };
           }
           applied.push(appliedEntry);
         }
@@ -514,9 +516,9 @@ export class EffectManager {
       effect.operation === "set"
         ? effect.value
         : Math.min(
-            definition.maximumIntensity,
-            Math.max(0, previousIntensity + effect.value),
-          );
+          definition.maximumIntensity,
+          Math.max(0, previousIntensity + effect.value),
+        );
     if (intensity === previousIntensity) {
       return {
         ignored: {
@@ -532,9 +534,9 @@ export class EffectManager {
       const expiresAt =
         effect.duration.type === "temporary"
           ? {
-              day: time.day + effect.duration.days,
-              periodIndex: time.periodIndex,
-            }
+            day: time.day + effect.duration.days,
+            periodIndex: time.periodIndex,
+          }
           : null;
       state.influences[effect.target] = {
         id: current?.id ?? `influence_${state.nextInfluenceSequence}`,
@@ -579,9 +581,9 @@ export class EffectManager {
     const expiresAt =
       effect.duration.type === "temporary"
         ? {
-            day: time.day + effect.duration.days,
-            periodIndex: time.periodIndex,
-          }
+          day: time.day + effect.duration.days,
+          periodIndex: time.periodIndex,
+        }
         : null;
 
     let record;
@@ -709,40 +711,45 @@ export class EffectManager {
 
     const player = state.player;
     if (player) {
-      const attributeModifiers = state.activeEffects.filter(
-        (effect) => effect.type === "attribute_modifier",
+      const attributeModifiers = {};
+      const skillModifiers = {};
+      const statModifiers = Object.fromEntries(
+        [...STAT_IDS].map((stat) => [stat, 0]),
       );
+
+      for (const effect of state.activeEffects) {
+        if (effect.type === "attribute_modifier") {
+          attributeModifiers[effect.target] =
+            (attributeModifiers[effect.target] ?? 0) + effect.value;
+        } else if (effect.type === "skill_modifier") {
+          skillModifiers[effect.target] =
+            (skillModifiers[effect.target] ?? 0) + effect.value;
+        } else if (effect.type === "stat_modifier") {
+          statModifiers[effect.target] += effect.value;
+        }
+      }
+
       player.attributes = { ...player.baseAttributes };
-      for (const modifier of attributeModifiers) {
-        player.attributes[modifier.target] = Math.min(
+
+      for (const [attribute, modifier] of Object.entries(attributeModifiers)) {
+        player.attributes[attribute] = Math.min(
           10,
-          Math.max(
-            0,
-            (player.attributes[modifier.target] ?? 0) + modifier.value,
-          ),
+          Math.max(0, (player.attributes[attribute] ?? 0) + modifier),
         );
       }
 
-      const skillModifiers = state.activeEffects.filter(
-        (effect) => effect.type === "skill_modifier",
-      );
       player.skills = { ...player.baseSkills };
-      for (const modifier of skillModifiers) {
-        player.skills[modifier.target] =
-          (player.skills[modifier.target] ?? 0) + modifier.value;
+
+      for (const [skill, modifier] of Object.entries(skillModifiers)) {
+        player.skills[skill] = (player.skills[skill] ?? 0) + modifier;
       }
 
       for (const stat of STAT_IDS) {
-        const totalModifier = state.activeEffects
-          .filter(
-            (effect) =>
-              effect.type === "stat_modifier" && effect.target === stat,
-          )
-          .reduce((total, effect) => total + effect.value, 0);
         const maximum = STAT_LIMITS[stat](player);
+
         player[stat] = Math.min(
           maximum,
-          Math.max(0, player.baseStats[stat] + totalModifier),
+          Math.max(0, player.baseStats[stat] + statModifiers[stat]),
         );
       }
     }
@@ -901,9 +908,8 @@ export class EffectManager {
       (effect) => effect.type === "relationship_modifier",
     );
     this.recordModifierRemoval(state, relationshipModifiers, time, "expired");
-    const expiredIds = new Set(expired.map((effect) => effect.id));
     state.activeEffects = state.activeEffects.filter(
-      (effect) => !expiredIds.has(effect.id),
+      (effect) => !isExpiredAt(effect, time),
     );
     for (const influence of expiredInfluences) {
       delete state.influences[influence.influenceId];
