@@ -1,3 +1,5 @@
+import { TimeManager } from "../engine/TimeManager.js";
+
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -245,7 +247,7 @@ export class NpcManager {
                 value.expiresAt.day < 1 ||
                 !Number.isInteger(value.expiresAt.periodIndex) ||
                 value.expiresAt.periodIndex < 0 ||
-                value.expiresAt.periodIndex >= 4)))
+                value.expiresAt.periodIndex >= TimeManager.PERIODS.length)))
         ) {
           return { success: false, message: "NPC presence override is invalid." };
         }
@@ -263,7 +265,7 @@ export class NpcManager {
                 value.expiresAt.day < 1 ||
                 !Number.isInteger(value.expiresAt.periodIndex) ||
                 value.expiresAt.periodIndex < 0 ||
-                value.expiresAt.periodIndex >= 4)))
+                value.expiresAt.periodIndex >= TimeManager.PERIODS.length)))
         ) {
           return {
             success: false,

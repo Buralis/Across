@@ -1,3 +1,5 @@
+import { TimeManager } from "../engine/TimeManager.js";
+
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -369,7 +371,7 @@ export class NPCPresenceManager {
         expiresAt.day < 1 ||
         !Number.isInteger(expiresAt.periodIndex) ||
         expiresAt.periodIndex < 0 ||
-        expiresAt.periodIndex >= 4)
+        expiresAt.periodIndex >= TimeManager.PERIODS.length)
     ) {
       return {
         success: false,
