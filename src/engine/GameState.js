@@ -10,9 +10,9 @@ export class GameState {
         minutesConsumed: 0,
         minutesRemaining: 0,
         date: {
-          year: 2024,
-          month: 1,
-          dayOfMonth: 1,
+          year: 1,
+          season: "spring",
+          dayOfSeason: 1,
         },
         weekdayIndex: 0,
         weekdayName: "Monday",

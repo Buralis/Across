@@ -17,21 +17,6 @@ const ACTIVITY_ICONS = {
   activity_pass_time: "◷",
 };
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 function formatDuration(minutes) {
   if (minutes === 0) {
     return "No time";
@@ -509,8 +494,10 @@ export function renderGameScreen(
   portrait = null,
 ) {
   const panel = activePanel === "home" ? "activities" : activePanel;
-  const date = state.time.date;
-  const dateLabel = `${MONTHS[(date?.month ?? 1) - 1]} ${date?.dayOfMonth ?? 1}, ${date?.year ?? ""}`;
+const { year, season, dayOfSeason } = state.time.date;
+const formattedSeason =
+  season.charAt(0).toUpperCase() + season.slice(1);
+const dateLabel = `${formattedSeason} ${dayOfSeason}, Year ${year}`;
   const playerName = state.player
     ? `${state.player.firstName} ${state.player.lastName}`
     : "Your day";

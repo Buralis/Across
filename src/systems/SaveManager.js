@@ -12,8 +12,9 @@ function createSlotId() {
 }
 
 function formatGameDate(time) {
-  const { year, month, dayOfMonth } = time.date;
-  return `${year}-${String(month).padStart(2, "0")}-${String(dayOfMonth).padStart(2, "0")}`;
+  const { year, season, dayOfSeason } = time.date;
+
+  return `Year ${year} · ${season} ${dayOfSeason}`;
 }
 
 export class SaveManager {
