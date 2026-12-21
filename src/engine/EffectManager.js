@@ -731,8 +731,8 @@ export class EffectManager {
 
       for (const effect of state.activeEffects) {
         if (effect.type === "attribute_modifier") {
-          attributeModifiers[effect.target] =
-            (attributeModifiers[effect.target] ?? 0) + effect.value;
+          attributeModifiers[effect.target] ??= [];
+          attributeModifiers[effect.target].push(effect.value);
         } else if (effect.type === "skill_modifier") {
           skillModifiers[effect.target] =
             (skillModifiers[effect.target] ?? 0) + effect.value;
@@ -743,11 +743,13 @@ export class EffectManager {
 
       player.attributes = { ...player.baseAttributes };
 
-      for (const [attribute, modifier] of Object.entries(attributeModifiers)) {
-        player.attributes[attribute] = Math.min(
-          10,
-          Math.max(0, (player.attributes[attribute] ?? 0) + modifier),
-        );
+      for (const [attribute, modifiers] of Object.entries(attributeModifiers)) {
+        for (const modifier of modifiers) {
+          player.attributes[attribute] = Math.min(
+            10,
+            Math.max(0, player.attributes[attribute] + modifier),
+          );
+        }
       }
 
       player.skills = { ...player.baseSkills };

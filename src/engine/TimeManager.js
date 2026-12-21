@@ -2,6 +2,7 @@ import timeConfiguration from "../data/time.json" with { type: "json" };
 
 export class TimeManager {
   static PERIODS = ["Morning", "Day", "Evening", "Night"];
+
   static WEEKDAYS = [
     "Monday",
     "Tuesday",
@@ -11,6 +12,9 @@ export class TimeManager {
     "Saturday",
     "Sunday",
   ];
+
+  static SEASONS = ["spring", "summer", "autumn", "winter"];
+  static DAYS_PER_SEASON = 28;
 
   constructor(initialState = {}, configuration = timeConfiguration) {
     this.day = Number.isInteger(initialState.day) ? initialState.day : 1;
@@ -23,9 +27,9 @@ export class TimeManager {
       : 0;
     this.validateConfiguration();
     this.date = {
-      year: initialState.date?.year ?? 2024,
-      month: initialState.date?.month ?? 1,
-      dayOfMonth: initialState.date?.dayOfMonth ?? 1,
+      year: initialState.date?.year ?? 1,
+      season: initialState.date?.season ?? "spring",
+      dayOfSeason: initialState.date?.dayOfSeason ?? 1,
     };
     this.weekdayIndex = Number.isInteger(initialState.weekdayIndex)
       ? initialState.weekdayIndex
@@ -65,16 +69,15 @@ export class TimeManager {
   }
 
   validateCalendarDate() {
-    const { year, month, dayOfMonth } = this.date;
+    const { year, season, dayOfSeason } = this.date;
+
     if (
       !Number.isInteger(year) ||
       year < 1 ||
-      !Number.isInteger(month) ||
-      month < 1 ||
-      month > 12 ||
-      !Number.isInteger(dayOfMonth) ||
-      dayOfMonth < 1 ||
-      dayOfMonth > this.getDaysInMonth(year, month)
+      !TimeManager.SEASONS.includes(season) ||
+      !Number.isInteger(dayOfSeason) ||
+      dayOfSeason < 1 ||
+      dayOfSeason > TimeManager.DAYS_PER_SEASON
     ) {
       throw new Error("TimeManager has an invalid calendar date.");
     }
@@ -86,16 +89,6 @@ export class TimeManager {
     ) {
       throw new Error("TimeManager has an invalid weekday index.");
     }
-  }
-
-  getDaysInMonth(year, month) {
-    if (month === 2) {
-      const isLeapYear =
-        year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-      return isLeapYear ? 29 : 28;
-    }
-
-    return [4, 6, 9, 11].includes(month) ? 30 : 31;
   }
 
   getSnapshot() {
@@ -172,18 +165,21 @@ export class TimeManager {
     this.day += 1;
     this.weekdayIndex =
       (this.weekdayIndex + 1) % TimeManager.WEEKDAYS.length;
-    this.date.dayOfMonth += 1;
 
-    if (
-      this.date.dayOfMonth >
-      this.getDaysInMonth(this.date.year, this.date.month)
-    ) {
-      this.date.dayOfMonth = 1;
-      this.date.month += 1;
+    this.date.dayOfSeason += 1;
 
-      if (this.date.month > 12) {
-        this.date.month = 1;
+    if (this.date.dayOfSeason > TimeManager.DAYS_PER_SEASON) {
+      this.date.dayOfSeason = 1;
+
+      const seasonIndex = TimeManager.SEASONS.indexOf(
+        this.date.season,
+      );
+
+      if (seasonIndex === TimeManager.SEASONS.length - 1) {
+        this.date.season = TimeManager.SEASONS[0];
         this.date.year += 1;
+      } else {
+        this.date.season = TimeManager.SEASONS[seasonIndex + 1];
       }
     }
   }
