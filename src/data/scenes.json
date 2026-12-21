@@ -84,33 +84,39 @@
     "blocks": [
       {
         "id": "image_01",
-        "type": "image",
+        "type": "media",
+        "mediaType": "image",
         "src": "assets/scenes/test/scene_frame.svg",
         "alt": "Sunrise over distant rooftops"
       },
       {
+        "id": "image_01_text",
+        "type": "text",
+        "content": "The first light of morning appears over the rooftops."
+      },
+      {
         "id": "image_02",
-        "type": "image",
+        "type": "media",
+        "mediaType": "image",
         "src": "assets/scenes/test/scene_apartment.svg",
         "alt": "A quiet apartment interior"
       },
       {
+        "id": "image_02_text",
+        "type": "text",
+        "content": "The apartment slowly fills with morning light."
+      },
+      {
         "id": "image_03",
-        "type": "image",
+        "type": "media",
+        "mediaType": "image",
         "src": "assets/scenes/test/scene_detail.svg",
         "alt": "Sunlight falling across a windowsill"
       },
       {
-        "id": "image_04",
-        "type": "image",
-        "src": "assets/scenes/test/scene_frame.svg",
-        "alt": "The city beginning to wake"
-      },
-      {
-        "id": "image_05",
-        "type": "image",
-        "src": "assets/scenes/test/scene_apartment.svg",
-        "alt": "The apartment in the early light"
+        "id": "image_03_text",
+        "type": "text",
+        "content": "Sunlight falls across the windowsill."
       }
     ]
   },
@@ -120,7 +126,8 @@
     "blocks": [
       {
         "id": "video_only",
-        "type": "video",
+        "type": "media",
+        "mediaType": "video",
         "src": "assets/scenes/test/scene_motion.mp4",
         "controls": true,
         "autoplay": true
@@ -140,7 +147,8 @@
     "blocks": [
       {
         "id": "mixed_image",
-        "type": "image",
+        "type": "media",
+        "mediaType": "image",
         "src": "assets/scenes/test/scene_frame.svg",
         "alt": "The city viewed from a hillside"
       },

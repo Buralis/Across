@@ -159,10 +159,11 @@ export class SceneManager {
     }
 
     const block = this.getCurrentBlock();
-    if (!["text", "image", "video"].includes(block.type)) {
-      if (block.type === "end") {
-        return this.finishEndNode();
-      }
+    if (block.type === "end") {
+      return this.finishEndNode();
+    }
+
+    if (block.type !== "text") {
       return {
         success: false,
         message: "This scene block requires a different interaction.",

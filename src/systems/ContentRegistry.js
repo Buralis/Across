@@ -33,15 +33,13 @@ export class ContentRegistry {
     const conditionEvaluator = new ConditionEvaluator();
     const supportedBlockTypes = new Set([
       "text",
-      "image",
-      "video",
+      "media",
       "choice",
       "condition",
       "check",
       "effect",
       "jump",
       "end",
-      "media"
     ]);
 
     for (const scene of sceneEntries) {
@@ -95,27 +93,30 @@ export class ContentRegistry {
           }
         }
 
-        if (block.type === "image" || block.type === "video") {
-          if (!this.isLocalSceneAssetPath(block.src)) {
+        if (block.type === "media") {
+          if (block.action === "hide") {
+            continue;
+          }
+
+          if (
+            !["image", "video"].includes(block.mediaType) ||
+            !this.isLocalSceneAssetPath(block.src)
+          ) {
             throw new Error(
-              `${block.type} block "${block.id}" in scene "${scene.id}" requires a local asset path.`,
+              `Media block "${block.id}" in scene "${scene.id}" has an invalid media definition.`,
             );
           }
+
           if (
-            block.type === "image" &&
-            block.alt !== undefined &&
-            typeof block.alt !== "string"
-          ) {
-            throw new Error(`Image block "${block.id}" has invalid alt text.`);
-          }
-          if (
-            block.type === "video" &&
-            ((block.controls !== undefined &&
+            (block.alt !== undefined && typeof block.alt !== "string") ||
+            (block.controls !== undefined &&
               typeof block.controls !== "boolean") ||
-              (block.autoplay !== undefined &&
-                typeof block.autoplay !== "boolean"))
+            (block.autoplay !== undefined &&
+              typeof block.autoplay !== "boolean")
           ) {
-            throw new Error(`Video block "${block.id}" has invalid playback options.`);
+            throw new Error(
+              `Media block "${block.id}" in scene "${scene.id}" has invalid options.`,
+            );
           }
         }
 

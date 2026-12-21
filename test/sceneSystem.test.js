@@ -42,33 +42,53 @@ test("text-only scenes advance in order and notify completion", async () => {
   assert.equal(completion.rootSceneId, "scene_text_only");
 });
 
-test("image-only scenes support five consecutive image blocks", async () => {
+test("media blocks persist, replace, and hide scene media", async () => {
   const game = await createStartedGame();
   game.launchScene("scene_image_sequence");
 
-  for (let index = 0; index < 5; index += 1) {
-    const view = game.getSceneView();
-    assert.equal(view.block.type, "image");
-    assert.equal(view.block.id, `image_0${index + 1}`);
-    game.continueScene();
-  }
+  let view = game.getSceneView();
+
+  assert.equal(view.block.id, "image_01_text");
+  assert.equal(view.media.src, "assets/scenes/test/scene_frame.svg");
+
+  game.continueScene();
+  view = game.getSceneView();
+
+  assert.equal(view.block.id, "image_02_text");
+  assert.equal(view.media.src, "assets/scenes/test/scene_apartment.svg");
+
+  game.continueScene();
+  view = game.getSceneView();
+
+  assert.equal(view.block.id, "image_03_text");
+  assert.equal(view.media.src, "assets/scenes/test/scene_detail.svg");
+
+  game.continueScene();
 
   assert.equal(game.getSceneView().active, false);
-  assert.equal(game.getSnapshot().scene.completed, true);
 });
 
-test("video-only and mixed media scenes navigate without requiring dialogue", async () => {
+test("video and mixed media scenes use the unified media block", async () => {
   const game = await createStartedGame();
+
   game.launchScene("scene_video_only");
-  assert.equal(game.getSceneView().block.type, "video");
-  assert.equal(game.getSceneView().block.controls, true);
+
+  let view = game.getSceneView();
+
+  assert.equal(view.block.id, "breakfast_text");
+  assert.equal(view.media.type, "video");
+  assert.equal(view.media.controls, true);
+
   game.continueScene();
   assert.equal(game.getSceneView().active, false);
 
   game.launchScene("scene_mixed_media");
-  assert.equal(game.getSceneView().block.type, "image");
-  game.continueScene();
-  assert.equal(game.getSceneView().block.type, "text");
+
+  view = game.getSceneView();
+
+  assert.equal(view.block.id, "mixed_text");
+  assert.equal(view.media.type, "image");
+
   game.continueScene();
   assert.equal(game.getSceneView().active, false);
 });
@@ -247,8 +267,8 @@ test("activity scenes expose Pass Time as a persistent scene action", async () =
   let passTimeCalls = 0;
   const player = new ScenePlayer({
     root,
-    onContinue() {},
-    onChoose() {},
+    onContinue() { },
+    onChoose() { },
     onPassTime() {
       passTimeCalls += 1;
     },

@@ -146,9 +146,7 @@ export class ScenePlayer {
     const blockIndex = view.scene.blocks.findIndex(
       (block) => block.id === view.blockId,
     );
-    const canContinue = ["text", "image", "video"].includes(
-      view.block.type,
-    );
+    const canContinue = view.block.type === "text";
 
     this.root.innerHTML = `
       <main class="scene-screen">
