@@ -64,6 +64,7 @@
       "durationMinutes": 30,
       "moneyCost": 0,
       "requirements": {},
+      "image": "assets/activities/stay_at_home.png",
       "effects": [
         {
           "type": "stat",

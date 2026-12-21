@@ -1513,3 +1513,33 @@
     margin-top: 0.8rem;
   }
 }
+/* Full-width scene media */
+
+.scene-media--hero {
+  width: 100%;
+  margin: 0 0 1.2rem;
+  overflow: hidden;
+  border-radius: 12px;
+  background: transparent;
+}
+
+.scene-media--hero img,
+.scene-media--hero video {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 0;
+}
+
+.scene-media--hero video {
+  background: #000;
+}
+
+@media (max-height: 800px) {
+  .scene-media--hero img,
+  .scene-media--hero video {
+    max-height: 320px;
+  }
+}

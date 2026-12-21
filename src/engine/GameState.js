@@ -35,6 +35,7 @@ export class GameState {
         source: null,
         stepCount: 0,
         lastCheckResult: null,
+        media: null,
       },
       dialogue: {
         active: false,

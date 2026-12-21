@@ -96,6 +96,7 @@ export class SceneManager {
       scene,
       block,
       choices,
+      media: session.media ?? session.source?.media ?? null,
     };
   }
 
@@ -427,7 +428,7 @@ export class SceneManager {
       }
 
       if (
-        !["condition", "jump", "effect", "end"].includes(block.type) ||
+        !["condition", "jump", "effect", "end", "media"].includes(block.type) ||
         (block.type === "end" && typeof block.text === "string")
       ) {
         return {
@@ -450,7 +451,39 @@ export class SceneManager {
       if (block.type === "end") {
         return this.complete(true, block.message ?? "Scene completed.");
       }
+      if (block.type === "media") {
+        const media =
+          block.action === "hide"
+            ? null
+            : {
+                type: block.mediaType,
+                src: block.src,
+                alt: block.alt ?? "",
+                controls: block.controls,
+                autoplay: block.autoplay,
+              };
 
+        this.updateSceneState({
+          ...session,
+          media,
+        });
+
+        const nextBlock = Object.hasOwn(block, "next")
+          ? block.next
+          : this.getSequentialDestination(scene, block);
+
+        if (!nextBlock) {
+          return this.complete(true, "Scene completed.");
+        }
+
+        const navigation = this.moveTo(nextBlock);
+
+        if (!navigation.success) {
+          return this.complete(false, navigation.message);
+        }
+
+        continue;
+      }
       if (block.type === "effect") {
         const sceneVariableEffects = [];
         const gameEffects = [];

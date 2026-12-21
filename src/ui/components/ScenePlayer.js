@@ -12,6 +12,34 @@ function renderMediaFallback(kind) {
   `;
 }
 
+function renderSceneMedia(media) {
+  if (!media?.src) return "";
+
+  if (media.type === "video") {
+    return `
+      <div class="scene-media scene-media--hero">
+        <video
+          src="/${escapeHtml(media.src)}"
+          ${media.controls === false ? "" : "controls"}
+          ${media.autoplay ? "autoplay" : ""}
+          playsinline
+          preload="metadata"
+        ></video>
+      </div>
+    `;
+  }
+
+  return `
+    <figure class="scene-media scene-media--hero">
+      <img
+        src="/${escapeHtml(media.src)}"
+        alt="${escapeHtml(media.alt ?? "")}"
+        loading="eager"
+      />
+    </figure>
+  `;
+}
+
 function renderSceneBlock(block, choices) {
   if (block.type === "text") {
     const presentation =
@@ -124,6 +152,8 @@ export class ScenePlayer {
 
     this.root.innerHTML = `
       <main class="scene-screen">
+        ${renderSceneMedia(view.media)}
+
         <section class="scene-stage" aria-live="polite">
           ${renderSceneBlock(view.block, view.choices)}
         </section>
