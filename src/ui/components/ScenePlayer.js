@@ -131,15 +131,6 @@ export class ScenePlayer {
         ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
 
         <footer class="scene-screen__footer">
-          <div class="scene-screen__actions">
-            ${
-              showPassTime
-                ? '<button type="button" class="scene-screen__save" data-scene-action="pass-time">Pass Time</button>'
-                : ""
-            }
-            <button type="button" class="scene-screen__save" data-scene-action="save-load">Save &amp; Load</button>
-          </div>
-
           ${
             canContinue
               ? '<button type="button" class="scene-continue" data-scene-action="continue">Continue <span aria-hidden="true">→</span></button>'

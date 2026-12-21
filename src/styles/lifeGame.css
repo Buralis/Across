@@ -1464,12 +1464,6 @@
   background: transparent;
 }
 
-.scene-screen__actions {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
 .conversation-screen__identity {
   margin-bottom: 1rem;
   padding: 0;

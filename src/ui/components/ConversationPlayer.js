@@ -140,11 +140,6 @@ export class ConversationPlayer {
         ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
 
         <footer class="scene-screen__footer">
-          <div class="scene-screen__actions">
-            <button type="button" class="scene-screen__save" data-conversation-action="save-load">Save &amp; Load</button>
-            <button type="button" class="scene-screen__save" data-conversation-action="end">End conversation</button>
-          </div>
-
           ${
             canContinue
               ? `<button type="button" class="scene-continue" data-conversation-action="continue">${block.type === "end" ? "Return to activity" : "Continue"} <span aria-hidden="true">→</span></button>`
