@@ -231,9 +231,11 @@ export class ActivityManager {
     }
 
     const effects = this.getEffects(subActivity);
-    const moneyChange = effects
-      .filter((effect) => effect.type === "money")
-      .reduce((total, effect) => total + effect.value, 0);
+    const moneyChange = effects.reduce(
+      (total, effect) =>
+        effect.type === "money" ? total + effect.value : total,
+      0,
+    );
     if (state.money + moneyChange < 0) {
       return {
         success: false,

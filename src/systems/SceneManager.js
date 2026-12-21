@@ -249,29 +249,18 @@ export class SceneManager {
       };
     }
 
-    const sceneVariableEffects = [];
-    const gameEffects = [];
-    for (const effect of choice.effects ?? []) {
-      if (effect.type === "sceneVariable") {
-        sceneVariableEffects.push(effect);
-      } else {
-        gameEffects.push(effect);
-      }
-    }
-
     const checkResult = choice.check
       ? this.resolveCheck(choice.check)
       : null;
-    const effectResult =
-      gameEffects.length > 0
-        ? this.applyEffects(
-          gameEffects,
-          choice.effectSource ?? {
-            type: "scene_choice",
-            id: choice.id,
-          },
-        )
-        : { notifications: [] };
+
+    const effectResult = this.applySceneEffects(
+      choice.effects,
+      choice.effectSource ?? {
+        type: "scene_choice",
+        id: choice.id,
+      },
+    );
+
     if (effectResult.success === false) {
       return { ...effectResult, checkResult };
     }
@@ -281,19 +270,6 @@ export class SceneManager {
         ? choice.check.successNext
         : choice.check.failureNext
       : choice.destination;
-
-    if (sceneVariableEffects.length > 0) {
-      const currentSession = this.getCurrentSession();
-      this.updateSceneState({
-        ...currentSession,
-        variables: {
-          ...currentSession.variables,
-          ...Object.fromEntries(
-            sceneVariableEffects.map((effect) => [effect.key, effect.value]),
-          ),
-        },
-      });
-    }
 
     const currentSession = this.getCurrentSession();
     const updatedSession = {
@@ -540,9 +516,7 @@ export class SceneManager {
           return this.complete(false, effectResult.message);
         }
 
-        const nextBlock = Object.hasOwn(block, "next")
-          ? block.next
-          : this.getSequentialDestination(scene, block);
+        const nextBlock = this.getNextDestination(scene, block);
 
         if (!nextBlock) {
           return this.complete(true, "Scene completed.");
