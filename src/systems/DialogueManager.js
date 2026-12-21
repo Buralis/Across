@@ -162,7 +162,7 @@ export class DialogueManager {
       ...(definition.initialVariables ?? {}),
       conversationCount,
     };
-    
+
     const currentGameState = this.getGameState();
 
     const startedAt = {
@@ -265,9 +265,6 @@ export class DialogueManager {
     }
 
     const dialogue = this.getDialogue(dialogueState.dialogueId);
-    const currentNode = dialogue?.nodes.find(
-      (node) => node.id === scene.blockId,
-    );
 
     const expression = this.getNodeExpression(
       dialogue,
@@ -388,10 +385,6 @@ export class DialogueManager {
 
     const definition = this.getDialogue(dialogueState.dialogueId);
     const scene = this.sceneManager.getView();
-
-    const currentNode = definition?.nodes.find(
-      (node) => node.id === scene.blockId,
-    );
 
     const expression = this.getNodeExpression(
       definition,
