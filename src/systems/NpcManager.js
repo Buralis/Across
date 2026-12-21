@@ -79,9 +79,8 @@ export class NpcManager {
 
   getPersonalityTraits(npcId) {
     const definition = this.getDefinition(npcId);
-    return definition ? structuredClone(definition.personality) : null;
+    return definition?.personality ?? null;
   }
-
   ensureState(npcId) {
     const exists = this.contentRegistry
       .getCollection("npcs")
