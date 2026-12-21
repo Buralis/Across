@@ -133,6 +133,7 @@ export class SceneManager {
       stepCount: 0,
       lastCheckResult: null,
       error: null,
+      media: null,
     });
 
     const navigation = this.processAutomaticBlocks();

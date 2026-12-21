@@ -33,6 +33,38 @@ function renderResponseChoices(choices) {
   `;
 }
 
+function renderSceneMedia(media) {
+  if (!media?.src) return "";
+
+  if (media.type === "video") {
+    return `
+      <div class="scene-media scene-media--hero">
+        <video
+          src="/${escapeHtml(media.src)}"
+          ${media.controls === false ? "" : "controls"}
+          ${media.autoplay ? "autoplay" : ""}
+          playsinline
+          preload="metadata"
+        ></video>
+      </div>
+    `;
+  }
+
+  if (media.type === "image") {
+    return `
+      <figure class="scene-media scene-media--hero">
+        <img
+          src="/${escapeHtml(media.src)}"
+          alt="${escapeHtml(media.alt ?? "")}"
+          loading="eager"
+        />
+      </figure>
+    `;
+  }
+
+  return "";
+}
+
 function renderCurrentBlock(view) {
   const { block } = view.scene;
   if (block.type === "choice") {
@@ -108,14 +140,12 @@ export class ConversationPlayer {
       (block.type === "end" && typeof block.text === "string");
     const isChoice = block.type === "choice";
     const isCheck = block.type === "check";
-    const portrait = view.npc.portrait
-      ? `<img class="conversation-screen__portrait" src="/${escapeHtml(view.npc.portrait)}" alt="" />`
-      : `<span class="conversation-screen__portrait conversation-screen__portrait--placeholder" aria-hidden="true">${escapeHtml(view.npc.name.slice(0, 1))}</span>`;
 
     this.root.innerHTML = `
       <main class="scene-screen conversation-screen">
+        ${renderSceneMedia(view.scene.media)}
+
         <section class="conversation-screen__identity">
-          ${portrait}
           <div>
             <h1>${escapeHtml(view.npc.name)}</h1>
             <p>${view.activityName ? `At ${escapeHtml(view.activityName)}` : "Conversation"}</p>

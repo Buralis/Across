@@ -207,6 +207,7 @@
       "durationMinutes": 120,
       "moneyReward": 40,
       "requirements": {},
+      "sceneId": "scene_work_shift",
       "image": "assets/activities/stay_at_home.png",
       "effects": [
         { "type": "influence", "target": "fatigue", "value": 15 },

@@ -18,23 +18,37 @@
           {
             "id": "shower_relax",
             "text": "Take a moment and enjoy the warmth.",
-            "destination": { "blockId": "shower_finish" },
+            "destination": {
+              "blockId": "shower_finish"
+            },
             "effects": [
               {
                 "type": "stat",
                 "target": "mood",
                 "value": 1,
-                "duration": { "type": "instant" }
+                "duration": {
+                  "type": "instant"
+                }
               },
-              { "type": "sceneVariable", "key": "showerApproach", "value": "relaxed" }
+              {
+                "type": "sceneVariable",
+                "key": "showerApproach",
+                "value": "relaxed"
+              }
             ]
           },
           {
             "id": "shower_hurry",
             "text": "Keep it brief and get ready.",
-            "destination": { "blockId": "shower_finish" },
+            "destination": {
+              "blockId": "shower_finish"
+            },
             "effects": [
-              { "type": "sceneVariable", "key": "showerApproach", "value": "brief" }
+              {
+                "type": "sceneVariable",
+                "key": "showerApproach",
+                "value": "brief"
+              }
             ]
           }
         ]
@@ -162,35 +176,53 @@
                 "value": 5.5
               }
             ],
-            "destination": { "blockId": "choice_answer" },
+            "destination": {
+              "blockId": "choice_answer"
+            },
             "effects": [
               {
                 "type": "money",
                 "target": "money",
                 "value": 10,
-                "duration": { "type": "instant" }
+                "duration": {
+                  "type": "instant"
+                }
               },
               {
                 "type": "attribute",
                 "target": "perception",
                 "value": 1,
-                "duration": { "type": "permanent" }
+                "duration": {
+                  "type": "permanent"
+                }
               },
               {
                 "type": "story_flag",
                 "target": "flag_scene_asked",
                 "value": true,
-                "duration": { "type": "permanent" }
+                "duration": {
+                  "type": "permanent"
+                }
               },
-              { "type": "sceneVariable", "key": "approach", "value": "question" }
+              {
+                "type": "sceneVariable",
+                "key": "approach",
+                "value": "question"
+              }
             ]
           },
           {
             "id": "choice_leave",
             "text": "Say nothing and leave.",
-            "destination": { "blockId": "choice_departure" },
+            "destination": {
+              "blockId": "choice_departure"
+            },
             "effects": [
-              { "type": "sceneVariable", "key": "approach", "value": "quiet" }
+              {
+                "type": "sceneVariable",
+                "key": "approach",
+                "value": "quiet"
+              }
             ]
           },
           {
@@ -203,7 +235,9 @@
                 "operator": "hasFlag"
               }
             ],
-            "destination": { "blockId": "choice_departure" }
+            "destination": {
+              "blockId": "choice_departure"
+            }
           }
         ]
       },
@@ -219,12 +253,16 @@
           {
             "id": "choice_follow_up",
             "text": "Ask one more question.",
-            "destination": { "blockId": "choice_follow_up_end" }
+            "destination": {
+              "blockId": "choice_follow_up_end"
+            }
           },
           {
             "id": "choice_close",
             "text": "Thank them and leave it there.",
-            "destination": { "blockId": "choice_departure" }
+            "destination": {
+              "blockId": "choice_departure"
+            }
           }
         ]
       },
@@ -253,8 +291,12 @@
           "operator": "gte",
           "value": 5.5
         },
-        "trueNext": { "blockId": "condition_success" },
-        "falseNext": { "blockId": "condition_otherwise" }
+        "trueNext": {
+          "blockId": "condition_success"
+        },
+        "falseNext": {
+          "blockId": "condition_otherwise"
+        }
       },
       {
         "id": "condition_success",
@@ -301,7 +343,9 @@
       {
         "id": "local_jump_redirect",
         "type": "jump",
-        "destination": { "blockId": "local_jump_target" }
+        "destination": {
+          "blockId": "local_jump_target"
+        }
       },
       {
         "id": "local_jump_skipped",
@@ -336,10 +380,17 @@
               "skillId": "observation",
               "difficulty": 25,
               "modifiers": [
-                { "id": "steady_light", "value": 5 }
+                {
+                  "id": "steady_light",
+                  "value": 5
+                }
               ],
-              "successNext": { "blockId": "check_success" },
-              "failureNext": { "blockId": "check_failure" }
+              "successNext": {
+                "blockId": "check_success"
+              },
+              "failureNext": {
+                "blockId": "check_failure"
+              }
             }
           }
         ]
@@ -355,6 +406,90 @@
         "type": "text",
         "content": "The details blur together, and the faint mark remains unclear.",
         "next": null
+      }
+    ]
+  },
+  {
+    "id": "scene_work_shift",
+    "title": "A Day at the Station",
+    "startBlockId": "work_arrival_media",
+    "unavailableChoiceBehavior": "disable",
+    "blocks": [
+      {
+        "id": "work_arrival_media",
+        "type": "media",
+        "mediaType": "image",
+        "src": "assets/scenes/test/scene_frame.svg",
+        "alt": "The city waking up in the early morning"
+      },
+      {
+        "id": "work_arrival_intro",
+        "type": "text",
+        "speaker": "Narration",
+        "content": "Another shift begins. The city is slowly waking up as you make your way to the police station. You know the routine by now, but there's always something unexpected waiting around the corner."
+      },
+      {
+        "id": "work_station_intro",
+        "type": "text",
+        "speaker": "Narration",
+        "content": "Inside, the station is already busy. Phones are ringing, officers are exchanging information, and a few reports are waiting on your desk. You put your things away and get ready to start."
+      },
+      {
+        "id": "work_shift_choice",
+        "type": "choice",
+        "choices": [
+          {
+            "id": "work_start_paperwork",
+            "text": "Start with the paperwork.",
+            "destination": {
+              "blockId": "work_paperwork"
+            },
+            "effects": [
+              {
+                "type": "sceneVariable",
+                "key": "workApproach",
+                "value": "paperwork"
+              }
+            ]
+          },
+          {
+            "id": "work_check_briefing",
+            "text": "Check the latest briefing first.",
+            "destination": {
+              "blockId": "work_briefing"
+            },
+            "effects": [
+              {
+                "type": "sceneVariable",
+                "key": "workApproach",
+                "value": "briefing"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "work_paperwork",
+        "type": "text",
+        "speaker": "Narration",
+        "content": "You settle behind your desk and begin reviewing the reports. Most are routine, but a few details deserve a closer look. At least the shift is starting quietly."
+      },
+      {
+        "id": "work_arrival_hide_media",
+        "type": "media",
+        "action": "hide"
+      },
+      {
+        "id": "work_briefing",
+        "type": "text",
+        "speaker": "Narration",
+        "content": "You head over to the briefing board. A few new incidents have been reported overnight, and you take a moment to go through the information before getting started."
+      },
+      {
+        "id": "work_shift_end",
+        "type": "text",
+        "speaker": "Narration",
+        "content": "You settle into your duties. There's plenty to do, and the rest of the shift is waiting for you."
       }
     ]
   }

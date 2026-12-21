@@ -41,6 +41,7 @@ export class ContentRegistry {
       "effect",
       "jump",
       "end",
+      "media"
     ]);
 
     for (const scene of sceneEntries) {
