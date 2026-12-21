@@ -506,7 +506,10 @@ export class EffectManager {
       this.applyRelationshipBase(state, effect);
     }
 
-    const notification = this.describeEffect(effect);
+    const notification = this.describeEffect(
+      effect,
+      influenceDefinitions,
+    );
     return {
       applied: {
         effect: structuredClone(effect),
@@ -561,7 +564,10 @@ export class EffectManager {
       if (!current) state.nextInfluenceSequence += 1;
     }
 
-    const notification = this.describeEffect(effect);
+    const notification = this.describeEffect(
+      effect,
+      influenceDefinitions,
+    );
     return {
       applied: {
         effect: structuredClone(effect),
@@ -971,12 +977,12 @@ export class EffectManager {
     });
   }
 
-  getEffectLabel(effect) {
+  getEffectLabel(effect, influenceDefinitions = this.getInfluenceDefinitions()) {
     if (effect.type === "influence") {
       return (
-        this.getInfluenceDefinitions().find(
+        influenceDefinitions.find(
           (entry) => entry.id === effect.target,
-        )?.name ?? displayName(effect.target)
+      )?.name ?? displayName(effect.target)
       );
     }
     if (typeof effect.target === "string") {
@@ -985,9 +991,9 @@ export class EffectManager {
     return `${displayName(effect.target.metric)} relationship`;
   }
 
-  describeEffect(effect) {
+  describeEffect(effect, influenceDefinitions = this.getInfluenceDefinitions()) {
     if (effect.type === "influence") {
-      const label = this.getEffectLabel(effect);
+      const label = this.getEffectLabel(effect, influenceDefinitions);
       return effect.value > 0
         ? `${label} increased.`
         : effect.value < 0
