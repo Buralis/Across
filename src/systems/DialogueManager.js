@@ -69,6 +69,14 @@ export class DialogueManager {
     return this.contentRegistry.getDialogueSceneId(dialogueId);
   }
 
+  getNodeExpression(dialogue, nodeId, fallback = "normal") {
+    const node = dialogue?.nodes.find((entry) => entry.id === nodeId);
+
+    return node?.type === "text"
+      ? node.expression ?? "normal"
+      : fallback ?? "normal";
+  }
+
   getCurrentDialogueState() {
     return this.getGameState().dialogue ?? structuredClone(EMPTY_DIALOGUE_STATE);
   }
@@ -154,9 +162,12 @@ export class DialogueManager {
       ...(definition.initialVariables ?? {}),
       conversationCount,
     };
+    
+    const currentGameState = this.getGameState();
+
     const startedAt = {
-      day: this.getGameState().time.day,
-      periodIndex: this.getGameState().time.periodIndex,
+      day: currentGameState.time.day,
+      periodIndex: currentGameState.time.periodIndex,
     };
 
     this.updateDialogueState({
@@ -240,37 +251,37 @@ export class DialogueManager {
     );
   }
 
-syncFromScene() {
-  const state = this.getGameState();
-  const dialogueState = state.dialogue;
-  const scene = state.scene;
+  syncFromScene() {
+    const state = this.getGameState();
+    const dialogueState = state.dialogue;
+    const scene = state.scene;
 
-  if (
-    !dialogueState?.active ||
-    !scene.active ||
-    scene.source?.type !== "dialogue"
-  ) {
-    return;
+    if (
+      !dialogueState?.active ||
+      !scene.active ||
+      scene.source?.type !== "dialogue"
+    ) {
+      return;
+    }
+
+    const dialogue = this.getDialogue(dialogueState.dialogueId);
+    const currentNode = dialogue?.nodes.find(
+      (node) => node.id === scene.blockId,
+    );
+
+    const expression = this.getNodeExpression(
+      dialogue,
+      scene.blockId,
+      dialogueState.expression,
+    );
+    this.updateDialogueState({
+      ...dialogueState,
+      currentNodeId: scene.blockId,
+      variables: structuredClone(scene.variables),
+      expression,
+    });
+    this.events.emit("game:state-changed", this.getGameState());
   }
-
-  const dialogue = this.getDialogue(dialogueState.dialogueId);
-  const currentNode = dialogue?.nodes.find(
-    (node) => node.id === scene.blockId,
-  );
-
-  const expression =
-    currentNode?.type === "text"
-      ? currentNode.expression ?? "normal"
-      : dialogueState.expression ?? "normal";
-
-  this.updateDialogueState({
-    ...dialogueState,
-    currentNodeId: scene.blockId,
-    variables: structuredClone(scene.variables),
-    expression,
-  });
-  this.events.emit("game:state-changed", this.getGameState());
-}
 
 
   recordChoice({ sceneId, blockId, choiceId }) {
@@ -382,10 +393,11 @@ syncFromScene() {
       (node) => node.id === scene.blockId,
     );
 
-    const expression =
-      currentNode?.type === "text"
-        ? currentNode.expression ?? "normal"
-        : dialogueState.expression ?? "normal";
+    const expression = this.getNodeExpression(
+      definition,
+      scene.blockId,
+      dialogueState.expression,
+    );
     if (!definition || !scene.active) {
       throw new Error("The active conversation points to missing dialogue state.");
     }
@@ -396,10 +408,10 @@ syncFromScene() {
     const isKnown = state.npcStates?.[dialogueState.npcId]?.known === true;
     const activity = state.activity.mainActivityId
       ? this.contentRegistry
-          .getCollection("activities")
-          .mainActivities.find(
-            (entry) => entry.id === state.activity.mainActivityId,
-          )
+        .getCollection("activities")
+        .mainActivities.find(
+          (entry) => entry.id === state.activity.mainActivityId,
+        )
       : null;
 
     return {
