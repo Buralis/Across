@@ -69,26 +69,26 @@ export class SceneManager {
     const choices =
       block.type === "choice"
         ? block.choices
-            .map((choice) => {
-              const requirements = choice.requirements ?? [];
-              const available = this.conditionEvaluator.evaluateAll(
-                requirements,
-                this.getGameState(),
-              );
-              return {
-                ...choice,
-                available,
-                unavailableReason:
-                  available
-                    ? ""
-                    : choice.unavailableReason ?? "Requirements are not met.",
-              };
-            })
-            .filter(
-              (choice) =>
-                choice.available ||
-                scene.unavailableChoiceBehavior !== "hide",
-            )
+          .map((choice) => {
+            const requirements = choice.requirements ?? [];
+            const available = this.conditionEvaluator.evaluateAll(
+              requirements,
+              this.getGameState(),
+            );
+            return {
+              ...choice,
+              available,
+              unavailableReason:
+                available
+                  ? ""
+                  : choice.unavailableReason ?? "Requirements are not met.",
+            };
+          })
+          .filter(
+            (choice) =>
+              choice.available ||
+              scene.unavailableChoiceBehavior !== "hide",
+          )
         : [];
 
     return {
@@ -185,6 +185,43 @@ export class SceneManager {
     return this.navigateTo(nextBlock);
   }
 
+  applySceneEffects(effects = [], defaultSource) {
+    const sceneVariableEffects = effects.filter(
+      (effect) => effect.type === "sceneVariable",
+    );
+    const gameEffects = effects.filter(
+      (effect) => effect.type !== "sceneVariable",
+    );
+
+    const effectResult =
+      gameEffects.length > 0
+        ? this.applyEffects(gameEffects, defaultSource)
+        : { success: true, notifications: [] };
+
+    if (effectResult.success === false) {
+      return effectResult;
+    }
+
+    if (sceneVariableEffects.length > 0) {
+      const session = this.getCurrentSession();
+
+      this.updateSceneState({
+        ...session,
+        variables: {
+          ...session.variables,
+          ...Object.fromEntries(
+            sceneVariableEffects.map((effect) => [
+              effect.key,
+              effect.value,
+            ]),
+          ),
+        },
+      });
+    }
+
+    return effectResult;
+  }
+
   choose(choiceId) {
     const session = this.getCurrentSession();
     const block = this.getCurrentBlock();
@@ -230,16 +267,17 @@ export class SceneManager {
     const effectResult =
       gameEffects.length > 0
         ? this.applyEffects(
-            gameEffects,
-            choice.effectSource ?? {
-              type: "scene_choice",
-              id: choice.id,
-            },
-          )
+          gameEffects,
+          choice.effectSource ?? {
+            type: "scene_choice",
+            id: choice.id,
+          },
+        )
         : { notifications: [] };
     if (effectResult.success === false) {
       return { ...effectResult, checkResult };
     }
+
     const destination = choice.check
       ? checkResult.success
         ? choice.check.successNext
@@ -458,12 +496,12 @@ export class SceneManager {
           block.action === "hide"
             ? null
             : {
-                type: block.mediaType,
-                src: block.src,
-                alt: block.alt ?? "",
-                controls: block.controls,
-                autoplay: block.autoplay,
-              };
+              type: block.mediaType,
+              src: block.src,
+              alt: block.alt ?? "",
+              controls: block.controls,
+              autoplay: block.autoplay,
+            };
 
         this.updateSceneState({
           ...session,
@@ -487,53 +525,32 @@ export class SceneManager {
         continue;
       }
       if (block.type === "effect") {
-        const sceneVariableEffects = [];
-        const gameEffects = [];
-        for (const effect of block.effects ?? []) {
-          if (effect.type === "sceneVariable") {
-            sceneVariableEffects.push(effect);
-          } else {
-            gameEffects.push(effect);
-          }
-        }
-        const effectResult =
-          gameEffects.length > 0
-            ? this.applyEffects(
-                gameEffects,
-                block.effectSource ?? {
-                  type: "scene_effect",
-                  id: block.id,
-                },
-              )
-            : { success: true, notifications: [] };
+        const effectResult = this.applySceneEffects(
+          block.effects,
+          block.effectSource ?? {
+            type: "scene_effect",
+            id: block.id,
+          },
+        );
+
         if (effectResult.success === false) {
           return this.complete(false, effectResult.message);
         }
-        if (sceneVariableEffects.length > 0) {
-          const currentSession = this.getCurrentSession();
-          this.updateSceneState({
-            ...currentSession,
-            variables: {
-              ...currentSession.variables,
-              ...Object.fromEntries(
-                sceneVariableEffects.map((effect) => [
-                  effect.key,
-                  effect.value,
-                ]),
-              ),
-            },
-          });
-        }
+
         const nextBlock = Object.hasOwn(block, "next")
           ? block.next
           : this.getSequentialDestination(scene, block);
+
         if (!nextBlock) {
           return this.complete(true, "Scene completed.");
         }
+
         const navigation = this.moveTo(nextBlock);
+
         if (!navigation.success) {
           return this.complete(false, navigation.message);
         }
+
         continue;
       }
 
@@ -541,9 +558,9 @@ export class SceneManager {
         block.type === "jump"
           ? block.destination
           : this.conditionEvaluator.evaluate(
-                block.condition,
-                this.getGameState(),
-              )
+            block.condition,
+            this.getGameState(),
+          )
             ? block.trueNext
             : block.falseNext;
       const navigation = this.moveTo(destination);
