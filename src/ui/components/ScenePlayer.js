@@ -124,23 +124,22 @@ export class ScenePlayer {
 
     this.root.innerHTML = `
       <main class="scene-screen">
-        <header class="scene-screen__header">
-          <a class="scene-screen__brand" href="#" aria-label="Across">ACROSS</a>
-          <div class="scene-screen__title">
-            <span class="scene-kicker">SCENE</span>
-            <strong>${escapeHtml(view.scene.title ?? view.scene.id)}</strong>
-          </div>
-          <div class="scene-screen__tools">
-            ${showPassTime ? '<button type="button" class="scene-screen__save" data-scene-action="pass-time">Pass Time</button>' : ""}
-            <button type="button" class="scene-screen__save" data-scene-action="save-load">Save &amp; Load</button>
-            <span class="scene-screen__progress">${blockIndex + 1} / ${view.scene.blocks.length}</span>
-          </div>
-        </header>
         <section class="scene-stage" aria-live="polite">
           ${renderSceneBlock(view.block, view.choices)}
         </section>
+
         ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
+
         <footer class="scene-screen__footer">
+          <div class="scene-screen__actions">
+            ${
+              showPassTime
+                ? '<button type="button" class="scene-screen__save" data-scene-action="pass-time">Pass Time</button>'
+                : ""
+            }
+            <button type="button" class="scene-screen__save" data-scene-action="save-load">Save &amp; Load</button>
+          </div>
+
           ${
             canContinue
               ? '<button type="button" class="scene-continue" data-scene-action="continue">Continue <span aria-hidden="true">→</span></button>'

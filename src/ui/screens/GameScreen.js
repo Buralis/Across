@@ -488,8 +488,13 @@ function renderJournal(quests) {
 }
 
 function renderMainContent(state, panel, activityView, questView) {
+  if (panel === "scene") {
+    return '<section class="scene-host" aria-label="Current scene"></section>';
+  }
+
   if (panel === "inventory") return renderInventory(state);
   if (panel === "journal") return renderJournal(questView);
+
   return activityView.selectedActivity
     ? renderSelectedActivity(state, activityView)
     : renderActivityCards(state, activityView);

@@ -113,21 +113,7 @@ export class ConversationPlayer {
       : `<span class="conversation-screen__portrait conversation-screen__portrait--placeholder" aria-hidden="true">${escapeHtml(view.npc.name.slice(0, 1))}</span>`;
 
     this.root.innerHTML = `
-      ${playerSidebar ? '<div class="life-game conversation-game">' : ""}
-      ${playerSidebar}
-      ${playerSidebar ? '<div class="life-game__main conversation-game__main">' : ""}
       <main class="scene-screen conversation-screen">
-        <header class="scene-screen__header conversation-screen__header">
-          <a class="scene-screen__brand" href="#" aria-label="Across">ACROSS</a>
-          <div class="scene-screen__title">
-            <span class="scene-kicker">IN CONVERSATION</span>
-            <strong>${escapeHtml(view.title)}</strong>
-          </div>
-          <div class="scene-screen__tools">
-            <button type="button" class="scene-screen__save" data-conversation-action="save-load">Save &amp; Load</button>
-            <button type="button" class="scene-screen__save" data-conversation-action="end">End conversation</button>
-          </div>
-        </header>
         <section class="conversation-screen__identity">
           ${portrait}
           <div>
@@ -135,6 +121,7 @@ export class ConversationPlayer {
             <p>${view.activityName ? `At ${escapeHtml(view.activityName)}` : "Conversation"}</p>
           </div>
         </section>
+
         <section class="scene-stage conversation-screen__stage" aria-live="polite">
           ${
             view.lastResponseText
@@ -143,13 +130,21 @@ export class ConversationPlayer {
           }
           ${renderCurrentBlock(view)}
         </section>
+
         ${
           view.scene.lastCheckResult
             ? `<p class="conversation-screen__check-feedback" role="status">${escapeHtml(formatCheckFeedback(view.scene.lastCheckResult))}</p>`
             : ""
         }
+
         ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
+
         <footer class="scene-screen__footer">
+          <div class="scene-screen__actions">
+            <button type="button" class="scene-screen__save" data-conversation-action="save-load">Save &amp; Load</button>
+            <button type="button" class="scene-screen__save" data-conversation-action="end">End conversation</button>
+          </div>
+
           ${
             canContinue
               ? `<button type="button" class="scene-continue" data-conversation-action="continue">${block.type === "end" ? "Return to activity" : "Continue"} <span aria-hidden="true">→</span></button>`
@@ -161,7 +156,6 @@ export class ConversationPlayer {
           }
         </footer>
       </main>
-      ${playerSidebar ? "</div></div>" : ""}
     `;
 
     this.root

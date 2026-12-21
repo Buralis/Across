@@ -610,49 +610,71 @@ export class App {
     });
   }
 
-  renderSceneScreen() {
-    if (this.game.getSnapshot().dialogue.active) {
-      this.screen = "conversation";
-      this.renderConversationScreen();
-      return;
-    }
-    const view = this.game.getSceneView();
-    if (!view.active) {
-      this.screen = "game";
-      this.renderGameScreen();
-      return;
-    }
-
-    this.scenePlayer.render(
-      view,
-      null,
-      view.source?.type === "activity" &&
-        Boolean(this.game.getSnapshot().activity.mainActivityId),
-    );
+renderSceneScreen() {
+  if (this.game.getSnapshot().dialogue.active) {
+    this.screen = "conversation";
+    this.renderConversationScreen();
+    return;
   }
+
+  const view = this.game.getSceneView();
+
+  if (!view.active) {
+    this.screen = "game";
+    this.renderGameScreen();
+    return;
+  }
+
+  const snapshot = this.game.getSnapshot();
+  const activityView = this.game.getActivityView();
+
+  this.root.innerHTML = renderGameScreen(
+    snapshot,
+    "scene",
+    activityView,
+    this.game.getQuestJournalView(),
+    this.game.getInfluenceView(),
+    this.game.getPortraitView(),
+  );
+
+  this.scenePlayer.root = this.root.querySelector(".scene-host");
+
+  this.scenePlayer.render(
+    view,
+    null,
+    view.source?.type === "activity" &&
+      Boolean(snapshot.activity.mainActivityId),
+  );
+
+  this.bindPortraitFallbacks();
+}
 
   renderConversationScreen() {
     const view = this.game.getDialogueView();
+
     if (!view.active) {
       this.screen = "game";
       this.renderGameScreen();
       return;
     }
+
     const snapshot = this.game.getSnapshot();
     const activityView = this.game.getActivityView();
-    const sidebar = snapshot.player
-      ? renderPlayerSidebar(
-          snapshot,
-          activityView.locations,
-          this.game.getInfluenceView(),
-          this.game.getPortraitView(),
-        )
-      : "";
-    this.conversationPlayer.render(
-      view,
-      null,
-      sidebar,
+
+    this.root.innerHTML = renderGameScreen(
+      snapshot,
+      "scene",
+      activityView,
+      this.game.getQuestJournalView(),
+      this.game.getInfluenceView(),
+      this.game.getPortraitView(),
     );
+
+    this.conversationPlayer.root =
+      this.root.querySelector(".scene-host");
+
+    this.conversationPlayer.render(view);
+
     this.bindPassTimeAction();
     this.bindPortraitFallbacks();
   }

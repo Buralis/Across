@@ -1417,3 +1417,105 @@
 .person-activity-card .visual-card__media {
   flex: 0 0 50%;
 }
+
+/* =========================================================
+   Scenes integrated into the main game interface
+   ========================================================= */
+
+.scene-host {
+  width: 100%;
+  min-width: 0;
+}
+
+.scene-screen,
+.conversation-game .conversation-screen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--life-ink);
+  background: transparent;
+  box-shadow: none;
+}
+
+.scene-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.scene-screen__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.scene-screen__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.conversation-screen__identity {
+  margin-bottom: 1rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.conversation-screen__stage {
+  width: 100%;
+}
+
+.scene-text {
+  margin: 0;
+}
+
+.scene-choices {
+  margin: 0;
+}
+
+.scene-notice {
+  margin: 0.8rem 0 0;
+}
+
+/* Avoid unnecessary vertical space on shorter screens */
+
+.life-game__main:has(.scene-host) {
+  padding-top: 1.2rem;
+  padding-bottom: 1.2rem;
+}
+
+.life-game__main:has(.scene-host) .life-game__header {
+  margin-bottom: 1.2rem;
+  padding-bottom: 0.8rem;
+}
+
+@media (max-height: 800px) {
+  .life-game__main:has(.scene-host) {
+    padding-top: 0.8rem;
+    padding-bottom: 0.8rem;
+  }
+
+  .life-game__main:has(.scene-host) .life-game__header {
+    margin-bottom: 0.8rem;
+  }
+
+  .scene-screen__footer {
+    margin-top: 0.8rem;
+  }
+}
