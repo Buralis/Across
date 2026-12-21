@@ -25,15 +25,20 @@ export class ActivityManager {
 
   getActivityOptions(state, time) {
     const definitions = this.getDefinitions();
+    const locations = this.getLocations();
+    const locationsById = new Map(
+      locations.map((location) => [location.id, location]),
+    );
+    const locationIds = new Set(locationsById.keys());
     return definitions.mainActivities
       .map((activity) => {
-        const location = this.getLocations().find(
-          (entry) => entry.id === activity.locationId,
-        );
+        const location = locationsById.get(activity.locationId);
         const validation = this.validateMainActivity(
           activity.id,
           state,
           time,
+          activity,
+          locationIds,
         );
 
         return {
@@ -54,8 +59,13 @@ export class ActivityManager {
       .filter((option) => option.available);
   }
 
-  validateMainActivity(activityId, state, time) {
-    const activity = this.getMainActivityById(activityId);
+  validateMainActivity(
+    activityId,
+    state,
+    time,
+    activity = this.getMainActivityById(activityId),
+    locationIds = new Set(this.getLocations().map((location) => location.id)),
+  ) {
     if (!activity) {
       return { success: false, message: "This activity is unavailable." };
     }
@@ -93,7 +103,7 @@ export class ActivityManager {
 
     if (
       activity.locationId !== null &&
-      !this.getLocations().some((location) => location.id === activity.locationId)
+      !locationIds.has(activity.locationId)
     ) {
       return {
         success: false,
@@ -110,6 +120,7 @@ export class ActivityManager {
   getSubActivityOptions(state, time) {
     const selectedId = state.activity?.mainActivityId;
     const activity = this.getMainActivityById(selectedId);
+    const definitions = this.getDefinitions();
 
     if (!activity || state.activity?.isFinished) {
       return [];
@@ -117,7 +128,9 @@ export class ActivityManager {
 
     const options = activity.subActivityIds
       .map((subActivityId) => {
-        const subActivity = this.getSubActivityById(subActivityId);
+        const subActivity = definitions.subActivities.find(
+          (entry) => entry.id === subActivityId,
+        );
 
         if (!subActivity) {
           throw new Error(

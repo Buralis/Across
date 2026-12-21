@@ -354,7 +354,13 @@ export class EffectManager {
         const previousValue = relationshipTarget
           ? this.getRelationshipValue(nextState, relationshipTarget)
           : null;
-        const application = this.applyOne(nextState, effect, source, time);
+        const application = this.applyOne(
+          nextState,
+          effect,
+          source,
+          time,
+          influenceDefinitions,
+        );
         if (application.ignored) {
           ignored.push(application.ignored);
         }
@@ -417,9 +423,15 @@ export class EffectManager {
     return { success: true, applied, ignored, notifications };
   }
 
-  applyOne(state, effect, source, time) {
+  applyOne(state, effect, source, time, influenceDefinitions) {
     if (effect.type === "influence") {
-      return this.applyInfluence(state, effect, source, time);
+      return this.applyInfluence(
+        state,
+        effect,
+        source,
+        time,
+        influenceDefinitions,
+      );
     }
 
     if (MODIFIER_TYPES.has(effect.type)) {
@@ -506,8 +518,8 @@ export class EffectManager {
     };
   }
 
-  applyInfluence(state, effect, source, time) {
-    const definition = this.getInfluenceDefinitions().find(
+  applyInfluence(state, effect, source, time, influenceDefinitions) {
+    const definition = influenceDefinitions.find(
       (entry) => entry.id === effect.target,
     );
     const current = state.influences[effect.target];
