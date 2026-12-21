@@ -45,8 +45,7 @@ function absolutePeriod(marker) {
 }
 
 function calendarOrdinal(date) {
-  const seasons = ["spring", "summer", "autumn", "winter"];
-  const seasonIndex = seasons.indexOf(date.season);
+  const seasonIndex = TimeManager.SEASONS.indexOf(date.season);
 
   if (
     !Number.isInteger(date.year) ||
@@ -54,15 +53,18 @@ function calendarOrdinal(date) {
     seasonIndex === -1 ||
     !Number.isInteger(date.dayOfSeason) ||
     date.dayOfSeason < 1 ||
-    date.dayOfSeason > 28
+    date.dayOfSeason > TimeManager.DAYS_PER_SEASON
   ) {
     throw new Error("Quest deadline contains an invalid calendar date.");
   }
 
   return (
-    (date.year - 1) * 112 +
-    seasonIndex * 28 +
-    date.dayOfSeason - 1
+    (date.year - 1) *
+      TimeManager.SEASONS.length *
+      TimeManager.DAYS_PER_SEASON +
+    seasonIndex * TimeManager.DAYS_PER_SEASON +
+    date.dayOfSeason -
+    1
   );
 }
 

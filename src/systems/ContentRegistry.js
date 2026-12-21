@@ -1077,11 +1077,10 @@ export class ContentRegistry {
           isRecord(deadline.date) &&
           Number.isInteger(deadline.date.year) &&
           deadline.date.year >= 1 &&
-          Number.isInteger(deadline.date.month) &&
-          deadline.date.month >= 1 &&
-          deadline.date.month <= 12 &&
-          Number.isInteger(deadline.date.dayOfMonth) &&
-          deadline.date.dayOfMonth >= 1 &&
+          TimeManager.SEASONS.includes(deadline.date.season) &&
+          Number.isInteger(deadline.date.dayOfSeason) &&
+          deadline.date.dayOfSeason >= 1 &&
+          deadline.date.dayOfSeason <= TimeManager.DAYS_PER_SEASON &&
           Number.isInteger(deadline.periodIndex) &&
           deadline.periodIndex >= 0 &&
           deadline.periodIndex < TimeManager.PERIODS.length;
@@ -1176,7 +1175,7 @@ export class ContentRegistry {
             typeof variable.key !== "string" ||
             !/^[a-z][a-z0-9_]*$/.test(variable.key) ||
             (variable.from !== undefined) ===
-              Object.hasOwn(variable, "value") ||
+            Object.hasOwn(variable, "value") ||
             (variable.from !== undefined &&
               typeof variable.from !== "string") ||
             (Object.hasOwn(variable, "value") &&
@@ -1218,7 +1217,7 @@ export class ContentRegistry {
                   !/^[a-z][a-z0-9_]*$/.test(id),
               ) ||
               new Set(stage.unlockQuestIds).size !==
-                stage.unlockQuestIds.length)) ||
+              stage.unlockQuestIds.length)) ||
           (stage.objectiveMode !== undefined &&
             !["independent", "sequential"].includes(stage.objectiveMode)) ||
           (stage.nextStageId !== undefined &&
@@ -1399,16 +1398,16 @@ export class ContentRegistry {
                   : {}),
                 ...(choice.check
                   ? {
-                      check: {
-                        ...choice.check,
-                        successNext: {
-                          blockId: choice.check.successNext,
-                        },
-                        failureNext: {
-                          blockId: choice.check.failureNext,
-                        },
+                    check: {
+                      ...choice.check,
+                      successNext: {
+                        blockId: choice.check.successNext,
                       },
-                    }
+                      failureNext: {
+                        blockId: choice.check.failureNext,
+                      },
+                    },
+                  }
                   : {}),
                 requirements,
                 effects: [...(choice.effects ?? []), ...relationshipEffects],
