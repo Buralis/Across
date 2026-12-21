@@ -45,7 +45,25 @@ function absolutePeriod(marker) {
 }
 
 function calendarOrdinal(date) {
-  return Date.UTC(date.year, date.month - 1, date.dayOfMonth) / 86_400_000;
+  const seasons = ["spring", "summer", "autumn", "winter"];
+  const seasonIndex = seasons.indexOf(date.season);
+
+  if (
+    !Number.isInteger(date.year) ||
+    date.year < 1 ||
+    seasonIndex === -1 ||
+    !Number.isInteger(date.dayOfSeason) ||
+    date.dayOfSeason < 1 ||
+    date.dayOfSeason > 28
+  ) {
+    throw new Error("Quest deadline contains an invalid calendar date.");
+  }
+
+  return (
+    (date.year - 1) * 112 +
+    seasonIndex * 28 +
+    date.dayOfSeason - 1
+  );
 }
 
 export class QuestManager {
@@ -57,7 +75,7 @@ export class QuestManager {
     applyEffects,
     events,
     emitDomainEvent,
-    scheduleTrigger = () => {},
+    scheduleTrigger = () => { },
     conditionEvaluator = new ConditionEvaluator(),
   }) {
     if (
@@ -85,11 +103,10 @@ export class QuestManager {
     this.events.subscribe("game:domain-event", (event) =>
       this.processEvent(event),
     );
-    this.events.subscribe("game:state-restored", () =>
-      {
-        this.resumePendingTriggers();
-        this.assignEligibleQuests();
-      },
+    this.events.subscribe("game:state-restored", () => {
+      this.resumePendingTriggers();
+      this.assignEligibleQuests();
+    },
     );
   }
 
@@ -167,28 +184,28 @@ export class QuestManager {
           : null;
         const objectives = stage
           ? stage.objectiveIds
-              .map((objectiveId) =>
-                definition.objectives.find(
-                  (objective) => objective.id === objectiveId,
-                ),
-              )
-              .filter((objective) => {
-                if (!objective) return false;
-                const objectiveState = record.objectives[objective.id];
-                return !objective.hidden || objectiveState?.revealed;
-              })
-              .map((objective) => {
-                const objectiveState = record.objectives[objective.id];
-                return {
-                  id: objective.id,
-                  title: objective.title,
-                  description: objective.description,
-                  optional: objective.optional ?? false,
-                  progress: objectiveState?.progress ?? 0,
-                  requiredCount: objective.requiredCount ?? 1,
-                  completed: objectiveState?.completed ?? false,
-                };
-              })
+            .map((objectiveId) =>
+              definition.objectives.find(
+                (objective) => objective.id === objectiveId,
+              ),
+            )
+            .filter((objective) => {
+              if (!objective) return false;
+              const objectiveState = record.objectives[objective.id];
+              return !objective.hidden || objectiveState?.revealed;
+            })
+            .map((objective) => {
+              const objectiveState = record.objectives[objective.id];
+              return {
+                id: objective.id,
+                title: objective.title,
+                description: objective.description,
+                optional: objective.optional ?? false,
+                progress: objectiveState?.progress ?? 0,
+                requiredCount: objective.requiredCount ?? 1,
+                completed: objectiveState?.completed ?? false,
+              };
+            })
           : [];
         return {
           id: definition.id,
@@ -466,15 +483,15 @@ export class QuestManager {
     const sequential = stage.objectiveMode === "sequential";
     const availableObjectives = sequential
       ? [
-          ...stageObjectives.filter((objective) => objective.optional),
-          ...stageObjectives
-            .filter(
-              (objective) =>
-                !objective.optional &&
-                !record.objectives[objective.id].completed,
-            )
-            .slice(0, 1),
-        ]
+        ...stageObjectives.filter((objective) => objective.optional),
+        ...stageObjectives
+          .filter(
+            (objective) =>
+              !objective.optional &&
+              !record.objectives[objective.id].completed,
+          )
+          .slice(0, 1),
+      ]
       : stageObjectives;
 
     const completedObjectives = [];
@@ -810,7 +827,7 @@ export class QuestManager {
         (questId) => typeof questId !== "string",
       ) ||
       new Set(progress.unlockedQuestIds).size !==
-        progress.unlockedQuestIds.length ||
+      progress.unlockedQuestIds.length ||
       !Number.isInteger(progress.lastProcessedEventSequence) ||
       progress.lastProcessedEventSequence < 0 ||
       !Array.isArray(progress.pendingTriggers) ||
@@ -904,7 +921,7 @@ export class QuestManager {
           typeof objectiveState.completed !== "boolean" ||
           typeof objectiveState.revealed !== "boolean" ||
           objectiveState.completed !==
-            (objectiveState.progress >= (objective.requiredCount ?? 1))
+          (objectiveState.progress >= (objective.requiredCount ?? 1))
         ) {
           throw new Error(
             `Save data has invalid objective "${objectiveId}" in quest "${questId}".`,
@@ -925,7 +942,7 @@ export class QuestManager {
           (trigger.type === "scene"
             ? entry.sceneId === trigger.sceneId
             : entry.dialogueId === trigger.dialogueId &&
-              entry.npcId === trigger.npcId),
+            entry.npcId === trigger.npcId),
       );
       if (
         !isRecord(trigger) ||

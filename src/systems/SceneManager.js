@@ -184,12 +184,16 @@ export class SceneManager {
   }
 
   applySceneEffects(effects = [], defaultSource) {
-    const sceneVariableEffects = effects.filter(
-      (effect) => effect.type === "sceneVariable",
-    );
-    const gameEffects = effects.filter(
-      (effect) => effect.type !== "sceneVariable",
-    );
+    const sceneVariableEffects = [];
+    const gameEffects = [];
+
+    for (const effect of effects) {
+      if (effect.type === "sceneVariable") {
+        sceneVariableEffects.push(effect);
+      } else {
+        gameEffects.push(effect);
+      }
+    }
 
     const effectResult =
       gameEffects.length > 0
