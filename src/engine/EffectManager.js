@@ -977,12 +977,12 @@ export class EffectManager {
     });
   }
 
-  getEffectLabel(effect, influenceDefinitions = this.getInfluenceDefinitions()) {
+  getEffectLabel(effect, influenceDefinitions = null) {
     if (effect.type === "influence") {
       return (
-        influenceDefinitions.find(
+        (influenceDefinitions ?? this.getInfluenceDefinitions()).find(
           (entry) => entry.id === effect.target,
-      )?.name ?? displayName(effect.target)
+        )?.name ?? displayName(effect.target)
       );
     }
     if (typeof effect.target === "string") {
@@ -991,7 +991,7 @@ export class EffectManager {
     return `${displayName(effect.target.metric)} relationship`;
   }
 
-  describeEffect(effect, influenceDefinitions = this.getInfluenceDefinitions()) {
+  describeEffect(effect, influenceDefinitions = null) {
     if (effect.type === "influence") {
       const label = this.getEffectLabel(effect, influenceDefinitions);
       return effect.value > 0
