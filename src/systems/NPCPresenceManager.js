@@ -288,14 +288,18 @@ export class NPCPresenceManager {
   }
 
   getCurrentPresenceView() {
-    const presence = this.getActivityPresence();
+    const state = this.getGameState();
+    const presence = state.activityPresence
+      ? structuredClone(state.activityPresence)
+      : null;
+
     if (!presence) {
       return null;
     }
+
     const definitionsById = new Map(
       this.getDefinitions().map((definition) => [definition.id, definition]),
     );
-    const state = this.getGameState();
     const knownNpcs = [];
     const unknownNpcSlots = [];
 
