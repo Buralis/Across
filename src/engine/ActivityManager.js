@@ -239,7 +239,11 @@ export class ActivityManager {
       };
     }
 
-    return { success: true, message: "" };
+    return {
+      success: true,
+      message: "",
+      effects,
+    };
   }
 
   checkRequirements(requirements, state) {
@@ -352,7 +356,7 @@ export class ActivityManager {
       subActivity,
       durationMinutes: subActivity.durationMinutes ?? 0,
       sceneId: subActivity.sceneId ?? null,
-      effects: this.getEffects(subActivity),
+      effects: validation.effects,
       message: `${subActivity.name} completed.`,
     };
   }
