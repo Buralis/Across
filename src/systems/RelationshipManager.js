@@ -143,7 +143,9 @@ export class RelationshipManager {
       };
     }
 
-    const previous = this.getStatuses(npcId);
+    const previous = [
+      ...(this.getGameState().relationshipStatuses?.[npcId] ?? []),
+    ];
     if (previous.length === statuses.length && previous.every((id, index) => id === statuses[index])) {
       return { success: true, changed: false, statuses: previous };
     }
