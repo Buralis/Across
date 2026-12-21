@@ -58,7 +58,7 @@ export class NPCPresenceManager {
     });
   }
 
-  calculatePresence(npcId, configuration, state, time) {
+  calculatePresence(npcId, definition, configuration, state, time) {
     const runtime = state.npcStates?.[npcId] ?? {};
     const runtimeOverride = runtime.presenceOverride;
     if (isOverrideActive(runtimeOverride, time) && runtimeOverride.status === "forbidden") {
@@ -83,7 +83,6 @@ export class NPCPresenceManager {
       configuration.guaranteed === true ||
       matchedConditions.some((condition) => condition.presence === "guaranteed");
     const relationshipValues = this.getRelationshipValues(npcId) ?? {};
-    const definition = this.getDefinitions().find((entry) => entry.id === npcId);
     let adjustment =
       configuration.periodModifiers?.[time.periodName] ?? 0;
     adjustment += configuration.weekdayModifiers?.[time.weekdayName] ?? 0;
@@ -180,9 +179,9 @@ export class NPCPresenceManager {
       );
     return blockedByCondition
       ? {
-          available: false,
-          reason: "A story condition prevents this conversation.",
-        }
+        available: false,
+        reason: "A story condition prevents this conversation.",
+      }
       : { available: true, reason: "" };
   }
 
@@ -193,15 +192,14 @@ export class NPCPresenceManager {
 
     if (locationId) {
       for (const definition of this.getDefinitions()) {
-        const configuration = this.getPresenceConfiguration(
-          definition.id,
-          locationId,
-        );
+        const configuration =
+          definition.presence?.locations?.[locationId] ?? null;
         if (!configuration) {
           continue;
         }
         const result = this.calculatePresence(
           definition.id,
+          definition,
           configuration,
           state,
           time,

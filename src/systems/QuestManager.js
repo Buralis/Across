@@ -60,8 +60,8 @@ function calendarOrdinal(date) {
 
   return (
     (date.year - 1) *
-      TimeManager.SEASONS.length *
-      TimeManager.DAYS_PER_SEASON +
+    TimeManager.SEASONS.length *
+    TimeManager.DAYS_PER_SEASON +
     seasonIndex * TimeManager.DAYS_PER_SEASON +
     date.dayOfSeason -
     1
@@ -664,9 +664,11 @@ export class QuestManager {
     record.status = status;
     if (TERMINAL_STATUSES.has(status)) record.outcome = status;
     if (status === "suspended") {
+      const time = this.getTime();
+
       record.suspendedAt = {
-        day: this.getTime().day,
-        periodIndex: this.getTime().periodIndex,
+        day: time.day,
+        periodIndex: time.periodIndex,
       };
     } else {
       record.suspendedAt = null;
@@ -698,10 +700,11 @@ export class QuestManager {
     const progress = structuredClone(this.getProgress());
     const updated = progress.quests[questId];
     if (updated.deadline?.pauseWhileSuspended && updated.suspendedAt) {
+      const time = this.getTime();
       const elapsed =
         absolutePeriod({
-          day: this.getTime().day,
-          periodIndex: this.getTime().periodIndex,
+          day: time.day,
+          periodIndex: time.periodIndex,
         }) - absolutePeriod(updated.suspendedAt);
       const due = absolutePeriod(updated.deadline) + Math.max(0, elapsed);
       updated.deadline.day = Math.floor(due / TimeManager.PERIODS.length) + 1;
@@ -801,9 +804,10 @@ export class QuestManager {
   }
 
   processDeadlines() {
+    const time = this.getTime();
     const current = {
-      day: this.getTime().day,
-      periodIndex: this.getTime().periodIndex,
+      day: time.day,
+      periodIndex: time.periodIndex,
     };
     for (const [questId, record] of Object.entries(this.getProgress().quests)) {
       if (
