@@ -84,7 +84,8 @@ export class PackManager {
         errors,
       };
     });
-
+    this.dialogues = [];
+    const dialogueEntries = [];
     const packsById = new Map();
 
     for (const pack of this.packs) {
@@ -96,9 +97,6 @@ export class PackManager {
       matchingPacks.push(pack);
       packsById.set(id, matchingPacks);
     }
-
-    this.dialogues = [];
-    const dialogueEntries = [];
 
     this.npcs = [];
 
