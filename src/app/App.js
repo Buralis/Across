@@ -164,6 +164,7 @@ export class App {
       "main-menu",
       "character-creation",
       "game",
+      "settings",
     ]);
     if (!supportedScreens.has(screen)) {
       throw new Error(`Unknown application screen: ${screen}`);
@@ -228,7 +229,10 @@ export class App {
       this.renderCharacterCreationScreen();
       return;
     }
-
+    if (this.screen === "settings") {
+      this.renderSettingsScreen();
+      return;
+    }
     this.renderMainMenu();
   }
 
@@ -241,6 +245,7 @@ export class App {
           <nav class="main-menu__actions" aria-label="Main menu">
             <button type="button" data-action="create-character">New Game</button>
             <button type="button" class="button-secondary" data-action="open-saves">Save &amp; Load</button>
+            <button type="button" class="button-secondary" data-action="open-settings">Settings</button>
           </nav>
         </section>
       </main>
@@ -255,6 +260,9 @@ export class App {
     this.root
       .querySelector('[data-action="open-saves"]')
       .addEventListener("click", () => this.openSaveLoad("main-menu"));
+    this.root
+      .querySelector('[data-action="open-settings"]')
+      .addEventListener("click", () => this.navigate("settings"));
   }
 
   renderCharacterCreationScreen() {
