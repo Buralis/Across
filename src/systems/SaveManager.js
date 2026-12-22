@@ -2,7 +2,11 @@ import { LocalStorageAdapter } from "./LocalStorageAdapter.js";
 import { CURRENT_SAVE_FORMAT_VERSION } from "./SaveMigrations.js";
 import { SaveSerializer } from "./SaveSerializer.js";
 
-export const AUTOSAVE_SLOT_ID = "autosave";
+export const AUTOSAVE_SLOT_PREFIX = "autosave_day_";
+
+function isAutosaveSlot(slotId) {
+  return slotId.startsWith(AUTOSAVE_SLOT_PREFIX);
+}
 
 function createSlotId() {
   const randomId = globalThis.crypto?.randomUUID?.();
@@ -67,7 +71,7 @@ export class SaveManager {
   }
 
   async createSave(slotId = this.idFactory()) {
-    if (slotId === AUTOSAVE_SLOT_ID) {
+    if (isAutosaveSlot(slotId)) {
       return {
         success: false,
         message: "The autosave slot is managed automatically.",
@@ -89,7 +93,7 @@ export class SaveManager {
   }
 
   async overwriteSave(slotId) {
-    if (slotId === AUTOSAVE_SLOT_ID) {
+    if (isAutosaveSlot(slotId)) {
       return {
         success: false,
         message: "The autosave slot is managed automatically.",
@@ -255,13 +259,13 @@ export class SaveManager {
 
           return {
             ...record,
-            isAutosave: slotId === AUTOSAVE_SLOT_ID,
+            isAutosave: isAutosaveSlot(slotId),
             corrupted: false,
           };
         } catch (error) {
           return {
             slotId,
-            isAutosave: slotId === AUTOSAVE_SLOT_ID,
+            isAutosave: isAutosaveSlot(slotId),
             corrupted: true,
             error: error.message,
           };
@@ -269,8 +273,8 @@ export class SaveManager {
       });
 
       saves.sort((left, right) => {
-        if (left.slotId === AUTOSAVE_SLOT_ID) return -1;
-        if (right.slotId === AUTOSAVE_SLOT_ID) return 1;
+        if (isAutosaveSlot(left.slotId)) return -1;
+        if (isAutosaveSlot(right.slotId)) return 1;
 
         return (right.lastSavedAt ?? "").localeCompare(
           left.lastSavedAt ?? "",
