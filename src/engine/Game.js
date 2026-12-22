@@ -1707,10 +1707,6 @@ export class Game {
     return this.sceneManager.start(sceneId, options);
   }
 
-  getSceneView() {
-    return this.sceneManager.getView();
-  }
-
   continueScene() {
     const result = this.sceneManager.continue();
     this.finishActivityIfNoOptions();
