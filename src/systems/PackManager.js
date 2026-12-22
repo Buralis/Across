@@ -95,76 +95,8 @@ export class PackManager {
 
       matchingPacks.push(pack);
       packsById.set(id, matchingPacks);
-      try {
-        pack.dialogueFiles = await this.storage.listDialogues(pack.directory);
-
-        for (const file of pack.dialogueFiles) {
-          if (file.error) {
-            pack.errors.push(`Dialogue file "${file.filename}": ${file.error}`);
-            continue;
-          }
-
-          const dialogue = file.dialogue;
-
-          if (
-            !dialogue ||
-            typeof dialogue !== "object" ||
-            Array.isArray(dialogue) ||
-            typeof dialogue.id !== "string" ||
-            !dialogue.id.trim()
-          ) {
-            pack.errors.push(
-              `Dialogue file "${file.filename}": Invalid dialogue definition.`
-            );
-            continue;
-          }
-
-          dialogueEntries.push({
-            ...dialogue,
-            source: {
-              packId: pack.manifest.id,
-              packName: pack.manifest.name,
-              filename: file.filename,
-            },
-          });
-        }
-      } catch (error) {
-        pack.errors.push(`Dialogue loading failed: ${error.message}`);
-      }
     }
 
-    const dialogueIds = new Map();
-
-    for (const dialogue of dialogueEntries) {
-      if (!dialogueIds.has(dialogue.id)) {
-        dialogueIds.set(dialogue.id, []);
-      }
-
-      dialogueIds.get(dialogue.id).push(dialogue);
-    }
-
-    for (const [dialogueId, entries] of dialogueIds) {
-      if (entries.length > 1) {
-        for (const dialogue of entries) {
-          const pack = this.packs.find(
-            (item) => item.manifest?.id === dialogue.source.packId
-          );
-
-          pack?.errors.push(`Duplicate dialogue ID "${dialogueId}".`);
-        }
-      } else {
-        this.dialogues.push(entries[0]);
-      }
-    }
-
-    for (const matchingPacks of packsById.values()) {
-      if (matchingPacks.length > 1) {
-        for (const pack of matchingPacks) {
-          pack.valid = false;
-          pack.errors.push("Duplicate pack ID.");
-        }
-      }
-    }
     this.dialogues = [];
     const dialogueEntries = [];
 
@@ -215,6 +147,68 @@ export class PackManager {
         }
       })
     );
+
+    await Promise.all(
+      validPacks.map(async (pack) => {
+        try {
+          pack.dialogueFiles = await this.storage.listDialogues(pack.directory);
+
+          for (const file of pack.dialogueFiles) {
+            if (file.error) {
+              pack.errors.push(`Dialogue file "${file.filename}": ${file.error}`);
+              continue;
+            }
+
+            const dialogue = file.dialogue;
+
+            if (
+              !dialogue ||
+              typeof dialogue !== "object" ||
+              Array.isArray(dialogue) ||
+              typeof dialogue.id !== "string" ||
+              !dialogue.id.trim()
+            ) {
+              pack.errors.push(
+                `Dialogue file "${file.filename}": Invalid dialogue definition.`
+              );
+              continue;
+            }
+
+            dialogueEntries.push({
+              ...dialogue,
+              source: {
+                packId: pack.manifest.id,
+                packName: pack.manifest.name,
+                filename: file.filename,
+              },
+            });
+          }
+        } catch (error) {
+          pack.errors.push(`Dialogue loading failed: ${error.message}`);
+        }
+      })
+    );
+
+    const dialogueIds = new Map();
+
+    for (const dialogue of dialogueEntries) {
+      const entries = dialogueIds.get(dialogue.id) || [];
+      entries.push(dialogue);
+      dialogueIds.set(dialogue.id, entries);
+    }
+
+    for (const [dialogueId, entries] of dialogueIds) {
+      if (entries.length > 1) {
+        for (const dialogue of entries) {
+          const pack = this.packs.find(
+            (item) => item.manifest?.id === dialogue.source.packId
+          );
+          pack?.errors.push(`Duplicate dialogue ID "${dialogueId}".`);
+        }
+      } else {
+        this.dialogues.push(entries[0]);
+      }
+    }
 
     const npcIds = new Map();
 
