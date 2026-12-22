@@ -1617,10 +1617,13 @@ export class Game {
       this.state.updateTime(this.time.getSnapshot());
     }
     this.state.clearPendingSubActivity();
+
+    const state = this.getSnapshot();
+
     this.emitDomainEvent("activity.completed", {
-      activityId: this.getSnapshot().activity.mainActivityId,
+      activityId: state.activity.mainActivityId,
       subActivityId,
-      locationId: this.getSnapshot().location,
+      locationId: state.location,
       kind: "sub",
     });
     const periodAdvanced = this.finishActivityIfNoOptions();
