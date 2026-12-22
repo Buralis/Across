@@ -503,9 +503,11 @@ export class Game {
     if (!this.getSnapshot().activity.mainActivityId) {
       this.ensureActivitySelection();
     }
-    this.events.emit("game:state-restored", this.getSnapshot());
-    this.events.emit("game:state-changed", this.getSnapshot());
-    return this.getSnapshot();
+    const state = this.getSnapshot();
+
+    this.events.emit("game:state-restored", state);
+    this.events.emit("game:state-changed", state);
+    return state;
   }
 
   validateSnapshot(snapshot) {
@@ -1146,8 +1148,10 @@ export class Game {
     this.questManager?.assignEligibleQuests();
     this.ensureActivitySelection();
     this.events.emit("character:created", player);
-    this.events.emit("game:state-changed", this.getSnapshot());
-    return this.getSnapshot();
+    const state = this.getSnapshot();
+
+    this.events.emit("game:state-changed", state);
+    return state;
   }
 
   getRelationshipView() {
