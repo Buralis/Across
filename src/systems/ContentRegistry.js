@@ -325,7 +325,10 @@ export class ContentRegistry {
     );
   }
 
-  async load({ additionalNpcs = [], additionalDialogues = [] } = {}) {
+  async load({
+    additionalNpcs = [],
+    additionalScenes = [],
+  } = {}) {
     this.registerCollection("world", worldData);
     this.registerCollection("time", timeConfiguration);
     this.registerCollection("locations", locations);
@@ -370,28 +373,34 @@ export class ContentRegistry {
     ]);
     this.registerCollection("npcs", npcValidation.definitions);
     this.registerCollection("npcContentErrors", npcValidation.errors);
-    const dialogueValidation = this.validateDialogueDefinitions(
-      [...dialogueDefinitions, ...additionalDialogues],
-      npcValidation.definitions,
-      this.getCollection("scenes"),
-    );
-    this.registerCollection("dialogues", dialogueValidation.definitions);
-    this.registerCollection("dialogueContentErrors", dialogueValidation.errors);
+    const allScenes = [
+      ...this.getCollection("scenes"),
+      ...additionalScenes,
+    ];
+
+    const sceneErrors = [];
+
+    try {
+      this.validateScenes(allScenes);
+    } catch (error) {
+      sceneErrors.push({
+        sceneId: null,
+        message: error.message,
+      });
+    }
+
+    this.registerCollection("scenes", allScenes);
+    this.registerCollection("sceneContentErrors", sceneErrors);
+
     this.registerCollection(
       "quests",
       this.validateQuestDefinitions(
         questDefinitions,
         npcValidation.definitions,
-        dialogueValidation.definitions,
-      ),
+        []
+      )
     );
-    this.registerCollection("scenes", [
-      ...this.getCollection("scenes"),
-      ...dialogueValidation.definitions.map((dialogue) =>
-        this.toDialogueScene(dialogue),
-      ),
-    ]);
-    this.validateScenes(this.getCollection("scenes"));
+
     this.validateActivityReferences(this.getCollection("activities"));
   }
 

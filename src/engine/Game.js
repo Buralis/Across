@@ -155,16 +155,21 @@ export class Game {
     await this.packManager.discoverPacks();
 
     const additionalNpcs = this.packManager.getNpcs();
-    const additionalDialogues = this.packManager.getDialogues();
+    const additionalScenes = this.packManager.getScenes();
 
-    await this.content.load({ additionalNpcs, additionalDialogues });
+    await this.content.load({
+      additionalNpcs,
+      additionalScenes,
+    });
 
     this.packManager.addNpcValidationErrors(
       this.content.getCollection("npcContentErrors")
     );
-    this.packManager.addDialogueValidationErrors(
-      this.content.getCollection("dialogueContentErrors")
+
+    this.packManager.addSceneValidationErrors(
+      this.content.getCollection("sceneContentErrors")
     );
+
     const relationshipRules = this.content.getCollection("relationshipRules");
     this.effectManager.setRelationshipScale(
       relationshipRules.relationshipScale,
@@ -279,9 +284,9 @@ export class Game {
         .getNpcs()
         .filter((npc) => npc.source.packId === pack.manifest?.id)
         .length,
-      dialogueCount: this.packManager
-        .getDialogues()
-        .filter((dialogue) => dialogue.source.packId === pack.manifest?.id)
+      sceneCount: this.packManager
+        .getScenes()
+        .filter((scene) => scene.source.packId === pack.manifest?.id)
         .length,
     }));
   }

@@ -11,9 +11,7 @@ function isVersionCompatible(gameVersion, minimumGameVersion) {
   const game = parseVersion(gameVersion);
   const minimum = parseVersion(minimumGameVersion);
 
-  if (!game || !minimum) {
-    return false;
-  }
+  if (!game || !minimum) return false;
 
   for (let i = 0; i < 3; i++) {
     if (game[i] > minimum[i]) return true;
@@ -32,9 +30,8 @@ export class PackManager {
     this.storage = storage;
     this.packs = [];
     this.npcs = [];
-    this.dialogues = [];
+    this.scenes = [];
   }
-
 
   async discoverPacks() {
     const [discovered, gameVersion] = await Promise.all([
@@ -52,8 +49,13 @@ export class PackManager {
       ) {
         errors.push(pack.error || "Invalid manifest.");
       } else {
-        const { id, name, author, version, minimumGameVersion } =
-          pack.manifest;
+        const {
+          id,
+          name,
+          author,
+          version,
+          minimumGameVersion,
+        } = pack.manifest;
 
         for (const [field, value] of Object.entries({
           id,
@@ -90,15 +92,14 @@ export class PackManager {
       if (!pack.valid) continue;
 
       const id = pack.manifest.id;
-      const matchingPacks = packsById.get(id) || [];
-
-      matchingPacks.push(pack);
-      packsById.set(id, matchingPacks);
+      const matching = packsById.get(id) ?? [];
+      matching.push(pack);
+      packsById.set(id, matching);
     }
 
-    for (const matchingPacks of packsById.values()) {
-      if (matchingPacks.length > 1) {
-        for (const pack of matchingPacks) {
+    for (const matching of packsById.values()) {
+      if (matching.length > 1) {
+        for (const pack of matching) {
           pack.valid = false;
           pack.errors.push("Duplicate pack ID.");
         }
@@ -106,14 +107,13 @@ export class PackManager {
     }
 
     this.npcs = [];
-    this.dialogues = [];
+    this.scenes = [];
 
-    const validPacks = this.packs.filter((pack) => pack.valid);
     const npcEntries = [];
-    const dialogueEntries = [];
+    const sceneEntries = [];
 
     await Promise.all(
-      validPacks.map(async (pack) => {
+      this.packs.filter((pack) => pack.valid).map(async (pack) => {
         try {
           pack.npcFiles = await this.storage.listNpcs(pack.directory);
 
@@ -127,10 +127,16 @@ export class PackManager {
               Array.isArray(npc) ||
               typeof npc.id !== "string" ||
               !/^[a-z][a-z0-9_]*$/.test(npc.id) ||
-              !["firstName", "lastName", "gender", "occupation", "description"]
-                .every((field) =>
+              ![
+                "firstName",
+                "lastName",
+                "gender",
+                "occupation",
+                "description",
+              ].every(
+                (field) =>
                   typeof npc[field] === "string" && npc[field].trim()
-                ) ||
+              ) ||
               !Number.isInteger(npc.age) ||
               npc.age < 1
             ) {
@@ -152,33 +158,33 @@ export class PackManager {
         }
 
         try {
-          pack.dialogueFiles = await this.storage.listDialogues(pack.directory);
+          pack.sceneFiles = await this.storage.listScenes(pack.directory);
 
-          for (const file of pack.dialogueFiles) {
+          for (const file of pack.sceneFiles) {
             if (file.error) {
               pack.errors.push(
-                `Dialogue file "${file.filename}": ${file.error}`
+                `Scene file "${file.filename}": ${file.error}`
               );
               continue;
             }
 
-            const dialogue = file.dialogue;
+            const scene = file.scene;
 
             if (
-              !dialogue ||
-              typeof dialogue !== "object" ||
-              Array.isArray(dialogue) ||
-              typeof dialogue.id !== "string" ||
-              !dialogue.id.trim()
+              !scene ||
+              typeof scene !== "object" ||
+              Array.isArray(scene) ||
+              typeof scene.id !== "string" ||
+              !/^[a-z][a-z0-9_]*$/.test(scene.id)
             ) {
               pack.errors.push(
-                `Dialogue file "${file.filename}": Invalid dialogue definition.`
+                `Scene file "${file.filename}": Invalid scene definition.`
               );
               continue;
             }
 
-            dialogueEntries.push({
-              ...dialogue,
+            sceneEntries.push({
+              ...scene,
               source: {
                 packId: pack.manifest.id,
                 packName: pack.manifest.name,
@@ -187,112 +193,90 @@ export class PackManager {
             });
           }
         } catch (error) {
-          pack.errors.push(`Dialogue loading failed: ${error.message}`);
+          pack.sceneFiles = [];
+          pack.errors.push(`Scene loading failed: ${error.message}`);
         }
       })
     );
 
-    const dialogueIds = new Map();
+    this.npcs = this.removeDuplicateEntries(
+      npcEntries,
+      (entry) => entry.npc.id,
+      "NPC"
+    ).map(({ npc, pack, filename }) => ({
+      ...npc,
+      source: {
+        packId: pack.manifest.id,
+        packName: pack.manifest.name,
+        filename,
+      },
+    }));
 
-    for (const dialogue of dialogueEntries) {
-      const entries = dialogueIds.get(dialogue.id) || [];
-      entries.push(dialogue);
-      dialogueIds.set(dialogue.id, entries);
-    }
-
-    for (const [dialogueId, entries] of dialogueIds) {
-      if (entries.length > 1) {
-        for (const dialogue of entries) {
-          const pack = this.packs.find(
-            (item) => item.manifest?.id === dialogue.source.packId
-          );
-
-          pack?.errors.push(`Duplicate dialogue ID "${dialogueId}".`);
-        }
-      } else {
-        this.dialogues.push(entries[0]);
-      }
-    }
-
-    const npcIds = new Map();
-
-    for (const entry of npcEntries) {
-      const entries = npcIds.get(entry.npc.id) || [];
-      entries.push(entry);
-      npcIds.set(entry.npc.id, entries);
-    }
-
-    for (const entries of npcIds.values()) {
-      if (entries.length > 1) {
-        for (const entry of entries) {
-          entry.pack.errors.push(
-            `NPC "${entry.npc.id}" has a duplicate ID.`
-          );
-        }
-        continue;
-      }
-
-      const { npc, pack, filename } = entries[0];
-
-      this.npcs.push({
-        ...npc,
-        source: {
-          packId: pack.manifest.id,
-          packName: pack.manifest.name,
-          filename,
-        },
-      });
-    }
-
-    const npcsById = new Map();
-
-    for (const npc of this.npcs) {
-      const matchingNpcs = npcsById.get(npc.id) || [];
-      matchingNpcs.push(npc);
-      npcsById.set(npc.id, matchingNpcs);
-    }
-
-    const duplicateNpcIds = new Set();
-
-    for (const [npcId, matchingNpcs] of npcsById) {
-      if (matchingNpcs.length > 1) {
-        duplicateNpcIds.add(npcId);
-
-        for (const npc of matchingNpcs) {
-          const pack = this.packs.find(
-            (entry) => entry.manifest?.id === npc.source.packId
-          );
-
-          pack?.errors.push(`Duplicate NPC ID: "${npcId}".`);
-        }
-      }
-    }
-
-    this.npcs = this.npcs.filter(
-      (npc) => !duplicateNpcIds.has(npc.id)
-    );
+    this.scenes = this.removeDuplicateEntries(
+      sceneEntries.map((scene) => ({
+        scene,
+        pack: this.packs.find(
+          (pack) => pack.manifest?.id === scene.source.packId
+        ),
+      })),
+      (entry) => entry.scene.id,
+      "scene"
+    ).map(({ scene }) => scene);
 
     return this.getPacks();
   }
 
+  removeDuplicateEntries(entries, getId, label) {
+    const grouped = new Map();
+
+    for (const entry of entries) {
+      const id = getId(entry);
+      const matching = grouped.get(id) ?? [];
+      matching.push(entry);
+      grouped.set(id, matching);
+    }
+
+    const validEntries = [];
+
+    for (const [id, matching] of grouped) {
+      if (matching.length > 1) {
+        for (const entry of matching) {
+          entry.pack?.errors.push(`Duplicate ${label} ID "${id}".`);
+        }
+      } else {
+        validEntries.push(matching[0]);
+      }
+    }
+
+    return validEntries;
+  }
 
   addNpcValidationErrors(validationErrors) {
     for (const error of validationErrors) {
-      const npc = this.npcs.find(
-        (entry) => entry.id === error.npcId
-      );
-
+      const npc = this.npcs.find((entry) => entry.id === error.npcId);
       if (!npc) continue;
 
       const pack = this.packs.find(
         (entry) => entry.manifest?.id === npc.source.packId
       );
 
-      if (pack) {
-        pack.errors.push(
-          `NPC "${npc.id}": ${error.message}`
-        );
-      }
+      pack?.errors.push(`NPC "${npc.id}": ${error.message}`);
+    }
+  }
+
+  addSceneValidationErrors(validationErrors) {
+    for (const error of validationErrors) {
+      const scene = this.scenes.find(
+        (entry) => entry.id === error.sceneId
+      );
+
+      if (!scene?.source) continue;
+
+      const pack = this.packs.find(
+        (entry) => entry.manifest?.id === scene.source.packId
+      );
+
+      pack?.errors.push(`Scene "${scene.id}": ${error.message}`);
     }
   }
 
@@ -310,26 +294,10 @@ export class PackManager {
     }));
   }
 
-  getDialogues() {
-    return this.dialogues.map((dialogue) => ({
-      ...dialogue,
-      source: { ...dialogue.source },
+  getScenes() {
+    return this.scenes.map((scene) => ({
+      ...scene,
+      source: { ...scene.source },
     }));
-  }
-
-  addDialogueValidationErrors(validationErrors) {
-    for (const error of validationErrors) {
-      const dialogue = this.dialogues.find(
-        (item) => item.id === error.dialogueId
-      );
-
-      if (!dialogue) continue;
-
-      const pack = this.packs.find(
-        (item) => item.manifest?.id === dialogue.source.packId
-      );
-
-      pack?.errors.push(`Dialogue "${dialogue.id}": ${error.message}`);
-    }
   }
 }
