@@ -314,7 +314,7 @@ ipcMain.handle("packs:list-npcs", async (_event, packDirectory) => {
   );
 });
 
-ipcMain.handle("packs:list-dialogues", async (_event, packDirectory) => {
+ipcMain.handle("packs:list-scenes", async (_event, packDirectory) => {
   if (
     typeof packDirectory !== "string" ||
     !/^[a-zA-Z0-9_-]+$/.test(packDirectory)
@@ -322,16 +322,12 @@ ipcMain.handle("packs:list-dialogues", async (_event, packDirectory) => {
     throw new Error("Invalid pack directory.");
   }
 
-  const dialoguesPath = join(
-    packsPath,
-    packDirectory,
-    "dialogues"
-  );
+  const scenesPath = join(packsPath, packDirectory, "scenes");
 
   let entries;
 
   try {
-    entries = await readdir(dialoguesPath, { withFileTypes: true });
+    entries = await readdir(scenesPath, { withFileTypes: true });
   } catch (error) {
     if (error.code === "ENOENT") return [];
     throw error;
@@ -345,20 +341,20 @@ ipcMain.handle("packs:list-dialogues", async (_event, packDirectory) => {
     files.map(async (entry) => {
       try {
         const content = await readFile(
-          join(dialoguesPath, entry.name),
+          join(scenesPath, entry.name),
           "utf-8"
         );
 
         return {
           filename: entry.name,
-          dialogue: JSON.parse(content),
+          scene: JSON.parse(content),
           error: null,
         };
       } catch {
         return {
           filename: entry.name,
-          dialogue: null,
-          error: "Invalid dialogue JSON file.",
+          scene: null,
+          error: "Invalid scene JSON file.",
         };
       }
     })
