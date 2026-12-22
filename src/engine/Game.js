@@ -15,7 +15,7 @@ import { RelationshipManager } from "../systems/RelationshipManager.js";
 import { NPCPresenceManager } from "../systems/NPCPresenceManager.js";
 import { QuestManager } from "../systems/QuestManager.js";
 import { PortraitManager } from "../systems/PortraitManager.js";
-import { NpcPortraitManager  } from "../systems/NpcPortraitManager.js";
+import { NpcPortraitManager } from "../systems/NpcPortraitManager.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -364,10 +364,10 @@ export class Game {
           .find((entry) => influence.intensity >= entry.minimum);
         const remainingPeriods = influence.expiresAt
           ? Math.max(
-              0,
-              absolutePeriod(influence.expiresAt) -
-                absolutePeriod(time),
-            )
+            0,
+            absolutePeriod(influence.expiresAt) -
+            absolutePeriod(time),
+          )
           : null;
         return {
           id: definition.id,
@@ -419,9 +419,9 @@ export class Game {
       ),
       deadline: quest.deadline
         ? {
-            ...quest.deadline,
-            periodName: TimeManager.PERIODS[quest.deadline.periodIndex],
-          }
+          ...quest.deadline,
+          periodName: TimeManager.PERIODS[quest.deadline.periodIndex],
+        }
         : null,
     }));
   }
@@ -431,10 +431,15 @@ export class Game {
   }
 
   executeQuestTrigger(trigger) {
+    if (!this.questManager) {
+      return;
+    }
+
+    const state = this.getSnapshot();
+
     if (
-      !this.questManager ||
-      this.getSnapshot().scene.active ||
-      !this.getSnapshot().questProgress.pendingTriggers.some(
+      state.scene.active ||
+      !state.questProgress.pendingTriggers.some(
         (pending) => pending.id === trigger.id,
       )
     ) {
@@ -553,7 +558,7 @@ export class Game {
     const restoredTimeSnapshot = restoredTime.getSnapshot();
     if (
       snapshot.time.periodDurationMinutes !==
-        restoredTimeSnapshot.periodDurationMinutes ||
+      restoredTimeSnapshot.periodDurationMinutes ||
       snapshot.time.minutesRemaining !== restoredTimeSnapshot.minutesRemaining ||
       snapshot.time.periodName !== restoredTimeSnapshot.periodName ||
       snapshot.time.weekdayName !== restoredTimeSnapshot.weekdayName ||
@@ -607,7 +612,7 @@ export class Game {
       throw new Error("Save data has an invalid player appearance.");
     }
 
-this.portraitManager.validateAppearance(player.appearance);
+    this.portraitManager.validateAppearance(player.appearance);
 
     if (
       !Number.isFinite(snapshot.money) ||
@@ -646,8 +651,8 @@ this.portraitManager.validateAppearance(player.appearance);
     }
     const activeActivity = snapshot.activity.mainActivityId
       ? this.activityManager.getMainActivityById(
-          snapshot.activity.mainActivityId,
-        )
+        snapshot.activity.mainActivityId,
+      )
       : null;
     if (
       (!activeActivity && snapshot.activityPresence !== null) ||
@@ -655,11 +660,11 @@ this.portraitManager.validateAppearance(player.appearance);
       (snapshot.activityPresence &&
         (snapshot.activityPresence.mainActivityId !== activeActivity?.id ||
           snapshot.activityPresence.locationId !==
-            (activeActivity?.locationId ?? null) ||
+          (activeActivity?.locationId ?? null) ||
           !isRecord(snapshot.activityPresence.generatedAt) ||
           snapshot.activityPresence.generatedAt.day !== snapshot.time.day ||
           snapshot.activityPresence.generatedAt.periodIndex !==
-            snapshot.time.periodIndex ||
+          snapshot.time.periodIndex ||
           !Array.isArray(snapshot.activityPresence.npcs)))
     ) {
       throw new Error("Save data has invalid activity presence state.");
@@ -699,7 +704,7 @@ this.portraitManager.validateAppearance(player.appearance);
           ?.subActivityIds.includes(snapshot.activity.pendingSubActivityId) ||
         snapshot.scene.source?.type !== "activity" ||
         snapshot.scene.source.subActivityId !==
-          snapshot.activity.pendingSubActivityId)
+        snapshot.activity.pendingSubActivityId)
     ) {
       throw new Error("Save data has an incomplete pending activity scene.");
     }
@@ -1298,8 +1303,8 @@ this.portraitManager.validateAppearance(player.appearance);
     const time = this.time.getSnapshot();
     const selectedActivity = state.activity.mainActivityId
       ? this.activityManager.getMainActivityById(
-          state.activity.mainActivityId,
-        )
+        state.activity.mainActivityId,
+      )
       : null;
     const npcPresence = this.npcPresenceManager.getCurrentPresenceView();
     if (npcPresence) {
@@ -1533,7 +1538,9 @@ this.portraitManager.validateAppearance(player.appearance);
     if (subActivityId === "sub_activity_pass_time") {
       return this.passTime();
     }
-    if (this.getSnapshot().scene.active) {
+    const state = this.getSnapshot();
+
+    if (state.scene.active) {
       return this.reportActionResult({
         success: false,
         message: "Finish the active scene before performing another activity.",
@@ -1542,7 +1549,7 @@ this.portraitManager.validateAppearance(player.appearance);
 
     const result = this.activityManager.prepareSubActivity(
       subActivityId,
-      this.getSnapshot(),
+      state,
       this.time.getSnapshot(),
     );
     if (!result.success) {
@@ -1554,7 +1561,7 @@ this.portraitManager.validateAppearance(player.appearance);
       const sceneResult = this.launchScene(result.sceneId, {
         source: {
           type: "activity",
-          mainActivityId: this.getSnapshot().activity.mainActivityId,
+          mainActivityId: state.activity.mainActivityId,
           subActivityId,
         },
       });
@@ -1810,10 +1817,10 @@ this.portraitManager.validateAppearance(player.appearance);
 
     const portrait = isKnown
       ? this.npcPortraitManager.getConversationPortrait(view.npc.id, {
-          locationId: state.location,
-          periodId: state.time.periodName?.toLowerCase() ?? null,
-          expression: view.npc.expression,
-        })
+        locationId: state.location,
+        periodId: state.time.periodName?.toLowerCase() ?? null,
+        expression: view.npc.expression,
+      })
       : null;
 
     return {
@@ -1933,8 +1940,10 @@ this.portraitManager.validateAppearance(player.appearance);
   }
 
   emitStateChange(eventName) {
-    this.events.emit(eventName, this.getSnapshot());
-    this.events.emit("game:state-changed", this.getSnapshot());
+    const state = this.getSnapshot();
+
+    this.events.emit(eventName, state);
+    this.events.emit("game:state-changed", state);
   }
 
   formatDuration(minutes) {
