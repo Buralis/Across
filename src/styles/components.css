@@ -694,11 +694,11 @@
   color: #e3b1a6;
 }
 
-.conversation-screen {
+.scene-screen {
   grid-template-rows: auto auto 1fr auto auto;
 }
 
-.conversation-screen__identity {
+.scene-screen__identity {
   display: flex;
   align-items: center;
   justify-self: center;
@@ -707,7 +707,7 @@
   padding-top: 1.5rem;
 }
 
-.conversation-screen__portrait {
+.scene-screen__portrait {
   display: grid;
   width: 52px;
   height: 52px;
@@ -723,7 +723,7 @@
   object-fit: cover;
 }
 
-.conversation-screen__identity h1 {
+.scene-screen__identity h1 {
   margin: 0;
   color: #e8eee8;
   font-family: Georgia, "Times New Roman", serif;
@@ -731,13 +731,13 @@
   font-weight: 500;
 }
 
-.conversation-screen__identity p {
+.scene-screen__identity p {
   margin: 0.2rem 0 0;
   color: #93a19e;
   font-size: 0.72rem;
 }
 
-.conversation-screen__stage {
+.scene-screen .scene-stage {
   min-height: min(58vh, 640px);
   gap: 1.5rem;
 }
@@ -762,18 +762,18 @@
   line-height: 1.5;
 }
 
-.conversation-check {
+.scene-check {
   display: grid;
   justify-items: center;
   gap: 0.75rem;
 }
 
-.conversation-check__hint {
+.scene-check__hint {
   color: #9eadaa;
   font-size: 0.75rem;
 }
 
-.conversation-screen__check-feedback {
+.scene-check-feedback {
   justify-self: center;
   margin: 0 0 0.75rem;
   color: #d7c09e;
@@ -802,7 +802,7 @@
     padding: 1.2rem 0;
   }
 
-  .conversation-screen__stage {
+  .scene-screen .scene-stage {
     min-height: 48vh;
   }
 

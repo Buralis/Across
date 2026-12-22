@@ -31,7 +31,7 @@ export class NpcPortraitManager {
       : null;
   }
 
-  getConversationPortrait(
+  getScenePortrait(
     npcId,
     {
       locationId = null,

@@ -36,18 +36,10 @@ export class GameState {
         stepCount: 0,
         lastCheckResult: null,
         media: null,
-      },
-      dialogue: {
-        active: false,
-        npcId: null,
-        dialogueId: null,
-        currentNodeId: null,
-        previousChoices: [],
-        variables: {},
-        flags: {},
         history: [],
-        lastResponseText: null,
+        usedChoices: {},
         startedAt: null,
+        lastResponseText: null,
       },
       inventory: {},
       influences: {},
@@ -205,17 +197,6 @@ export class GameState {
 
   updateScene(sceneState) {
     this.state.scene = structuredClone(sceneState);
-  }
-
-  updateDialogue(dialogueState) {
-    if (
-      !dialogueState ||
-      typeof dialogueState !== "object" ||
-      Array.isArray(dialogueState)
-    ) {
-      throw new Error("Dialogue state must be stored as an object.");
-    }
-    this.state.dialogue = structuredClone(dialogueState);
   }
 
   updateQuestProgress(questProgress) {

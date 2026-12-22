@@ -3,7 +3,6 @@ import {
   renderPlayerSidebar,
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
-import { ConversationPlayer } from "../ui/components/ConversationPlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
@@ -47,36 +46,24 @@ export class App {
     };
     this.game.events.subscribe("player:appearance-changed", () => {
       if (this.screen === "game") this.renderGameScreen();
-      if (this.screen === "conversation") this.renderConversationScreen();
+      if (this.screen === "scene") this.renderSceneScreen();
     });
     this.scenePlayer = new ScenePlayer({
       root: this.root,
       onContinue: () =>
         this.handleSceneAction(() => this.game.continueScene()),
       onChoose: (choiceId) =>
-        this.handleSceneAction(() =>
-          this.game.chooseSceneOption(choiceId),
-        ),
+        this.handleSceneAction(() => this.game.chooseSceneOption(choiceId)),
+      onResolveCheck: () =>
+        this.handleSceneAction(() => this.game.resolveSceneCheck()),
+      onEnd: () =>
+        this.handleSceneAction(() => this.game.endScene()),
       onPassTime: () => this.handlePassTime(),
       onSaveLoad: () => this.openSaveLoad("scene"),
     });
-    this.conversationPlayer = new ConversationPlayer({
-      root: this.root,
-      onContinue: () =>
-        this.handleSceneAction(() => this.game.continueScene()),
-      onChoose: (choiceId) =>
-        this.handleSceneAction(() => this.game.chooseSceneOption(choiceId)),
-      onResolveCheck: () =>
-        this.handleSceneAction(() => this.game.resolveDialogueCheck()),
-      onEnd: () =>
-        this.handleSceneAction(() => this.game.endConversation()),
-      onSaveLoad: () => this.openSaveLoad("conversation"),
-    });
 
     this.game.events.subscribe("scene:started", () => {
-      this.screen = this.game.getSnapshot().dialogue.active
-        ? "conversation"
-        : "scene";
+      this.screen = "scene";
       this.render();
     });
 
@@ -109,8 +96,8 @@ export class App {
       const sourceType = event.payload.source?.type;
 
       if (
-        sourceType !== "dialogue" &&
-        !(sourceType === "scene_choice" && this.screen === "conversation")
+        !["scene_choice", "scene_effect"].includes(sourceType) ||
+        this.screen !== "scene"
       ) {
         return;
       }
@@ -126,7 +113,7 @@ export class App {
     });
 
     this.game.events.subscribe("scene:completed", (result) => {
-      if (!["scene", "conversation"].includes(this.screen)) {
+      if (this.screen !== "scene") {
         return;
       }
 
@@ -141,7 +128,7 @@ export class App {
 
     this.game.events.subscribe("check:resolved", (result) => {
       this.notify(
-        formatCheckResult(result, this.screen !== "conversation"),
+        formatCheckResult(result),
         result.success ? "success" : "warning",
       );
     });
@@ -215,10 +202,6 @@ export class App {
     }
     if (this.screen === "scene") {
       this.renderSceneScreen();
-      return;
-    }
-    if (this.screen === "conversation") {
-      this.renderConversationScreen();
       return;
     }
     if (this.screen === "save-load") {
@@ -537,29 +520,15 @@ export class App {
       this.renderGameScreen();
     });
 
-    this.bindCardActivation("[data-start-conversation]", (card) => {
-      const result = this.game.startConversation(
-        card.dataset.conversationNpc,
-        card.dataset.startConversation,
-      );
-
-      if (!result.success) {
-        this.notify(result.message, "error");
-      }
+    this.bindCardActivation("[data-start-scene]", (card) => {
+      const result = this.game.startSceneForNpc(card.dataset.sceneNpc, card.dataset.startScene);
+      if (!result.success) this.notify(result.message, "error");
     });
 
-    this.bindCardActivation(
-      "[data-start-unknown-conversation]",
-      (card) => {
-        const result = this.game.startConversationAtUnknownSlot(
-          Number(card.dataset.startUnknownConversation),
-        );
-
-        if (!result.success) {
-          this.notify(result.message, "error");
-        }
-      },
-    );
+    this.bindCardActivation("[data-start-unknown-scene]", (card) => {
+      const result = this.game.startSceneAtUnknownSlot(Number(card.dataset.startUnknownScene));
+      if (!result.success) this.notify(result.message, "error");
+    });
 
     this.bindCardActivation("[data-sub-activity]", (card) => {
       const result = this.game.performSubActivity(
@@ -620,14 +589,7 @@ export class App {
   }
 
   renderSceneScreen() {
-    if (this.game.getSnapshot().dialogue.active) {
-      this.screen = "conversation";
-      this.renderConversationScreen();
-      return;
-    }
-
     const view = this.game.getSceneView();
-
     if (!view.active) {
       this.screen = "game";
       this.renderGameScreen();
@@ -636,7 +598,6 @@ export class App {
 
     const snapshot = this.game.getSnapshot();
     const activityView = this.game.getActivityView();
-
     this.root.innerHTML = renderGameScreen(
       snapshot,
       "scene",
@@ -647,43 +608,11 @@ export class App {
     );
 
     this.scenePlayer.root = this.root.querySelector(".scene-host");
-
     this.scenePlayer.render(
       view,
       null,
-      view.source?.type === "activity" &&
-      Boolean(snapshot.activity.mainActivityId),
+      view.source?.type === "activity" && Boolean(snapshot.activity.mainActivityId),
     );
-
-    this.bindPortraitFallbacks();
-  }
-
-  renderConversationScreen() {
-    const view = this.game.getDialogueView();
-
-    if (!view.active) {
-      this.screen = "game";
-      this.renderGameScreen();
-      return;
-    }
-
-    const snapshot = this.game.getSnapshot();
-    const activityView = this.game.getActivityView();
-
-    this.root.innerHTML = renderGameScreen(
-      snapshot,
-      "scene",
-      activityView,
-      this.game.getQuestJournalView(),
-      this.game.getInfluenceView(),
-      this.game.getPortraitView(),
-    );
-
-    this.conversationPlayer.root =
-      this.root.querySelector(".scene-host");
-
-    this.conversationPlayer.render(view);
-
     this.bindPassTimeAction();
     this.bindPortraitFallbacks();
   }
@@ -737,13 +666,11 @@ export class App {
       canSave: Boolean(this.game.getSnapshot().player),
       message,
       returnLabel:
-        this.saveReturnScreen === "conversation"
-          ? "Return to Conversation"
-          : this.saveReturnScreen === "scene"
-            ? "Return to Scene"
-            : this.saveReturnScreen === "game"
-              ? "Return to Game"
-              : "Main Menu",
+        this.saveReturnScreen === "scene"
+          ? "Return to Scene"
+          : this.saveReturnScreen === "game"
+            ? "Return to Game"
+            : "Main Menu",
     });
 
     this.root
@@ -752,17 +679,11 @@ export class App {
         const state = this.game.getSnapshot();
 
         this.screen =
-          this.saveReturnScreen === "conversation" &&
-            state.scene.active &&
-            state.dialogue.active
-            ? "conversation"
-            : this.saveReturnScreen === "scene" && state.scene.active
-              ? state.dialogue.active
-                ? "conversation"
-                : "scene"
-              : this.saveReturnScreen === "game" && state.player
-                ? "game"
-                : "main-menu";
+          this.saveReturnScreen === "scene" && state.scene.active
+            ? "scene"
+            : this.saveReturnScreen === "game" && state.player
+              ? "game"
+              : "main-menu";
 
         this.render();
       });
@@ -793,7 +714,7 @@ export class App {
         this.gameSection = "home";
 
         if (state.scene.active) {
-          this.screen = state.dialogue.active ? "conversation" : "scene";
+          this.screen = "scene";
         } else {
           this.screen = "game";
         }
@@ -857,16 +778,13 @@ export class App {
       }
     }
 
-    if (
-      this.screen === "conversation" &&
-      this.game.getDialogueView().active
-    ) {
-      this.renderConversationScreen();
-    } else if (
-      this.screen === "scene" &&
-      this.game.getSceneView().active
-    ) {
-      this.renderSceneScreen();
+    if (this.screen === "scene") {
+      if (this.game.getSceneView().active) {
+        this.renderSceneScreen();
+      } else {
+        this.screen = "game";
+        this.renderGameScreen();
+      }
     } else if (this.screen === "game") {
       this.renderGameScreen();
     }

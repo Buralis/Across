@@ -60,7 +60,7 @@ export class ContentRegistry {
 
         if (
           !isRecord(interaction) ||
-          interaction.type !== "conversation" ||
+          typeof interaction.npcId !== "string" ||
           (interaction.npcId !== "*" &&
             !npcIds.has(interaction.npcId)) ||
           (interaction.title !== undefined &&

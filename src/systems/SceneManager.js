@@ -83,10 +83,7 @@ export class SceneManager {
 
             const alreadyChosen =
               choice.once === true &&
-              scene.interaction?.type === "conversation" &&
-              this.getGameState().dialogue?.flags?.[scene.id]?.[
-              block.id
-              ]?.[choice.id] === true;
+              this.getCurrentSession().usedChoices?.[scene.id]?.[block.id]?.[choice.id] === true;
 
             const isAvailable = available && !alreadyChosen;
 
@@ -150,6 +147,10 @@ export class SceneManager {
       lastCheckResult: null,
       error: null,
       media: null,
+      history: structuredClone(currentSession.history ?? []),
+      usedChoices: structuredClone(currentSession.usedChoices ?? {}),
+      startedAt: structuredClone(this.getGameState().time),
+      lastResponseText: null,
     });
 
     const navigation = this.processAutomaticBlocks();
@@ -258,10 +259,7 @@ export class SceneManager {
     
     const alreadyChosen =
       choice.once === true &&
-      scene.interaction?.type === "conversation" &&
-      this.getGameState().dialogue?.flags?.[scene.id]?.[
-      block.id
-      ]?.[choice.id] === true;
+      session.usedChoices?.[scene.id]?.[block.id]?.[choice.id] === true;
 
     if (alreadyChosen) {
       return {
@@ -307,14 +305,24 @@ export class SceneManager {
       : choice.destination;
 
     const currentSession = this.getCurrentSession();
+    const usedChoices = structuredClone(currentSession.usedChoices ?? {});
+    if (choice.once === true) {
+      usedChoices[currentSession.sceneId] ??= {};
+      usedChoices[currentSession.sceneId][currentSession.blockId] ??= {};
+      usedChoices[currentSession.sceneId][currentSession.blockId][choice.id] = true;
+    }
     const updatedSession = {
       ...currentSession,
+      usedChoices,
+      lastResponseText: choice.responseText ?? null,
+      lastCheckResult: checkResult ?? currentSession.lastCheckResult ?? null,
       choices: [
         ...currentSession.choices,
         {
           sceneId: currentSession.sceneId,
           blockId: currentSession.blockId,
           choiceId: choice.id,
+          responseText: choice.responseText ?? null,
         },
       ],
     };
@@ -324,6 +332,8 @@ export class SceneManager {
       blockId: currentSession.blockId,
       choiceId: choice.id,
       responseText: choice.responseText ?? null,
+      source: currentSession.source,
+      npcId: currentSession.source?.type === "npc" ? currentSession.source.npcId : null,
       checkResult,
     });
 
@@ -591,10 +601,25 @@ export class SceneManager {
 
   complete(completed, message) {
     const session = this.getCurrentSession();
+    const time = this.getGameState().time;
+    const historyEntry = {
+      sceneId: session.rootSceneId ?? session.sceneId,
+      npcId: session.source?.type === "npc" ? session.source.npcId : null,
+      source: structuredClone(session.source),
+      completed,
+      choices: structuredClone(session.choices),
+      variables: structuredClone(session.variables),
+      startedAt: structuredClone(session.startedAt ?? time),
+      endedAt: {
+        day: time.day,
+        periodIndex: time.periodIndex,
+      },
+    };
     const completedSession = {
       ...session,
       active: false,
       completed,
+      history: [...(session.history ?? []), historyEntry],
       error: completed ? null : message,
     };
     this.updateSceneState(completedSession);
@@ -603,9 +628,13 @@ export class SceneManager {
       success: true,
       completed,
       message,
-      sceneId: completedSession.sceneId,
+      sceneId: completedSession.rootSceneId ?? completedSession.sceneId,
+      currentSceneId: completedSession.sceneId,
       rootSceneId: completedSession.rootSceneId,
       source: completedSession.source,
+      npcId: completedSession.source?.type === "npc"
+        ? completedSession.source.npcId
+        : null,
       choices: structuredClone(completedSession.choices),
     };
     this.events.emit("scene:completed", result);

@@ -7,7 +7,6 @@ import { ActivityManager } from "./ActivityManager.js";
 import { EffectManager } from "./EffectManager.js";
 import { DiceManager } from "./DiceManager.js";
 import { SceneManager } from "../systems/SceneManager.js";
-import { DialogueManager } from "../systems/DialogueManager.js";
 import { SaveManager } from "../systems/SaveManager.js";
 import { ElectronSaveAdapter } from "../systems/ElectronSaveAdapter.js";
 import { NpcManager } from "../systems/NpcManager.js";
@@ -90,7 +89,6 @@ export class Game {
     this.npcManager = null;
     this.relationshipManager = null;
     this.npcPresenceManager = null;
-    this.dialogueManager = null;
     this.questManager = null;
     this.portraitManager = null;
     this.npcPortraitManager = null;
@@ -138,6 +136,21 @@ export class Game {
       autosaveEnabled,
       ...(now ? { now } : {}),
       ...(idFactory ? { idFactory } : {}),
+    });
+    this.events.subscribe("scene:started", (view) => {
+      this.emitDomainEvent("scene.started", {
+        sceneId: view.rootSceneId ?? view.scene?.id ?? view.sceneId,
+        npcId: view.source?.type === "npc" ? view.source.npcId : null,
+        source: view.source ?? null,
+      });
+    });
+    this.events.subscribe("scene:choice-selected", (entry) => {
+      const source = this.getSnapshot().scene.source;
+      this.emitDomainEvent("scene.choice-selected", {
+        ...entry,
+        npcId: source?.type === "npc" ? source.npcId : null,
+        source: source ?? null,
+      });
     });
     this.events.subscribe("scene:completed", (result) => {
       this.completePendingSubActivity(result);
@@ -228,17 +241,6 @@ export class Game {
         this.relationshipManager.getValues(npcId),
       npcManager: this.npcManager,
       random: this.random,
-    });
-    this.dialogueManager = new DialogueManager({
-      contentRegistry: this.content,
-      getGameState: () => this.getSnapshot(),
-      updateDialogueState: (dialogueState) =>
-        this.state.updateDialogue(dialogueState),
-      sceneManager: this.sceneManager,
-      npcPresenceManager: this.npcPresenceManager,
-      events: this.events,
-      emitDomainEvent: (type, payload) =>
-        this.emitDomainEvent(type, payload),
     });
     this.questManager = new QuestManager({
       contentRegistry: this.content,
@@ -562,7 +564,6 @@ export class Game {
       !isRecord(snapshot.time) ||
       !isRecord(snapshot.activity) ||
       !isRecord(snapshot.scene) ||
-      !isRecord(snapshot.dialogue) ||
       !(snapshot.activityPresence === null || isRecord(snapshot.activityPresence)) ||
       !isRecord(snapshot.inventory) ||
       !isRecord(snapshot.influences) ||
@@ -758,7 +759,11 @@ export class Game {
       typeof snapshot.scene.active !== "boolean" ||
       typeof snapshot.scene.completed !== "boolean" ||
       !Array.isArray(snapshot.scene.choices) ||
+      !Array.isArray(snapshot.scene.history) ||
+      !isRecord(snapshot.scene.usedChoices) ||
       !isRecord(snapshot.scene.variables) ||
+      (snapshot.scene.lastResponseText !== null &&
+        typeof snapshot.scene.lastResponseText !== "string") ||
       !Number.isInteger(snapshot.scene.stepCount) ||
       snapshot.scene.stepCount < 0
     ) {
@@ -803,11 +808,6 @@ export class Game {
         throw new Error("Save data points to an invalid active scene block.");
       }
     }
-    this.validateDialogueSnapshot(
-      snapshot.dialogue,
-      snapshot.scene,
-      snapshot.activityPresence,
-    );
 
     if (
       !Array.isArray(snapshot.activeEffects) ||
@@ -1031,144 +1031,6 @@ export class Game {
   }
 
 
-  validateDialogueSnapshot(dialogue, scene, activityPresence) {
-    const scenes = this.content.getCollection("scenes");
-    const conversationScenes = scenes.filter(
-      (entry) => entry.interaction?.type === "conversation",
-    );
-
-    const getConversationScene = (sceneId) =>
-      conversationScenes.find((entry) => entry.id === sceneId);
-
-    const scalarRecord = (value) =>
-      isRecord(value) &&
-      Object.values(value).every(
-        (entry) =>
-          ["boolean", "string", "number"].includes(typeof entry) &&
-          (typeof entry !== "number" || Number.isFinite(entry)),
-      );
-
-    const validTimeMarker = (marker) =>
-      isRecord(marker) &&
-      Number.isInteger(marker.day) &&
-      marker.day >= 1 &&
-      Number.isInteger(marker.periodIndex) &&
-      marker.periodIndex >= 0 &&
-      marker.periodIndex < TimeManager.PERIODS.length;
-
-    const validChoiceRecord = (choice) =>
-      isRecord(choice) &&
-      typeof choice.dialogueId === "string" &&
-      typeof choice.nodeId === "string" &&
-      typeof choice.choiceId === "string" &&
-      (choice.responseText === null ||
-        typeof choice.responseText === "string");
-
-    if (
-      typeof dialogue.active !== "boolean" ||
-      !Array.isArray(dialogue.previousChoices) ||
-      !scalarRecord(dialogue.variables) ||
-      !isRecord(dialogue.flags) ||
-      !Array.isArray(dialogue.history) ||
-      (dialogue.lastResponseText !== null &&
-        typeof dialogue.lastResponseText !== "string")
-    ) {
-      throw new Error("Save data has invalid conversation state.");
-    }
-
-    for (const [sceneId, flags] of Object.entries(dialogue.flags)) {
-      const definition = getConversationScene(sceneId);
-
-      if (
-        !isRecord(flags) ||
-        !definition ||
-        Object.entries(flags).some(([blockId, choices]) => {
-          const block = definition.blocks.find(
-            (entry) => entry.id === blockId,
-          );
-
-          return (
-            block?.type !== "choice" ||
-            !isRecord(choices) ||
-            Object.values(choices).some(
-              (value) => typeof value !== "boolean",
-            ) ||
-            Object.keys(choices).some(
-              (choiceId) =>
-                !block.choices.some(
-                  (entry) => entry.id === choiceId,
-                ),
-            )
-          );
-        })
-      ) {
-        throw new Error("Save data has invalid conversation flags.");
-      }
-    }
-
-    for (const choice of dialogue.previousChoices) {
-      if (!validChoiceRecord(choice)) {
-        throw new Error("Save data has invalid conversation choice history.");
-      }
-    }
-
-    for (const entry of dialogue.history) {
-      if (
-        !isRecord(entry) ||
-        typeof entry.npcId !== "string" ||
-        !getConversationScene(entry.dialogueId) ||
-        typeof entry.completed !== "boolean" ||
-        !Array.isArray(entry.choices) ||
-        entry.choices.some((choice) => !validChoiceRecord(choice)) ||
-        !validTimeMarker(entry.startedAt) ||
-        !validTimeMarker(entry.endedAt)
-      ) {
-        throw new Error("Save data has invalid completed conversation history.");
-      }
-    }
-
-    if (!dialogue.active) {
-      if (
-        dialogue.npcId !== null ||
-        dialogue.dialogueId !== null ||
-        dialogue.currentNodeId !== null ||
-        dialogue.previousChoices.length > 0 ||
-        Object.keys(dialogue.variables).length > 0 ||
-        dialogue.startedAt !== null ||
-        (scene.active && scene.source?.type === "conversation")
-      ) {
-        throw new Error("Save data has inconsistent inactive conversation state.");
-      }
-
-      return;
-    }
-
-    const definition = getConversationScene(dialogue.dialogueId);
-
-    if (
-      typeof dialogue.npcId !== "string" ||
-      typeof dialogue.currentNodeId !== "string" ||
-      !validTimeMarker(dialogue.startedAt) ||
-      !definition ||
-      !definition.blocks.some(
-        (block) => block.id === dialogue.currentNodeId,
-      ) ||
-      dialogue.previousChoices.some(
-        (choice) => choice.dialogueId !== dialogue.dialogueId,
-      ) ||
-      !scene.active ||
-      scene.source?.type !== "conversation" ||
-      scene.source.sceneId !== dialogue.dialogueId ||
-      scene.source.npcId !== dialogue.npcId ||
-      scene.sceneId !== dialogue.dialogueId ||
-      scene.blockId !== dialogue.currentNodeId ||
-      !activityPresence?.npcs.some(
-        (entry) => entry.npcId === dialogue.npcId,
-      )
-    ) {
-      throw new Error("Save data has an invalid active conversation.");
-    }
-  }
 
 
   createSave(slotId) {
@@ -1367,28 +1229,23 @@ export class Game {
     if (!this.activityManager) {
       throw new Error("Game content must be loaded before requesting activities.");
     }
-
     const state = this.getSnapshot();
     const time = this.time.getSnapshot();
     const selectedActivity = state.activity.mainActivityId
-      ? this.activityManager.getMainActivityById(
-        state.activity.mainActivityId,
-      )
+      ? this.activityManager.getMainActivityById(state.activity.mainActivityId)
       : null;
     const npcPresence = this.npcPresenceManager.getCurrentPresenceView();
     if (npcPresence) {
       npcPresence.knownNpcs = npcPresence.knownNpcs.map((npc) => ({
         ...npc,
-        dialogues: this.dialogueManager.getAvailableDialogues(npc.id),
+        scenes: this.getAvailableScenesForNpc(npc.id),
       }));
       npcPresence.unknownPresenceSlots =
         npcPresence.unknownPresenceSlots.map((slot) => ({
           slot,
-          dialogues:
-            this.dialogueManager.getAvailableDialoguesAtUnknownSlot(slot),
+          scenes: this.getAvailableScenesAtUnknownSlot(slot),
         }));
     }
-
     return {
       mainActivities: this.activityManager.getActivityOptions(state, time),
       selectedActivity,
@@ -1421,7 +1278,6 @@ export class Game {
       !this.activityManager ||
       state.activity.mainActivityId ||
       state.scene.active ||
-      state.dialogue.active ||
       this.periodTransitionInProgress ||
       this.hasAvailableOrdinaryMainActivity() ||
       this.hasPendingSceneQuestTrigger()
@@ -1438,7 +1294,6 @@ export class Game {
       !state.activity.mainActivityId ||
       state.activity.pendingSubActivityId ||
       state.scene.active ||
-      state.dialogue.active ||
       this.periodTransitionInProgress
     ) {
       return false;
@@ -1453,19 +1308,15 @@ export class Game {
     const hasAvailableSubActivity = activityView.subActivities.some(
       (option) => option.subActivity.id !== "sub_activity_pass_time",
     );
-    const hasAvailableConversation =
-      activityView.npcPresence?.knownNpcs.some(
-        (npc) => npc.dialogues.length > 0,
-      ) ||
-      activityView.npcPresence?.unknownPresenceSlots.some(
-        (entry) => entry.dialogues.length > 0,
-      );
+    const hasAvailableNpcInteraction =
+      activityView.npcPresence?.knownNpcs.some((npc) => npc.scenes.length > 0) ||
+      activityView.npcPresence?.unknownPresenceSlots.some((entry) => entry.scenes.length > 0);
     const canSleep =
       state.location === "location_apartment" && state.time.periodIndex >= 2;
 
     if (
       hasAvailableSubActivity ||
-      hasAvailableConversation ||
+      hasAvailableNpcInteraction ||
       canSleep ||
       this.hasPendingSceneQuestTrigger()
     ) {
@@ -1808,30 +1659,28 @@ export class Game {
         if (!validation.success) {
           return this.reportActionResult(validation);
         }
-        if (state.scene.active || state.dialogue.active) {
+        if (state.scene.active) {
           return this.reportActionResult({
             success: false,
             message: "Finish the active scene before passing time.",
           });
         }
         this.state.selectMainActivity("activity_pass_time");
-      } else if (state.dialogue.active) {
-        const result = this.dialogueManager.endConversation();
-        if (!result.success) {
-          return this.reportActionResult(result);
-        }
       } else if (state.scene.active) {
-        if (
-          state.scene.source?.type !== "activity" ||
-          !state.activity.pendingSubActivityId
+        if (state.scene.source?.type === "npc") {
+          this.sceneManager.end("You end the interaction.");
+        } else if (
+          state.scene.source?.type === "activity" &&
+          state.activity.pendingSubActivityId
         ) {
+          this.sceneManager.cancel("The activity scene was interrupted.");
+          this.state.clearPendingSubActivity();
+        } else {
           return this.reportActionResult({
             success: false,
             message: "This scene cannot be interrupted to pass time.",
           });
         }
-        this.sceneManager.cancel("The activity scene was interrupted.");
-        this.state.clearPendingSubActivity();
       }
 
       this.advancePeriodWithFallback(
@@ -1874,42 +1723,95 @@ export class Game {
     return result;
   }
 
-  getDialogueView() {
-    if (!this.dialogueManager || !this.npcPortraitManager) {
-      throw new Error("Game content must be loaded before requesting dialogue.");
-    }
-
-    const view = this.dialogueManager.getView();
-
-    if (!view.active || !view.npc) {
-      return view;
-    }
-
+  getSceneView() {
+    const view = this.sceneManager.getView();
+    if (!view.active || view.source?.type !== "npc" || !this.npcPortraitManager) return view;
     const state = this.getSnapshot();
-    const isKnown = state.npcStates?.[view.npc.id]?.known === true;
-
-    const portrait = isKnown
-      ? this.npcPortraitManager.getConversationPortrait(view.npc.id, {
-        locationId: state.location,
-        periodId: state.time.periodName?.toLowerCase() ?? null,
-        expression: "normal",
-      })
-      : null;
-
+    const npcId = view.source.npcId;
+    const npcDefinition = this.content.getCollection("npcs").find((entry) => entry.id === npcId);
+    const isKnown = state.npcStates?.[npcId]?.known === true;
     return {
       ...view,
       npc: {
-        ...view.npc,
-        portrait,
+        id: npcId,
+        name: isKnown && npcDefinition ? `${npcDefinition.firstName} ${npcDefinition.lastName}` : "Someone unfamiliar",
+        portrait: isKnown ? this.npcPortraitManager.getScenePortrait(npcId, {
+          locationId: state.location,
+          periodId: state.time.periodName?.toLowerCase() ?? null,
+          expression: "normal",
+        }) : null,
       },
     };
   }
 
-  startConversation(npcId, dialogueId) {
-    if (!this.dialogueManager) {
-      throw new Error("Game content must be loaded before starting dialogue.");
-    }
-    return this.dialogueManager.startConversation(npcId, dialogueId);
+  getAvailableScenesForNpc(npcId) {
+    if (typeof npcId !== "string" ||
+        !this.npcPresenceManager.canInteract(npcId).available ||
+        this.getSnapshot().scene.active) return [];
+
+    const state = this.getSnapshot();
+    const isKnown = state.npcStates?.[npcId]?.known === true;
+    const history = state.scene.history ?? [];
+    const candidates = this.content.getCollection("scenes").filter((scene) => {
+      const interaction = scene.interaction;
+      if (!interaction || (interaction.npcId !== npcId && interaction.npcId !== "*")) return false;
+      if (interaction.repeatable === false && history.some((entry) =>
+        entry.sceneId === scene.id && entry.npcId === npcId && entry.completed === true
+      )) return false;
+      return this.sceneManager.conditionEvaluator.evaluateAll(interaction.availableWhen ?? [], state);
+    });
+    const specific = isKnown ? candidates.filter((scene) => scene.interaction.npcId === npcId) : [];
+    const available = specific.length ? specific : candidates.filter((scene) => scene.interaction.npcId === "*");
+    return available.map((scene) => ({
+      id: scene.id,
+      title: scene.interaction.title ?? scene.title ?? scene.id,
+    }));
+  }
+
+  getAvailableScenesAtUnknownSlot(slot) {
+    const npcId = this.npcPresenceManager.getUnknownNpcIdAtSlot(slot);
+    if (!npcId) return [];
+    return this.getAvailableScenesForNpc(npcId).filter((entry) =>
+      this.content.getCollection("scenes").find((scene) => scene.id === entry.id)?.interaction?.npcId === "*"
+    );
+  }
+
+  startSceneForNpc(npcId, sceneId = null) {
+    const availability = this.npcPresenceManager.canInteract(npcId);
+    if (!availability.available) return { success: false, message: availability.reason };
+    if (this.getSnapshot().scene.active) return { success: false, message: "Finish the active scene first." };
+    const available = this.getAvailableScenesForNpc(npcId);
+    const selected = sceneId ? available.find((entry) => entry.id === sceneId) : available[0];
+    if (!selected) return { success: false, message: "There is no available scene for this person." };
+    const definition = this.content.getCollection("scenes").find((entry) => entry.id === selected.id);
+    const interactionCount = (this.getSnapshot().scene.history ?? []).filter((entry) => entry.npcId === npcId).length;
+    return this.launchScene(definition.id, {
+      source: { type: "npc", npcId },
+      initialVariables: {
+        ...(definition.interaction.initialVariables ?? {}),
+        interactionCount,
+      },
+    });
+  }
+
+  startSceneAtUnknownSlot(slot) {
+    const npcId = this.npcPresenceManager.getUnknownNpcIdAtSlot(slot);
+    if (!npcId) return { success: false, message: "That person is no longer here." };
+    const available = this.getAvailableScenesAtUnknownSlot(slot);
+    if (!available.length) return { success: false, message: "There is no available scene for this person." };
+    return this.startSceneForNpc(npcId, available[0].id);
+  }
+
+  endScene() {
+    const result = this.sceneManager.end("You end the scene.");
+    this.finishActivityIfNoOptions();
+    return result;
+  }
+
+  resolveSceneCheck() {
+    const result = this.sceneManager.resolveCurrentCheck();
+    this.finishActivityIfNoOptions();
+    return result;
   }
 
   startQuest(questId) {
@@ -1940,30 +1842,7 @@ export class Game {
     return this.questManager.abandonQuest(questId);
   }
 
-  startConversationAtUnknownSlot(slot) {
-    if (!this.dialogueManager) {
-      throw new Error("Game content must be loaded before starting dialogue.");
-    }
-    return this.dialogueManager.startConversationAtUnknownSlot(slot);
-  }
 
-  endConversation() {
-    if (!this.dialogueManager) {
-      throw new Error("Game content must be loaded before ending dialogue.");
-    }
-    const result = this.dialogueManager.endConversation();
-    this.finishActivityIfNoOptions();
-    return result;
-  }
-
-  resolveDialogueCheck() {
-    if (!this.dialogueManager) {
-      throw new Error("Game content must be loaded before resolving dialogue checks.");
-    }
-    const result = this.dialogueManager.resolveCurrentCheck();
-    this.finishActivityIfNoOptions();
-    return result;
-  }
 
   applySceneEffects(effects, source = null) {
     const result = this.applyEffects(

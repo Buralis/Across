@@ -10,7 +10,6 @@ const ALLOWED_ROOTS = new Set([
   "location",
   "time",
   "scene",
-  "dialogue",
 ]);
 
 const FORBIDDEN_SEGMENTS = new Set(["__proto__", "prototype", "constructor"]);

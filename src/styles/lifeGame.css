@@ -391,13 +391,13 @@
   margin: 0 auto;
 }
 
-.conversation-game .conversation-game__main {
+.life-game .life-game__main {
   display: flex;
   justify-content: center;
   padding-top: 1.4rem;
 }
 
-.conversation-game .conversation-screen {
+.life-game .scene-screen {
   width: 100%;
   max-width: 1120px;
   min-height: calc(100vh - 2.8rem);
@@ -410,7 +410,7 @@
     #111b20;
 }
 
-.conversation-game .conversation-screen .relationship-feedback {
+.life-game .scene-screen .relationship-feedback {
   width: fit-content;
   margin: 0 auto;
 }
@@ -1428,7 +1428,7 @@
 }
 
 .scene-screen,
-.conversation-game .conversation-screen {
+.life-game .scene-screen {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -1464,14 +1464,14 @@
   background: transparent;
 }
 
-.conversation-screen__identity {
+.scene-screen__identity {
   margin-bottom: 1rem;
   padding: 0;
   border: 0;
   background: transparent;
 }
 
-.conversation-screen__stage {
+.scene-screen .scene-stage {
   width: 100%;
 }
 

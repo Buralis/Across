@@ -226,16 +226,16 @@ function renderNpcCards(presence) {
       name: `${npc.firstName} ${npc.lastName}`,
       detail: npc.occupation ?? "Person",
       availability: npc.interactionAvailability,
-      dialogues: npc.dialogues ?? [],
+      scenes: npc.scenes ?? [],
       portrait: npc.portrait ?? null,
     })),
 
-    ...(presence.unknownPresenceSlots ?? []).map(({ slot, dialogues }) => ({
+    ...(presence.unknownPresenceSlots ?? []).map(({ slot, scenes }) => ({
       slot,
       name: "Someone unfamiliar",
       detail: "Unknown person",
       availability: "available",
-      dialogues: dialogues ?? [],
+      scenes: scenes ?? [],
       portrait: null,
     })),
   ];
@@ -243,21 +243,21 @@ function renderNpcCards(presence) {
   return people.map((person) => {
     const canTalk =
       person.availability === "available" &&
-      person.dialogues.length > 0;
+      person.scenes.length > 0;
 
     const actionAttributes = canTalk
       ? person.slot === undefined
-        ? `data-start-conversation="${escapeHtml(person.dialogues[0].id)}"
-           data-conversation-npc="${escapeHtml(person.id)}"`
-        : `data-start-unknown-conversation="${person.slot}"`
+        ? `data-start-scene="${escapeHtml(person.scenes[0].id)}"
+           data-scene-npc="${escapeHtml(person.id)}"`
+        : `data-start-unknown-scene="${person.slot}"`
       : "";
 
     const status =
       person.availability !== "available"
         ? "Unavailable"
         : canTalk
-          ? "Available to talk"
-          : "No conversation available";
+          ? "Available to interact"
+          : "No scene available";
 
     return renderVisualCard({
       className: "person-activity-card",
