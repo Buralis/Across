@@ -254,7 +254,7 @@ export class SaveManager {
       });
     } else if (result.success) {
       this.events?.emit("save:autosaved", {
-        slotId: AUTOSAVE_SLOT_ID,
+        slotId: result.save.slotId,
         lastSavedAt: result.save.lastSavedAt,
       });
     }
