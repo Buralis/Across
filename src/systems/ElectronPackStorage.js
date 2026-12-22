@@ -3,6 +3,7 @@ export class ElectronPackStorage {
     if (
       !api ||
       typeof api.list !== "function" ||
+      typeof api.listNpcs !== "function" ||
       typeof getVersion !== "function"
     ) {
       throw new Error("Electron pack storage is unavailable.");
@@ -18,5 +19,9 @@ export class ElectronPackStorage {
 
   async getGameVersion() {
     return this.getVersion();
+  }
+
+  async listNpcs(packDirectory) {
+    return this.api.listNpcs(packDirectory);
   }
 }

@@ -264,6 +264,56 @@ ipcMain.handle("packs:list", async () => {
   );
 });
 
+ipcMain.handle("packs:list-npcs", async (_event, packDirectory) => {
+  if (
+    typeof packDirectory !== "string" ||
+    !/^[a-zA-Z0-9_-]+$/.test(packDirectory)
+  ) {
+    throw new Error("Invalid pack directory.");
+  }
+
+  const npcsPath = join(packsPath, packDirectory, "npcs");
+
+  let entries;
+
+  try {
+    entries = await readdir(npcsPath, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return [];
+    }
+
+    throw error;
+  }
+
+  const files = entries.filter(
+    (entry) => entry.isFile() && entry.name.endsWith(".json")
+  );
+
+  return Promise.all(
+    files.map(async (entry) => {
+      try {
+        const content = await readFile(
+          join(npcsPath, entry.name),
+          "utf-8"
+        );
+
+        return {
+          filename: entry.name,
+          npc: JSON.parse(content),
+          error: null,
+        };
+      } catch {
+        return {
+          filename: entry.name,
+          npc: null,
+          error: "Invalid NPC JSON file.",
+        };
+      }
+    })
+  );
+});
+
 ipcMain.handle("app:version", () => app.getVersion());
 
 app.whenReady().then(async () => {
