@@ -31,6 +31,7 @@ export class PackManager {
 
     this.storage = storage;
     this.packs = [];
+    this.npcs = [];
   }
 
   async discoverPacks() {
@@ -104,6 +105,84 @@ export class PackManager {
       }
     }
 
+    this.npcs = [];
+
+    const validPacks = this.packs.filter((pack) => pack.valid);
+    const npcEntries = [];
+
+    await Promise.all(
+      validPacks.map(async (pack) => {
+        try {
+          pack.npcFiles = await this.storage.listNpcs(pack.directory);
+
+          for (const file of pack.npcFiles) {
+            const npc = file.npc;
+
+            if (
+              file.error ||
+              !npc ||
+              typeof npc !== "object" ||
+              Array.isArray(npc) ||
+              typeof npc.id !== "string" ||
+              !/^[a-z][a-z0-9_]*$/.test(npc.id) ||
+              !["firstName", "lastName", "gender", "occupation", "description"]
+                .every((field) =>
+                  typeof npc[field] === "string" && npc[field].trim()
+                ) ||
+              !Number.isInteger(npc.age) ||
+              npc.age < 1
+            ) {
+              pack.errors.push(
+                `NPC file "${file.filename}": Invalid or incomplete NPC definition.`
+              );
+              continue;
+            }
+
+            npcEntries.push({
+              npc,
+              pack,
+              filename: file.filename,
+            });
+          }
+        } catch (error) {
+          pack.npcFiles = [];
+          pack.errors.push(
+            `Unable to load NPC files: ${error.message}`
+          );
+        }
+      })
+    );
+
+    const npcIds = new Map();
+
+    for (const entry of npcEntries) {
+      const entries = npcIds.get(entry.npc.id) || [];
+      entries.push(entry);
+      npcIds.set(entry.npc.id, entries);
+    }
+
+    for (const entries of npcIds.values()) {
+      if (entries.length > 1) {
+        for (const entry of entries) {
+          entry.pack.errors.push(
+            `NPC "${entry.npc.id}" has a duplicate ID.`
+          );
+        }
+        continue;
+      }
+
+      const { npc, pack, filename } = entries[0];
+
+      this.npcs.push({
+        ...npc,
+        source: {
+          packId: pack.manifest.id,
+          packName: pack.manifest.name,
+          filename,
+        },
+      });
+    }
+
     return this.getPacks();
   }
 
@@ -111,6 +190,13 @@ export class PackManager {
     return this.packs.map((pack) => ({
       ...pack,
       errors: [...pack.errors],
+    }));
+  }
+
+  getNpcs() {
+    return this.npcs.map((npc) => ({
+      ...npc,
+      source: { ...npc.source },
     }));
   }
 }
