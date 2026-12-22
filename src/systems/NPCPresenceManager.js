@@ -236,18 +236,22 @@ export class NPCPresenceManager {
     return presence ? structuredClone(presence) : null;
   }
 
+  getPresenceEntries() {
+    return this.getGameState().activityPresence?.npcs ?? [];
+  }
+
   getPresentNpcIds() {
-    return (this.getActivityPresence()?.npcs ?? []).map((entry) => entry.npcId);
+    return (this.getPresenceEntries()?.npcs ?? []).map((entry) => entry.npcId);
   }
 
   getAvailableNpcIds() {
-    return (this.getActivityPresence()?.npcs ?? [])
+    return (this.getPresenceEntries()?.npcs ?? [])
       .filter((entry) => entry.interactionAvailability === "available")
       .map((entry) => entry.npcId);
   }
 
   getUnavailableNpcIds() {
-    return (this.getActivityPresence()?.npcs ?? [])
+    return (this.getPresenceEntries()?.npcs ?? [])
       .filter((entry) =>
         ["busy", "unavailable"].includes(entry.interactionAvailability),
       )
@@ -278,7 +282,7 @@ export class NPCPresenceManager {
 
   getNpcInteractionAvailability(npcId) {
     return (
-      this.getActivityPresence()?.npcs.find((entry) => entry.npcId === npcId)
+      this.getPresenceEntries()?.npcs.find((entry) => entry.npcId === npcId)
         ?.interactionAvailability ?? null
     );
   }
