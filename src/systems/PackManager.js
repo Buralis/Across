@@ -35,6 +35,7 @@ export class PackManager {
     this.dialogues = [];
   }
 
+
   async discoverPacks() {
     const [discovered, gameVersion] = await Promise.all([
       this.storage.list(),
@@ -68,9 +69,7 @@ export class PackManager {
         if (minimumGameVersion !== undefined) {
           if (!parseVersion(minimumGameVersion)) {
             errors.push("Invalid field: minimumGameVersion");
-          } else if (
-            !isVersionCompatible(gameVersion, minimumGameVersion)
-          ) {
+          } else if (!isVersionCompatible(gameVersion, minimumGameVersion)) {
             errors.push(
               `Requires Across ${minimumGameVersion} or newer. Current version: ${gameVersion}.`
             );
@@ -84,8 +83,7 @@ export class PackManager {
         errors,
       };
     });
-    this.dialogues = [];
-    const dialogueEntries = [];
+
     const packsById = new Map();
 
     for (const pack of this.packs) {
@@ -98,10 +96,21 @@ export class PackManager {
       packsById.set(id, matchingPacks);
     }
 
+    for (const matchingPacks of packsById.values()) {
+      if (matchingPacks.length > 1) {
+        for (const pack of matchingPacks) {
+          pack.valid = false;
+          pack.errors.push("Duplicate pack ID.");
+        }
+      }
+    }
+
     this.npcs = [];
+    this.dialogues = [];
 
     const validPacks = this.packs.filter((pack) => pack.valid);
     const npcEntries = [];
+    const dialogueEntries = [];
 
     await Promise.all(
       validPacks.map(async (pack) => {
@@ -139,21 +148,17 @@ export class PackManager {
           }
         } catch (error) {
           pack.npcFiles = [];
-          pack.errors.push(
-            `Unable to load NPC files: ${error.message}`
-          );
+          pack.errors.push(`Unable to load NPC files: ${error.message}`);
         }
-      })
-    );
 
-    await Promise.all(
-      validPacks.map(async (pack) => {
         try {
           pack.dialogueFiles = await this.storage.listDialogues(pack.directory);
 
           for (const file of pack.dialogueFiles) {
             if (file.error) {
-              pack.errors.push(`Dialogue file "${file.filename}": ${file.error}`);
+              pack.errors.push(
+                `Dialogue file "${file.filename}": ${file.error}`
+              );
               continue;
             }
 
@@ -201,6 +206,7 @@ export class PackManager {
           const pack = this.packs.find(
             (item) => item.manifest?.id === dialogue.source.packId
           );
+
           pack?.errors.push(`Duplicate dialogue ID "${dialogueId}".`);
         }
       } else {
@@ -242,7 +248,6 @@ export class PackManager {
 
     for (const npc of this.npcs) {
       const matchingNpcs = npcsById.get(npc.id) || [];
-
       matchingNpcs.push(npc);
       npcsById.set(npc.id, matchingNpcs);
     }
@@ -269,6 +274,7 @@ export class PackManager {
 
     return this.getPacks();
   }
+
 
   addNpcValidationErrors(validationErrors) {
     for (const error of validationErrors) {
