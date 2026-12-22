@@ -17,7 +17,7 @@ function formatCheckResult(result, includeTarget = true) {
 }
 
 export class App {
-  constructor({ root, game }) {
+  constructor({ root, game, settings = {}, settingsStorage = null }) {
     if (!root) {
       throw new Error("App requires a valid root element.");
     }
@@ -27,6 +27,8 @@ export class App {
 
     this.root = root;
     this.game = game;
+    this.settings = settings;
+    this.settingsStorage = settingsStorage;
     this.screen = "main-menu";
     this.characterDraft = null;
     this.gameSection = "home";
@@ -186,8 +188,8 @@ export class App {
     icon.setAttribute("aria-hidden", "true");
     icon.textContent =
       type === "success" ? "✓" :
-      type === "error" ? "!" :
-      type === "warning" ? "⚠" : "i";
+        type === "error" ? "!" :
+          type === "warning" ? "⚠" : "i";
 
     const content = document.createElement("span");
     content.className = "toast-notification__message";
@@ -324,10 +326,10 @@ export class App {
             </div>
             <div class="attribute-list">
               ${attributeIds
-                .map((attributeId) => {
-                  const value =
-                    this.characterDraft.attributes[attributeId];
-                  return `
+        .map((attributeId) => {
+          const value =
+            this.characterDraft.attributes[attributeId];
+          return `
                     <div class="attribute-row">
                       <div>
                         <strong>${attributeNames[attributeId]}</strong>
@@ -352,19 +354,18 @@ export class App {
                       </div>
                     </div>
                   `;
-                })
-                .join("")}
+        })
+        .join("")}
             </div>
           </fieldset>
 
           <div class="validation-summary" aria-live="polite">
-            ${
-              validation.isValid
-                ? '<p class="validation-summary__success">Character is ready.</p>'
-                : validation.errors
-                    .map((error) => `<p>${this.escapeHtml(error)}</p>`)
-                    .join("")
-            }
+            ${validation.isValid
+        ? '<p class="validation-summary__success">Character is ready.</p>'
+        : validation.errors
+          .map((error) => `<p>${this.escapeHtml(error)}</p>`)
+          .join("")
+      }
           </div>
 
           <footer class="character-creation__footer">
@@ -433,8 +434,8 @@ export class App {
     summary.innerHTML = validation.isValid
       ? '<p class="validation-summary__success">Character is ready.</p>'
       : validation.errors
-          .map((error) => `<p>${this.escapeHtml(error)}</p>`)
-          .join("");
+        .map((error) => `<p>${this.escapeHtml(error)}</p>`)
+        .join("");
   }
 
   renderCharacterCreationValidationError(error) {
@@ -610,44 +611,44 @@ export class App {
     });
   }
 
-renderSceneScreen() {
-  if (this.game.getSnapshot().dialogue.active) {
-    this.screen = "conversation";
-    this.renderConversationScreen();
-    return;
-  }
+  renderSceneScreen() {
+    if (this.game.getSnapshot().dialogue.active) {
+      this.screen = "conversation";
+      this.renderConversationScreen();
+      return;
+    }
 
-  const view = this.game.getSceneView();
+    const view = this.game.getSceneView();
 
-  if (!view.active) {
-    this.screen = "game";
-    this.renderGameScreen();
-    return;
-  }
+    if (!view.active) {
+      this.screen = "game";
+      this.renderGameScreen();
+      return;
+    }
 
-  const snapshot = this.game.getSnapshot();
-  const activityView = this.game.getActivityView();
+    const snapshot = this.game.getSnapshot();
+    const activityView = this.game.getActivityView();
 
-  this.root.innerHTML = renderGameScreen(
-    snapshot,
-    "scene",
-    activityView,
-    this.game.getQuestJournalView(),
-    this.game.getInfluenceView(),
-    this.game.getPortraitView(),
-  );
+    this.root.innerHTML = renderGameScreen(
+      snapshot,
+      "scene",
+      activityView,
+      this.game.getQuestJournalView(),
+      this.game.getInfluenceView(),
+      this.game.getPortraitView(),
+    );
 
-  this.scenePlayer.root = this.root.querySelector(".scene-host");
+    this.scenePlayer.root = this.root.querySelector(".scene-host");
 
-  this.scenePlayer.render(
-    view,
-    null,
-    view.source?.type === "activity" &&
+    this.scenePlayer.render(
+      view,
+      null,
+      view.source?.type === "activity" &&
       Boolean(snapshot.activity.mainActivityId),
-  );
+    );
 
-  this.bindPortraitFallbacks();
-}
+    this.bindPortraitFallbacks();
+  }
 
   renderConversationScreen() {
     const view = this.game.getDialogueView();
@@ -704,7 +705,7 @@ renderSceneScreen() {
     this.render();
   }
 
-    async renderSaveLoadScreen() {
+  async renderSaveLoadScreen() {
     this.root.innerHTML = `
       <main class="app-shell app-shell--centered">
         <section class="panel">
@@ -731,10 +732,10 @@ renderSceneScreen() {
         this.saveReturnScreen === "conversation"
           ? "Return to Conversation"
           : this.saveReturnScreen === "scene"
-          ? "Return to Scene"
-          : this.saveReturnScreen === "game"
-            ? "Return to Game"
-            : "Main Menu",
+            ? "Return to Scene"
+            : this.saveReturnScreen === "game"
+              ? "Return to Game"
+              : "Main Menu",
     });
 
     this.root
@@ -744,16 +745,16 @@ renderSceneScreen() {
 
         this.screen =
           this.saveReturnScreen === "conversation" &&
-          state.scene.active &&
-          state.dialogue.active
+            state.scene.active &&
+            state.dialogue.active
             ? "conversation"
             : this.saveReturnScreen === "scene" && state.scene.active
-            ? state.dialogue.active
-              ? "conversation"
-              : "scene"
-            : this.saveReturnScreen === "game" && state.player
-              ? "game"
-              : "main-menu";
+              ? state.dialogue.active
+                ? "conversation"
+                : "scene"
+              : this.saveReturnScreen === "game" && state.player
+                ? "game"
+                : "main-menu";
 
         this.render();
       });

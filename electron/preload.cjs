@@ -10,5 +10,9 @@ contextBridge.exposeInMainWorld(
         ipcRenderer.invoke("saves:write", filename, data),
       delete: (filename) => ipcRenderer.invoke("saves:delete", filename),
     }),
+    settings: Object.freeze({
+      load: () => ipcRenderer.invoke("settings:load"),
+      save: (settings) => ipcRenderer.invoke("settings:save", settings),
+    }),
   })
 );

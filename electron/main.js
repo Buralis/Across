@@ -4,7 +4,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdirSync } from "node:fs";
 import { ipcMain } from "electron";
-import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
+import {
+  readdir,
+  readFile,
+  writeFile,
+  mkdir,
+  rename,
+  unlink,
+} from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -59,6 +67,63 @@ async function createWindow() {
 
 const savesPath = join(userDataPath, "saves");
 
+const settingsPath = join(userDataPath, "settings.json");
+
+async function loadSettings() {
+  try {
+    const content = await readFile(settingsPath, "utf-8");
+    return JSON.parse(content);
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return {};
+    }
+
+    throw error;
+  }
+}
+
+async function saveSettings(settings) {
+  if (
+    !settings ||
+    typeof settings !== "object" ||
+    Array.isArray(settings)
+  ) {
+    throw new Error("Invalid settings data.");
+  }
+
+  const temporaryPath = join(
+    userDataPath,
+    `.settings.${randomUUID()}.tmp`
+  );
+
+  try {
+    await writeFile(
+      temporaryPath,
+      JSON.stringify(settings, null, 2),
+      "utf-8"
+    );
+
+    await rename(temporaryPath, settingsPath);
+    return true;
+  } catch (error) {
+    try {
+      await unlink(temporaryPath);
+    } catch {
+      // Ignore cleanup errors.
+    }
+
+    throw error;
+  }
+}
+
+ipcMain.handle("settings:load", async () => {
+  return loadSettings();
+});
+
+ipcMain.handle("settings:save", async (_event, settings) => {
+  return saveSettings(settings);
+});
+
 async function initializeSaveStorage() {
   await mkdir(savesPath, { recursive: true });
 }
@@ -102,13 +167,31 @@ ipcMain.handle("saves:write", async (_event, filename, data) => {
 
   await initializeSaveStorage();
 
-  await writeFile(
-    join(savesPath, filename),
-    JSON.stringify(data, null, 2),
-    "utf-8"
+  const targetPath = join(savesPath, filename);
+  const temporaryPath = join(
+    savesPath,
+    `.${filename}.${randomUUID()}.tmp`
   );
 
-  return true;
+  try {
+    await writeFile(
+      temporaryPath,
+      JSON.stringify(data, null, 2),
+      "utf-8"
+    );
+
+    await rename(temporaryPath, targetPath);
+
+    return true;
+  } catch (error) {
+    try {
+      await unlink(temporaryPath);
+    } catch {
+      // Ignore cleanup errors.
+    }
+
+    throw error;
+  }
 });
 
 ipcMain.handle("saves:delete", async (_event, filename) => {
@@ -121,7 +204,6 @@ ipcMain.handle("saves:delete", async (_event, filename) => {
 
   await initializeSaveStorage();
 
-  const { unlink } = await import("node:fs/promises");
   await unlink(join(savesPath, filename));
 
   return true;
