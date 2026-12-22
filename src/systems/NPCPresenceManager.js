@@ -260,7 +260,7 @@ export class NPCPresenceManager {
     );
     const state = this.getGameState();
 
-    return (this.getActivityPresence()?.npcs ?? [])
+    return (state.activityPresence?.npcs ?? [])
       .filter(
         (entry) =>
           !definitionsById.has(entry.npcId) ||

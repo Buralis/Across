@@ -272,9 +272,13 @@ export class Game {
     this.portraitManager.validateAppearance(appearance);
     this.state.updatePlayerAppearance(appearance);
 
-    this.events.emit("game:state-changed", this.getSnapshot());
+    const state = this.getSnapshot();
 
-    const portrait = this.getPortraitView();
+    this.events.emit("game:state-changed", state);
+
+    const portrait = this.portraitManager.select(
+      state.player.appearance,
+    );
 
     this.events.emit("player:appearance-changed", portrait);
 
