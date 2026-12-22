@@ -1488,16 +1488,17 @@ export class Game {
       });
     }
 
+    const previousState = this.getSnapshot();
+
     const result = this.activityManager.validateMainActivity(
       activityId,
-      this.getSnapshot(),
+      previousState,
       this.time.getSnapshot(),
     );
     if (!result.success) {
       return this.reportActionResult(result);
     }
 
-    const previousState = this.getSnapshot();
     const previousTime = this.time.getSnapshot();
     try {
       if (result.activity.locationId) {
