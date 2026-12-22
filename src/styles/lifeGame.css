@@ -1545,3 +1545,27 @@
     max-height: 320px;
   }
 }
+
+/* Let the game header and content use the full main-column width. */
+.life-game__main {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.life-game__header,
+.life-game__content {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+.life-game__header {
+  margin-right: 0;
+  margin-left: 0;
+}
+
+.life-game__content {
+  margin-right: 0;
+  margin-left: 0;
+}
