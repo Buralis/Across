@@ -7,7 +7,6 @@ import d100Rules from "../data/d100Rules.json" with { type: "json" };
 import npcDefinitions from "../data/npcs.json" with { type: "json" };
 import relationshipRules from "../data/relationshipRules.json" with { type: "json" };
 import presenceRules from "../data/presenceRules.json" with { type: "json" };
-import dialogueDefinitions from "../data/dialogues.json" with { type: "json" };
 import questCategories from "../data/questCategories.json" with { type: "json" };
 import questDefinitions from "../data/quests.json" with { type: "json" };
 import influenceDefinitions from "../data/influences.json" with { type: "json" };
@@ -53,7 +52,42 @@ export class ContentRegistry {
       ) {
         throw new Error(`Scene "${scene.id}" has invalid scene metadata.`);
       }
+      if (scene.interaction !== undefined) {
+        const interaction = scene.interaction;
+        const npcIds = new Set(
+          this.getCollection("npcs").map((npc) => npc.id),
+        );
 
+        if (
+          !isRecord(interaction) ||
+          interaction.type !== "conversation" ||
+          (interaction.npcId !== "*" &&
+            !npcIds.has(interaction.npcId)) ||
+          (interaction.title !== undefined &&
+            (typeof interaction.title !== "string" ||
+              !interaction.title.trim())) ||
+          (interaction.repeatable !== undefined &&
+            typeof interaction.repeatable !== "boolean") ||
+          (interaction.availableWhen !== undefined &&
+            !Array.isArray(interaction.availableWhen)) ||
+          (interaction.initialVariables !== undefined &&
+            (!isRecord(interaction.initialVariables) ||
+              Object.entries(interaction.initialVariables).some(
+                ([key, value]) =>
+                  !/^[a-z][a-z0-9_]*$/.test(key) ||
+                  !["string", "number", "boolean"].includes(typeof value) ||
+                  (typeof value === "number" && !Number.isFinite(value)),
+              )))
+        ) {
+          throw new Error(
+            `Scene "${scene.id}" has invalid interaction metadata.`,
+          );
+        }
+
+        for (const condition of interaction.availableWhen ?? []) {
+          conditionEvaluator.validate(condition);
+        }
+      }
       const blockIds = new Set();
       const destinations = [];
       for (const block of scene.blocks) {
@@ -131,6 +165,10 @@ export class ContentRegistry {
           for (const choice of block.choices) {
             if (
               !choice ||
+              (choice.once !== undefined &&
+                typeof choice.once !== "boolean") ||
+              (choice.responseText !== undefined &&
+                typeof choice.responseText !== "string") ||
               typeof choice.id !== "string" ||
               choice.id.length === 0 ||
               choiceIds.has(choice.id) ||
@@ -397,8 +435,7 @@ export class ContentRegistry {
       this.validateQuestDefinitions(
         questDefinitions,
         npcValidation.definitions,
-        []
-      )
+      ),
     );
 
     this.validateActivityReferences(this.getCollection("activities"));
@@ -683,267 +720,7 @@ export class ContentRegistry {
     return { definitions: validDefinitions, errors };
   }
 
-  validateDialogueDefinitions(definitions, npcs, scenes) {
-    if (!Array.isArray(definitions)) {
-      return {
-        definitions: [],
-        errors: [{ dialogueId: null, message: "Dialogue content must be an array." }],
-      };
-    }
-
-    const npcIds = new Set(npcs.map((npc) => npc.id));
-    const sceneIds = new Set(scenes.map((scene) => scene.id));
-    const dialogueIds = new Set();
-    const validDefinitions = [];
-    const errors = [];
-    const evaluator = new ConditionEvaluator();
-    const supportedNodeTypes = new Set([
-      "text",
-      "choice",
-      "condition",
-      "check",
-      "effect",
-      "jump",
-      "end",
-    ]);
-
-    for (const dialogue of definitions) {
-      const dialogueId =
-        typeof dialogue?.id === "string" ? dialogue.id : null;
-      try {
-        if (
-          !isRecord(dialogue) ||
-          typeof dialogue.id !== "string" ||
-          !/^[a-z][a-z0-9_]*$/.test(dialogue.id) ||
-          dialogueIds.has(dialogue.id) ||
-          (dialogue.npcId !== "*" && !npcIds.has(dialogue.npcId)) ||
-          (dialogue.title !== undefined &&
-            (typeof dialogue.title !== "string" || !dialogue.title.trim())) ||
-          (dialogue.repeatable !== undefined &&
-            typeof dialogue.repeatable !== "boolean") ||
-          !Array.isArray(dialogue.nodes) ||
-          dialogue.nodes.length === 0 ||
-          (dialogue.initialVariables !== undefined &&
-            (!isRecord(dialogue.initialVariables) ||
-              Object.entries(dialogue.initialVariables).some(
-                ([key, value]) =>
-                  !/^[a-z][a-z0-9_]*$/.test(key) ||
-                  !["string", "number", "boolean"].includes(typeof value) ||
-                  (typeof value === "number" && !Number.isFinite(value)),
-              ))) ||
-          (dialogue.availableWhen !== undefined &&
-            !Array.isArray(dialogue.availableWhen))
-        ) {
-          throw new Error("Dialogue metadata is incomplete or invalid.");
-        }
-        dialogueIds.add(dialogue.id);
-        const sceneId = this.getDialogueSceneId(dialogue.id);
-        if (sceneIds.has(sceneId)) {
-          throw new Error(`Dialogue "${dialogue.id}" conflicts with scene "${sceneId}".`);
-        }
-
-        for (const condition of dialogue.availableWhen ?? []) {
-          evaluator.validate(condition);
-        }
-
-        const nodeIds = new Set();
-        for (const node of dialogue.nodes) {
-          if (
-            !isRecord(node) ||
-            typeof node.id !== "string" ||
-            !/^[a-z][a-z0-9_]*$/.test(node.id) ||
-            nodeIds.has(node.id) ||
-            !supportedNodeTypes.has(node.type)
-          ) {
-            throw new Error(`Dialogue "${dialogue.id}" has an invalid or duplicate node.`);
-          }
-          nodeIds.add(node.id);
-        }
-        if (!nodeIds.has(dialogue.startNodeId)) {
-          throw new Error(`Dialogue "${dialogue.id}" has an unknown starting node.`);
-        }
-
-        const destinations = [];
-        for (const node of dialogue.nodes) {
-          if (node.type === "text") {
-            if (
-              typeof node.text !== "string" ||
-              (node.speaker !== undefined &&
-                !["npc", "player", "narrator"].includes(node.speaker)) ||
-              (node.next !== undefined &&
-                node.next !== null &&
-                typeof node.next !== "string") ||
-              (node.expression !== undefined &&
-                (typeof node.expression !== "string" ||
-                  node.expression.trim().length === 0))
-            ) {
-              throw new Error(`Dialogue node "${node.id}" has invalid text content.`);
-            }
-            if (node.next) destinations.push(node.next);
-          } else if (node.type === "choice") {
-            if (!Array.isArray(node.choices) || node.choices.length === 0) {
-              throw new Error(`Dialogue choice node "${node.id}" requires responses.`);
-            }
-            const choiceIds = new Set();
-            for (const choice of node.choices) {
-              if (
-                !isRecord(choice) ||
-                typeof choice.id !== "string" ||
-                !/^[a-z][a-z0-9_]*$/.test(choice.id) ||
-                choiceIds.has(choice.id) ||
-                typeof choice.text !== "string" ||
-                !choice.text.trim() ||
-                (choice.destination !== undefined &&
-                  typeof choice.destination !== "string") ||
-                (choice.destination === undefined && !choice.check) ||
-                (choice.destination !== undefined && choice.check !== undefined) ||
-                (choice.once !== undefined && typeof choice.once !== "boolean") ||
-                (choice.responseText !== undefined &&
-                  typeof choice.responseText !== "string")
-              ) {
-                throw new Error(`Dialogue node "${node.id}" has an invalid response.`);
-              }
-              choiceIds.add(choice.id);
-              this.validateChoiceRequirements(
-                choice.requirements ?? [],
-                evaluator,
-                choice.id,
-              );
-              const relationshipEffects = this.validateDialogueRelationships(
-                dialogue.npcId,
-                choice.relationshipChanges ?? {},
-                choice.id,
-              );
-              if (
-                dialogue.npcId === "*" &&
-                Object.keys(choice.relationshipChanges ?? {}).length > 0
-              ) {
-                throw new Error(
-                  `Generic dialogue response "${choice.id}" cannot change an NPC relationship.`,
-                );
-              }
-              this.validateSceneEffects(
-                [
-                  ...(Array.isArray(choice.effects) ? choice.effects : []),
-                  ...relationshipEffects,
-                ],
-                choice.id,
-              );
-              if (
-                choice.effects !== undefined &&
-                !Array.isArray(choice.effects)
-              ) {
-                throw new Error(`Dialogue response "${choice.id}" effects must be an array.`);
-              }
-              if (choice.check) {
-                this.validateDialogueCheck(choice.check, choice.id);
-                destinations.push(
-                  choice.check.successNext,
-                  choice.check.failureNext,
-                );
-              } else {
-                destinations.push(choice.destination);
-              }
-            }
-          } else if (node.type === "condition") {
-            evaluator.validate(node.condition);
-            destinations.push(node.trueNext, node.falseNext);
-          } else if (node.type === "check") {
-            if (
-              node.prompt !== undefined &&
-              typeof node.prompt !== "string"
-            ) {
-              throw new Error(`Dialogue check node "${node.id}" has invalid prompt text.`);
-            }
-            this.validateDialogueCheck(node.check, node.id);
-            destinations.push(
-              node.check.successNext,
-              node.check.failureNext,
-            );
-          } else if (node.type === "effect") {
-            this.validateSceneEffects(node.effects ?? [], node.id);
-            if (
-              node.next !== undefined &&
-              node.next !== null &&
-              typeof node.next !== "string"
-            ) {
-              throw new Error(`Dialogue effect node "${node.id}" has an invalid destination.`);
-            }
-            if (node.next) destinations.push(node.next);
-          } else if (node.type === "jump") {
-            if (typeof node.destination !== "string") {
-              throw new Error(`Dialogue jump node "${node.id}" requires a destination.`);
-            }
-            destinations.push(node.destination);
-          } else if (
-            node.type === "end" &&
-            node.text !== undefined &&
-            typeof node.text !== "string"
-          ) {
-            throw new Error(`Dialogue ending node "${node.id}" has invalid text.`);
-          }
-        }
-
-        for (const destination of destinations) {
-          if (typeof destination !== "string" || !nodeIds.has(destination)) {
-            throw new Error(
-              `Dialogue "${dialogue.id}" points to an unknown node "${destination}".`,
-            );
-          }
-        }
-        validDefinitions.push(dialogue);
-        sceneIds.add(sceneId);
-      } catch (error) {
-        errors.push({ dialogueId, message: error.message });
-      }
-    }
-
-    return { definitions: validDefinitions, errors };
-  }
-
-  validateDialogueCheck(check, ownerId) {
-    if (
-      !isRecord(check) ||
-      typeof check.successNext !== "string" ||
-      typeof check.failureNext !== "string"
-    ) {
-      throw new Error(`Dialogue check "${ownerId}" has invalid branches.`);
-    }
-    this.validateCheckDefinition(
-      {
-        ...check,
-        successNext: { blockId: check.successNext },
-        failureNext: { blockId: check.failureNext },
-      },
-      ownerId,
-    );
-  }
-
-  validateDialogueRelationships(npcId, changes, ownerId) {
-    if (!isRecord(changes)) {
-      throw new Error(`Dialogue response "${ownerId}" has invalid relationship changes.`);
-    }
-
-    const metricIds = this.getRelationshipMetricIds();
-    const effects = [];
-    for (const [metric, value] of Object.entries(changes)) {
-      if (!metricIds.has(metric) || !Number.isFinite(value)) {
-        throw new Error(
-          `Dialogue response "${ownerId}" has an invalid relationship change for "${metric}".`,
-        );
-      }
-      if (value !== 0) {
-        effects.push({
-          type: "relationship",
-          target: { characterId: npcId, metric },
-          value,
-        });
-      }
-    }
-    return effects;
-  }
-
-  validateQuestDefinitions(definitions, npcs, dialogues) {
+  validateQuestDefinitions(definitions, npcs) {
     if (!Array.isArray(definitions)) {
       throw new Error("Quest content must be an array.");
     }
@@ -955,7 +732,6 @@ export class ContentRegistry {
       this.getCollection("locations").map((location) => location.id),
     );
     const sceneIds = new Set(this.getCollection("scenes").map((scene) => scene.id));
-    const dialogueIds = new Set(dialogues.map((dialogue) => dialogue.id));
     const evaluator = new ConditionEvaluator();
     const questIds = new Set();
     const validDefinitions = [];
@@ -1279,18 +1055,6 @@ export class ContentRegistry {
             if (!sceneIds.has(trigger.sceneId)) {
               throw new Error(`Stage "${stage.id}" references an unknown scene.`);
             }
-          } else if (trigger?.type === "dialogue") {
-            const dialogue = dialogues.find(
-              (entry) => entry.id === trigger.dialogueId,
-            );
-            if (
-              !dialogue ||
-              !npcIds.has(trigger.npcId) ||
-              (dialogue.npcId !== trigger.npcId &&
-                dialogue.npcId !== "*")
-            ) {
-              throw new Error(`Stage "${stage.id}" references an unknown dialogue or NPC.`);
-            }
           } else {
             throw new Error(`Stage "${stage.id}" has an invalid trigger.`);
           }
@@ -1358,134 +1122,6 @@ export class ContentRegistry {
       }
     }
     return validDefinitions;
-  }
-
-  getDialogueSceneId(dialogueId) {
-    return `dialogue_scene_${dialogueId}`;
-  }
-
-  toDialogueScene(dialogue) {
-    return {
-      id: this.getDialogueSceneId(dialogue.id),
-      title: dialogue.title ?? dialogue.id,
-      startBlockId: dialogue.startNodeId,
-      blocks: dialogue.nodes.map((node) => {
-        if (node.type === "text") {
-          return {
-            id: node.id,
-            type: "text",
-            content: node.text,
-            speaker: node.speaker ?? "npc",
-            ...(node.next !== undefined
-              ? { next: node.next === null ? null : { blockId: node.next } }
-              : {}),
-          };
-        }
-        if (node.type === "choice") {
-          return {
-            id: node.id,
-            type: "choice",
-            choices: node.choices.map((choice) => {
-              const relationshipEffects = this.validateDialogueRelationships(
-                dialogue.npcId,
-                choice.relationshipChanges ?? {},
-                choice.id,
-              );
-              const requirements = [...(choice.requirements ?? [])];
-              if (choice.once) {
-                requirements.push({
-                  path: `dialogue.flags.${dialogue.id}.${node.id}.${choice.id}`,
-                  operator: "ne",
-                  value: true,
-                });
-              }
-              return {
-                id: choice.id,
-                text: choice.text,
-                ...(choice.responseText
-                  ? { responseText: choice.responseText }
-                  : {}),
-                ...(choice.destination
-                  ? { destination: { blockId: choice.destination } }
-                  : {}),
-                ...(choice.check
-                  ? {
-                    check: {
-                      ...choice.check,
-                      successNext: {
-                        blockId: choice.check.successNext,
-                      },
-                      failureNext: {
-                        blockId: choice.check.failureNext,
-                      },
-                    },
-                  }
-                  : {}),
-                requirements,
-                effects: [...(choice.effects ?? []), ...relationshipEffects],
-                once: choice.once ?? false,
-                effectSource: {
-                  type: "dialogue",
-                  dialogueId: dialogue.id,
-                  npcId: dialogue.npcId,
-                  nodeId: node.id,
-                  choiceId: choice.id,
-                },
-              };
-            }),
-          };
-        }
-        if (node.type === "condition") {
-          return {
-            id: node.id,
-            type: "condition",
-            condition: node.condition,
-            trueNext: { blockId: node.trueNext },
-            falseNext: { blockId: node.falseNext },
-          };
-        }
-        if (node.type === "check") {
-          return {
-            id: node.id,
-            type: "check",
-            prompt: node.prompt ?? "Make the check to continue.",
-            check: {
-              ...node.check,
-              successNext: { blockId: node.check.successNext },
-              failureNext: { blockId: node.check.failureNext },
-            },
-          };
-        }
-        if (node.type === "effect") {
-          return {
-            id: node.id,
-            type: "effect",
-            effects: node.effects ?? [],
-            effectSource: {
-              type: "dialogue",
-              dialogueId: dialogue.id,
-              npcId: dialogue.npcId,
-              nodeId: node.id,
-            },
-            ...(node.next !== undefined
-              ? { next: node.next === null ? null : { blockId: node.next } }
-              : {}),
-          };
-        }
-        if (node.type === "jump") {
-          return {
-            id: node.id,
-            type: "jump",
-            destination: { blockId: node.destination },
-          };
-        }
-        return {
-          id: node.id,
-          type: "end",
-          ...(node.text !== undefined ? { text: node.text } : {}),
-        };
-      }),
-    };
   }
 
   validateNpcDefinition(definition, context) {
