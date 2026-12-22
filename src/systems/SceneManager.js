@@ -50,18 +50,23 @@ export class SceneManager {
 
   getView() {
     const session = this.getCurrentSession();
+    const scene = session.sceneId
+      ? this.getScene(session.sceneId)
+      : null;
+
     if (!session.active) {
       return {
         ...session,
         active: false,
-        scene: this.getCurrentScene(),
+        scene,
         block: null,
         choices: [],
       };
     }
 
-    const scene = this.getCurrentScene();
-    const block = this.getCurrentBlock();
+    const block =
+      scene?.blocks.find((entry) => entry.id === session.blockId) ?? null;
+
     if (!scene || !block) {
       throw new Error("The active scene points to missing content.");
     }
@@ -75,13 +80,13 @@ export class SceneManager {
               requirements,
               this.getGameState(),
             );
+
             return {
               ...choice,
               available,
-              unavailableReason:
-                available
-                  ? ""
-                  : choice.unavailableReason ?? "Requirements are not met.",
+              unavailableReason: available
+                ? ""
+                : choice.unavailableReason ?? "Requirements are not met.",
             };
           })
           .filter(
