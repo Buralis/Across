@@ -17,5 +17,6 @@ contextBridge.exposeInMainWorld(
     packs: Object.freeze({
       list: () => ipcRenderer.invoke("packs:list"),
     }),
+    version: () => ipcRenderer.invoke("app:version"),
   })
 );

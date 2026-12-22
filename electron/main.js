@@ -264,6 +264,8 @@ ipcMain.handle("packs:list", async () => {
   );
 });
 
+ipcMain.handle("app:version", () => app.getVersion());
+
 app.whenReady().then(async () => {
   await initializeUserDataStorage();
   await createWindow();
