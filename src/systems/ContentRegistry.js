@@ -325,7 +325,7 @@ export class ContentRegistry {
     );
   }
 
-  async load() {
+  async load({ additionalNpcs = [] } = {}) {
     this.registerCollection("world", worldData);
     this.registerCollection("time", timeConfiguration);
     this.registerCollection("locations", locations);
@@ -364,7 +364,10 @@ export class ContentRegistry {
     ) {
       throw new Error("Quest categories contain an invalid label or ID.");
     }
-    const npcValidation = this.validateNpcDefinitions(npcDefinitions);
+    const npcValidation = this.validateNpcDefinitions([
+      ...npcDefinitions,
+      ...additionalNpcs,
+    ]);
     this.registerCollection("npcs", npcValidation.definitions);
     this.registerCollection("npcContentErrors", npcValidation.errors);
     const dialogueValidation = this.validateDialogueDefinitions(

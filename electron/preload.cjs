@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld(
       list: () => ipcRenderer.invoke("packs:list"),
       listNpcs: (packDirectory) =>
         ipcRenderer.invoke("packs:list-npcs", packDirectory),
+      listDialogues: (packDirectory) =>
+        ipcRenderer.invoke("packs:list-dialogues", packDirectory),
     }),
     version: () => ipcRenderer.invoke("app:version"),
   })

@@ -4,6 +4,7 @@ export class ElectronPackStorage {
       !api ||
       typeof api.list !== "function" ||
       typeof api.listNpcs !== "function" ||
+      typeof api.listDialogues !== "function" ||
       typeof getVersion !== "function"
     ) {
       throw new Error("Electron pack storage is unavailable.");
@@ -23,5 +24,9 @@ export class ElectronPackStorage {
 
   async listNpcs(packDirectory) {
     return this.api.listNpcs(packDirectory);
+  }
+
+  async listDialogues(packDirectory) {
+    return this.api.listDialogues(packDirectory);
   }
 }

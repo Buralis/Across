@@ -183,7 +183,56 @@ export class PackManager {
       });
     }
 
+    const npcsById = new Map();
+
+    for (const npc of this.npcs) {
+      const matchingNpcs = npcsById.get(npc.id) || [];
+
+      matchingNpcs.push(npc);
+      npcsById.set(npc.id, matchingNpcs);
+    }
+
+    const duplicateNpcIds = new Set();
+
+    for (const [npcId, matchingNpcs] of npcsById) {
+      if (matchingNpcs.length > 1) {
+        duplicateNpcIds.add(npcId);
+
+        for (const npc of matchingNpcs) {
+          const pack = this.packs.find(
+            (entry) => entry.manifest?.id === npc.source.packId
+          );
+
+          pack?.errors.push(`Duplicate NPC ID: "${npcId}".`);
+        }
+      }
+    }
+
+    this.npcs = this.npcs.filter(
+      (npc) => !duplicateNpcIds.has(npc.id)
+    );
+
     return this.getPacks();
+  }
+
+  addNpcValidationErrors(validationErrors) {
+    for (const error of validationErrors) {
+      const npc = this.npcs.find(
+        (entry) => entry.id === error.npcId
+      );
+
+      if (!npc) continue;
+
+      const pack = this.packs.find(
+        (entry) => entry.manifest?.id === npc.source.packId
+      );
+
+      if (pack) {
+        pack.errors.push(
+          `NPC "${npc.id}": ${error.message}`
+        );
+      }
+    }
   }
 
   getPacks() {

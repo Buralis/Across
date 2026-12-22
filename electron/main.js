@@ -314,6 +314,57 @@ ipcMain.handle("packs:list-npcs", async (_event, packDirectory) => {
   );
 });
 
+ipcMain.handle("packs:list-dialogues", async (_event, packDirectory) => {
+  if (
+    typeof packDirectory !== "string" ||
+    !/^[a-zA-Z0-9_-]+$/.test(packDirectory)
+  ) {
+    throw new Error("Invalid pack directory.");
+  }
+
+  const dialoguesPath = join(
+    packsPath,
+    packDirectory,
+    "dialogues"
+  );
+
+  let entries;
+
+  try {
+    entries = await readdir(dialoguesPath, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+
+  const files = entries.filter(
+    (entry) => entry.isFile() && entry.name.endsWith(".json")
+  );
+
+  return Promise.all(
+    files.map(async (entry) => {
+      try {
+        const content = await readFile(
+          join(dialoguesPath, entry.name),
+          "utf-8"
+        );
+
+        return {
+          filename: entry.name,
+          dialogue: JSON.parse(content),
+          error: null,
+        };
+      } catch {
+        return {
+          filename: entry.name,
+          dialogue: null,
+          error: "Invalid dialogue JSON file.",
+        };
+      }
+    })
+  );
+});
+
 ipcMain.handle("app:version", () => app.getVersion());
 
 app.whenReady().then(async () => {

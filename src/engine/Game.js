@@ -16,6 +16,8 @@ import { NPCPresenceManager } from "../systems/NPCPresenceManager.js";
 import { QuestManager } from "../systems/QuestManager.js";
 import { PortraitManager } from "../systems/PortraitManager.js";
 import { NpcPortraitManager } from "../systems/NpcPortraitManager.js";
+import { PackManager } from "../systems/PackManager.js";
+import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -56,7 +58,7 @@ const MAX_AUTOMATIC_PASS_TIME_PERIODS =
 export class Game {
   constructor({
     random = Math.random,
-    saveStorage = new ElectronSaveAdapter(),    
+    saveStorage = new ElectronSaveAdapter(),
     autosaveEnabled = true,
     now,
     idFactory,
@@ -65,6 +67,9 @@ export class Game {
     this.state = new GameState();
     this.time = new TimeManager(this.state.getSnapshot().time);
     this.content = new ContentRegistry();
+    this.packManager = new PackManager({
+      storage: new ElectronPackStorage(),
+    });
     this.characterCreation = new CharacterCreation();
     this.random = random;
     this.periodTransitionInProgress = false;
@@ -147,7 +152,14 @@ export class Game {
   }
 
   async initialize() {
-    await this.content.load();
+    const packs = await this.packManager.discoverPacks();
+
+    const additionalNpcs = this.packManager.getNpcs();
+
+    await this.content.load({ additionalNpcs });
+    this.packManager.addNpcValidationErrors(
+      this.content.getCollection("npcContentErrors")
+    );
     const relationshipRules = this.content.getCollection("relationshipRules");
     this.effectManager.setRelationshipScale(
       relationshipRules.relationshipScale,
@@ -248,6 +260,21 @@ export class Game {
 
   getSnapshot() {
     return this.state.getSnapshot();
+  }
+
+  getPackView() {
+    return this.packManager.getPacks().map((pack) => ({
+      id: pack.manifest?.id ?? pack.directory,
+      name: pack.manifest?.name ?? pack.directory,
+      author: pack.manifest?.author ?? "Unknown",
+      version: pack.manifest?.version ?? null,
+      valid: pack.valid,
+      errors: [...pack.errors],
+      npcCount: this.packManager
+        .getNpcs()
+        .filter((npc) => npc.source.packId === pack.manifest?.id)
+        .length,
+    }));
   }
 
   getPortraitView() {
