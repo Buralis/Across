@@ -152,13 +152,18 @@ export class Game {
   }
 
   async initialize() {
-    const packs = await this.packManager.discoverPacks();
+    await this.packManager.discoverPacks();
 
     const additionalNpcs = this.packManager.getNpcs();
+    const additionalDialogues = this.packManager.getDialogues();
 
-    await this.content.load({ additionalNpcs });
+    await this.content.load({ additionalNpcs, additionalDialogues });
+
     this.packManager.addNpcValidationErrors(
       this.content.getCollection("npcContentErrors")
+    );
+    this.packManager.addDialogueValidationErrors(
+      this.content.getCollection("dialogueContentErrors")
     );
     const relationshipRules = this.content.getCollection("relationshipRules");
     this.effectManager.setRelationshipScale(
