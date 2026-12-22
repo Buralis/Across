@@ -231,9 +231,37 @@ ipcMain.handle("saves:delete", async (_event, filename) => {
 ipcMain.handle("packs:list", async () => {
   const entries = await readdir(packsPath, { withFileTypes: true });
 
-  return entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
+  const directories = entries.filter((entry) => entry.isDirectory());
+
+  return Promise.all(
+    directories.map(async (entry) => {
+      try {
+        const manifestPath = join(
+          packsPath,
+          entry.name,
+          "manifest.json"
+        );
+
+        const content = await readFile(manifestPath, "utf-8");
+        const manifest = JSON.parse(content);
+
+        return {
+          directory: entry.name,
+          manifest,
+          error: null,
+        };
+      } catch (error) {
+        return {
+          directory: entry.name,
+          manifest: null,
+          error:
+            error.code === "ENOENT"
+              ? "Missing manifest.json"
+              : "Invalid manifest.json",
+        };
+      }
+    })
+  );
 });
 
 app.whenReady().then(async () => {
