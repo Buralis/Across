@@ -20,6 +20,11 @@ function formatGameDate(time) {
   return `Year ${year} · ${season} ${dayOfSeason}`;
 }
 
+function getAutosaveSlotId(time) {
+  const { year, season, dayOfSeason } = time.date;
+  return `${AUTOSAVE_SLOT_PREFIX}${year}_${season}_${dayOfSeason}`
+    .replace(/[^a-zA-Z0-9_-]/g, "_");
+}
 export class SaveManager {
   constructor({
     storage = new LocalStorageAdapter(),
@@ -183,23 +188,60 @@ export class SaveManager {
         };
       }
 
-      const existing = await this.storage.read(AUTOSAVE_SLOT_ID);
+      const slotId = getAutosaveSlotId(state.time);
+      const existing = await this.storage.read(slotId);
+
       let createdAt = null;
 
       if (existing !== null) {
         try {
-          createdAt = this.serializer.deserialize(
-            existing,
-            AUTOSAVE_SLOT_ID,
-          ).createdAt;
+          createdAt = this.serializer.deserialize(existing, slotId).createdAt;
         } catch {
           createdAt = null;
         }
       }
 
-      return await this.writeSave(AUTOSAVE_SLOT_ID, createdAt);
+      const result = await this.writeSave(slotId, createdAt);
+
+      if (result.success) {
+        await this.pruneAutosaves();
+      }
+
+      return result;
     } catch (error) {
       return { success: false, message: error.message };
+    }
+  }
+
+  async pruneAutosaves() {
+    const entries = await this.storage.entries();
+
+    const autosaves = entries
+      .filter(({ slotId }) => isAutosaveSlot(slotId))
+      .map(({ slotId, serialized }) => {
+        try {
+          const record = this.serializer.deserialize(serialized, slotId);
+
+          return {
+            slotId,
+            lastSavedAt: record.lastSavedAt ?? "",
+          };
+        } catch {
+          return {
+            slotId,
+            lastSavedAt: "",
+          };
+        }
+      });
+
+    autosaves.sort((a, b) =>
+      b.lastSavedAt.localeCompare(a.lastSavedAt),
+    );
+
+    const obsolete = autosaves.slice(5);
+
+    for (const save of obsolete) {
+      await this.storage.delete(save.slotId);
     }
   }
 
