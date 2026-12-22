@@ -1,3 +1,14 @@
-const { contextBridge } = require("electron");
+const { contextBridge, ipcRenderer } = require("electron");
 
-contextBridge.exposeInMainWorld("across", Object.freeze({}));
+contextBridge.exposeInMainWorld(
+  "across",
+  Object.freeze({
+    saves: Object.freeze({
+      list: () => ipcRenderer.invoke("saves:list"),
+      load: (filename) => ipcRenderer.invoke("saves:load", filename),
+      write: (filename, data) =>
+        ipcRenderer.invoke("saves:write", filename, data),
+      delete: (filename) => ipcRenderer.invoke("saves:delete", filename),
+    }),
+  })
+);
