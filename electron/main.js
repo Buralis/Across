@@ -67,7 +67,26 @@ async function createWindow() {
 
 const savesPath = join(userDataPath, "saves");
 
+const userDataDirectories = [
+  savesPath,
+  join(userDataPath, "content", "custom"),
+  join(userDataPath, "content", "overrides"),
+  join(userDataPath, "packs"),
+  join(userDataPath, "assets"),
+  join(userDataPath, "backups"),
+];
+
+async function initializeUserDataStorage() {
+  await Promise.all(
+    userDataDirectories.map((directory) =>
+      mkdir(directory, { recursive: true })
+    )
+  );
+}
+
 const settingsPath = join(userDataPath, "settings.json");
+
+const packsPath = join(userDataPath, "packs");
 
 async function loadSettings() {
   try {
@@ -209,7 +228,16 @@ ipcMain.handle("saves:delete", async (_event, filename) => {
   return true;
 });
 
+ipcMain.handle("packs:list", async () => {
+  const entries = await readdir(packsPath, { withFileTypes: true });
+
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+});
+
 app.whenReady().then(async () => {
+  await initializeUserDataStorage();
   await createWindow();
 
   app.on("activate", () => {

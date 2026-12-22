@@ -14,5 +14,8 @@ contextBridge.exposeInMainWorld(
       load: () => ipcRenderer.invoke("settings:load"),
       save: (settings) => ipcRenderer.invoke("settings:save", settings),
     }),
+    packs: Object.freeze({
+      list: () => ipcRenderer.invoke("packs:list"),
+    }),
   })
 );
