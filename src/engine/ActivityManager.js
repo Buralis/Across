@@ -29,7 +29,7 @@ export class ActivityManager {
     const locationsById = new Map(
       locations.map((location) => [location.id, location]),
     );
-    const locationIds = new Set(locationsById.keys());
+
     return definitions.mainActivities
       .map((activity) => {
         const location = locationsById.get(activity.locationId);
@@ -38,7 +38,7 @@ export class ActivityManager {
           state,
           time,
           activity,
-          locationIds,
+          locationsById,
         );
 
         return {
@@ -64,7 +64,9 @@ export class ActivityManager {
     state,
     time,
     activity = this.getMainActivityById(activityId),
-    locationIds = new Set(this.getLocations().map((location) => location.id)),
+    locationsById = new Map(
+      this.getLocations().map((location) => [location.id, location]),
+    ),
   ) {
     if (!activity) {
       return { success: false, message: "This activity is unavailable." };
@@ -103,7 +105,7 @@ export class ActivityManager {
 
     if (
       activity.locationId !== null &&
-      !locationIds.has(activity.locationId)
+      !locationsById.has(activity.locationId)
     ) {
       return {
         success: false,
