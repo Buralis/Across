@@ -393,7 +393,9 @@
 
 .life-game .life-game__main {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   padding-top: 1.4rem;
 }
 
