@@ -32,6 +32,7 @@ export class PackManager {
     this.storage = storage;
     this.packs = [];
     this.npcs = [];
+    this.dialogues = [];
   }
 
   async discoverPacks() {
@@ -94,6 +95,66 @@ export class PackManager {
 
       matchingPacks.push(pack);
       packsById.set(id, matchingPacks);
+      try {
+        pack.dialogueFiles = await this.storage.listDialogues(pack.directory);
+
+        for (const file of pack.dialogueFiles) {
+          if (file.error) {
+            pack.errors.push(`Dialogue file "${file.filename}": ${file.error}`);
+            continue;
+          }
+
+          const dialogue = file.dialogue;
+
+          if (
+            !dialogue ||
+            typeof dialogue !== "object" ||
+            Array.isArray(dialogue) ||
+            typeof dialogue.id !== "string" ||
+            !dialogue.id.trim()
+          ) {
+            pack.errors.push(
+              `Dialogue file "${file.filename}": Invalid dialogue definition.`
+            );
+            continue;
+          }
+
+          dialogueEntries.push({
+            ...dialogue,
+            source: {
+              packId: pack.manifest.id,
+              packName: pack.manifest.name,
+              filename: file.filename,
+            },
+          });
+        }
+      } catch (error) {
+        pack.errors.push(`Dialogue loading failed: ${error.message}`);
+      }
+    }
+
+    const dialogueIds = new Map();
+
+    for (const dialogue of dialogueEntries) {
+      if (!dialogueIds.has(dialogue.id)) {
+        dialogueIds.set(dialogue.id, []);
+      }
+
+      dialogueIds.get(dialogue.id).push(dialogue);
+    }
+
+    for (const [dialogueId, entries] of dialogueIds) {
+      if (entries.length > 1) {
+        for (const dialogue of entries) {
+          const pack = this.packs.find(
+            (item) => item.manifest?.id === dialogue.source.packId
+          );
+
+          pack?.errors.push(`Duplicate dialogue ID "${dialogueId}".`);
+        }
+      } else {
+        this.dialogues.push(entries[0]);
+      }
     }
 
     for (const matchingPacks of packsById.values()) {
@@ -104,6 +165,8 @@ export class PackManager {
         }
       }
     }
+    this.dialogues = [];
+    const dialogueEntries = [];
 
     this.npcs = [];
 
@@ -247,5 +310,28 @@ export class PackManager {
       ...npc,
       source: { ...npc.source },
     }));
+  }
+
+  getDialogues() {
+    return this.dialogues.map((dialogue) => ({
+      ...dialogue,
+      source: { ...dialogue.source },
+    }));
+  }
+
+  addDialogueValidationErrors(validationErrors) {
+    for (const error of validationErrors) {
+      const dialogue = this.dialogues.find(
+        (item) => item.id === error.dialogueId
+      );
+
+      if (!dialogue) continue;
+
+      const pack = this.packs.find(
+        (item) => item.manifest?.id === dialogue.source.packId
+      );
+
+      pack?.errors.push(`Dialogue "${dialogue.id}": ${error.message}`);
+    }
   }
 }
