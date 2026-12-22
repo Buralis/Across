@@ -22,7 +22,7 @@ export class DialogueManager {
     npcPresenceManager,
     events,
     emitDomainEvent = null,
-    conditionEvaluator = new ConditionEvaluator(),,
+    conditionEvaluator = new ConditionEvaluator(),
   }) {
     if (
       !contentRegistry ||
