@@ -324,7 +324,11 @@ export class EffectManager {
     if (!Array.isArray(effects)) {
       throw new Error("Effects must be provided as an array.");
     }
-    const influenceDefinitions = this.getInfluenceDefinitions();
+    const influenceDefinitions = effects.some(
+      (effect) => effect?.type === "influence",
+    )
+      ? this.getInfluenceDefinitions()
+      : [];
 
     const normalized = effects.map((effect) =>
       EffectManager.validateDefinition(
