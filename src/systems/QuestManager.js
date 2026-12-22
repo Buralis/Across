@@ -144,11 +144,15 @@ export class QuestManager {
     if (!definition) {
       return "unknown";
     }
-    const record = this.getProgress().quests[questId];
+
+    const progress = this.getProgress();
+    const record = progress.quests[questId];
+
     if (record) {
       return record.status;
     }
-    return this.isAvailable(definition, this.getProgress())
+
+    return this.isAvailable(definition, progress)
       ? "available"
       : "locked";
   }
