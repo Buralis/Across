@@ -949,10 +949,8 @@ export class QuestManager {
       const configured = stage?.triggers?.some(
         (entry) =>
           entry.type === trigger.type &&
-          (trigger.type === "scene"
-            ? entry.sceneId === trigger.sceneId
-            : entry.dialogueId === trigger.dialogueId &&
-            entry.npcId === trigger.npcId),
+          entry.type === "scene" &&
+          entry.sceneId === trigger.sceneId,
       );
       if (
         !isRecord(trigger) ||

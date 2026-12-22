@@ -81,12 +81,24 @@ export class SceneManager {
               this.getGameState(),
             );
 
+            const alreadyChosen =
+              choice.once === true &&
+              scene.interaction?.type === "conversation" &&
+              this.getGameState().dialogue?.flags?.[scene.id]?.[
+              block.id
+              ]?.[choice.id] === true;
+
+            const isAvailable = available && !alreadyChosen;
+
             return {
               ...choice,
-              available,
-              unavailableReason: available
-                ? ""
-                : choice.unavailableReason ?? "Requirements are not met.",
+              available: isAvailable,
+              unavailableReason: alreadyChosen
+                ? "You have already chosen this response."
+                : isAvailable
+                  ? ""
+                  : choice.unavailableReason ??
+                  "Requirements are not met.",
             };
           })
           .filter(
@@ -95,7 +107,6 @@ export class SceneManager {
               scene.unavailableChoiceBehavior !== "hide",
           )
         : [];
-
     return {
       ...session,
       scene,
@@ -243,6 +254,21 @@ export class SceneManager {
     if (!choice) {
       return { success: false, message: "That choice is unavailable." };
     }
+    const scene = this.getCurrentScene();
+    
+    const alreadyChosen =
+      choice.once === true &&
+      scene.interaction?.type === "conversation" &&
+      this.getGameState().dialogue?.flags?.[scene.id]?.[
+      block.id
+      ]?.[choice.id] === true;
+
+    if (alreadyChosen) {
+      return {
+        success: false,
+        message: "You have already chosen this response.",
+      };
+    }
 
     const requirements = choice.requirements ?? [];
     if (
@@ -297,6 +323,7 @@ export class SceneManager {
       sceneId: currentSession.sceneId,
       blockId: currentSession.blockId,
       choiceId: choice.id,
+      responseText: choice.responseText ?? null,
       checkResult,
     });
 

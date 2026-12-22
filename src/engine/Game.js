@@ -492,38 +492,35 @@ export class Game {
     }
 
     let result;
-    if (
-      trigger.type === "dialogue" &&
-      !this.npcPresenceManager.canInteract(trigger.npcId).available
-    ) {
-      return;
-    }
 
     this.questManager.finishTrigger(trigger.id);
+
     if (trigger.type === "scene") {
       result = this.launchScene(trigger.sceneId, {
-        source: { type: "quest", questId: trigger.questId, stageId: trigger.stageId },
+        source: {
+          type: "quest",
+          questId: trigger.questId,
+          stageId: trigger.stageId,
+        },
       });
-    } else if (trigger.type === "dialogue") {
-      result = this.dialogueManager.startConversation(
-        trigger.npcId,
-        trigger.dialogueId,
-      );
     } else {
       result = {
         success: false,
-        message: "The quest conversation cannot start until that NPC is present.",
+        message: "The quest scene could not be started.",
       };
     }
 
     if (result.success) {
       return;
     }
+
     this.questManager.restoreTrigger(trigger);
+
     const failure = {
       success: false,
       message: result.message ?? "The quest scene could not be started.",
     };
+
     this.events.emit("quest:trigger-failed", {
       trigger,
       message: failure.message,
@@ -1033,7 +1030,16 @@ export class Game {
     return restoredTime;
   }
 
+
   validateDialogueSnapshot(dialogue, scene, activityPresence) {
+    const scenes = this.content.getCollection("scenes");
+    const conversationScenes = scenes.filter(
+      (entry) => entry.interaction?.type === "conversation",
+    );
+
+    const getConversationScene = (sceneId) =>
+      conversationScenes.find((entry) => entry.id === sceneId);
+
     const scalarRecord = (value) =>
       isRecord(value) &&
       Object.values(value).every(
@@ -1041,6 +1047,7 @@ export class Game {
           ["boolean", "string", "number"].includes(typeof entry) &&
           (typeof entry !== "number" || Number.isFinite(entry)),
       );
+
     const validTimeMarker = (marker) =>
       isRecord(marker) &&
       Number.isInteger(marker.day) &&
@@ -1048,6 +1055,7 @@ export class Game {
       Number.isInteger(marker.periodIndex) &&
       marker.periodIndex >= 0 &&
       marker.periodIndex < TimeManager.PERIODS.length;
+
     const validChoiceRecord = (choice) =>
       isRecord(choice) &&
       typeof choice.dialogueId === "string" &&
@@ -1055,6 +1063,7 @@ export class Game {
       typeof choice.choiceId === "string" &&
       (choice.responseText === null ||
         typeof choice.responseText === "string");
+
     if (
       typeof dialogue.active !== "boolean" ||
       !Array.isArray(dialogue.previousChoices) ||
@@ -1064,49 +1073,57 @@ export class Game {
       (dialogue.lastResponseText !== null &&
         typeof dialogue.lastResponseText !== "string")
     ) {
-      throw new Error("Save data has invalid dialogue state.");
+      throw new Error("Save data has invalid conversation state.");
     }
 
-    for (const [dialogueId, flags] of Object.entries(dialogue.flags)) {
-      const definition = this.content
-        .getCollection("dialogues")
-        .find((entry) => entry.id === dialogueId);
+    for (const [sceneId, flags] of Object.entries(dialogue.flags)) {
+      const definition = getConversationScene(sceneId);
+
       if (
         !isRecord(flags) ||
         !definition ||
-        Object.entries(flags).some(([nodeId, choices]) => {
-          const node = definition.nodes.find((entry) => entry.id === nodeId);
+        Object.entries(flags).some(([blockId, choices]) => {
+          const block = definition.blocks.find(
+            (entry) => entry.id === blockId,
+          );
+
           return (
-            node?.type !== "choice" ||
+            block?.type !== "choice" ||
             !isRecord(choices) ||
-            Object.values(choices).some((value) => typeof value !== "boolean") ||
+            Object.values(choices).some(
+              (value) => typeof value !== "boolean",
+            ) ||
             Object.keys(choices).some(
               (choiceId) =>
-                !node.choices.some((entry) => entry.id === choiceId),
+                !block.choices.some(
+                  (entry) => entry.id === choiceId,
+                ),
             )
           );
         })
       ) {
-        throw new Error("Save data has invalid dialogue flags.");
+        throw new Error("Save data has invalid conversation flags.");
       }
     }
+
     for (const choice of dialogue.previousChoices) {
       if (!validChoiceRecord(choice)) {
-        throw new Error("Save data has invalid dialogue choice history.");
+        throw new Error("Save data has invalid conversation choice history.");
       }
     }
+
     for (const entry of dialogue.history) {
       if (
         !isRecord(entry) ||
         typeof entry.npcId !== "string" ||
-        typeof entry.dialogueId !== "string" ||
+        !getConversationScene(entry.dialogueId) ||
         typeof entry.completed !== "boolean" ||
         !Array.isArray(entry.choices) ||
         entry.choices.some((choice) => !validChoiceRecord(choice)) ||
         !validTimeMarker(entry.startedAt) ||
         !validTimeMarker(entry.endedAt)
       ) {
-        throw new Error("Save data has invalid completed dialogue history.");
+        throw new Error("Save data has invalid completed conversation history.");
       }
     }
 
@@ -1118,30 +1135,32 @@ export class Game {
         dialogue.previousChoices.length > 0 ||
         Object.keys(dialogue.variables).length > 0 ||
         dialogue.startedAt !== null ||
-        (scene.active && scene.source?.type === "dialogue")
+        (scene.active && scene.source?.type === "conversation")
       ) {
-        throw new Error("Save data has inconsistent inactive dialogue state.");
+        throw new Error("Save data has inconsistent inactive conversation state.");
       }
+
       return;
     }
 
-    const definition = this.content
-      .getCollection("dialogues")
-      .find((entry) => entry.id === dialogue.dialogueId);
+    const definition = getConversationScene(dialogue.dialogueId);
+
     if (
       typeof dialogue.npcId !== "string" ||
       typeof dialogue.currentNodeId !== "string" ||
       !validTimeMarker(dialogue.startedAt) ||
       !definition ||
-      !definition.nodes.some((node) => node.id === dialogue.currentNodeId) ||
+      !definition.blocks.some(
+        (block) => block.id === dialogue.currentNodeId,
+      ) ||
       dialogue.previousChoices.some(
         (choice) => choice.dialogueId !== dialogue.dialogueId,
       ) ||
       !scene.active ||
-      scene.source?.type !== "dialogue" ||
-      scene.source.dialogueId !== dialogue.dialogueId ||
+      scene.source?.type !== "conversation" ||
+      scene.source.sceneId !== dialogue.dialogueId ||
       scene.source.npcId !== dialogue.npcId ||
-      scene.sceneId !== this.content.getDialogueSceneId(dialogue.dialogueId) ||
+      scene.sceneId !== dialogue.dialogueId ||
       scene.blockId !== dialogue.currentNodeId ||
       !activityPresence?.npcs.some(
         (entry) => entry.npcId === dialogue.npcId,
@@ -1150,6 +1169,7 @@ export class Game {
       throw new Error("Save data has an invalid active conversation.");
     }
   }
+
 
   createSave(slotId) {
     return this.saveManager.createSave(slotId);
@@ -1872,7 +1892,7 @@ export class Game {
       ? this.npcPortraitManager.getConversationPortrait(view.npc.id, {
         locationId: state.location,
         periodId: state.time.periodName?.toLowerCase() ?? null,
-        expression: view.npc.expression,
+        expression: "normal",
       })
       : null;
 
@@ -1890,14 +1910,6 @@ export class Game {
       throw new Error("Game content must be loaded before starting dialogue.");
     }
     return this.dialogueManager.startConversation(npcId, dialogueId);
-  }
-
-  setDialogueExpression(expression) {
-    if (!this.dialogueManager) {
-      throw new Error("Game content must be loaded before changing dialogue expression.");
-    }
-
-    return this.dialogueManager.setExpression(expression);
   }
 
   startQuest(questId) {

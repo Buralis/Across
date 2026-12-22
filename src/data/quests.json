@@ -64,9 +64,9 @@
     "startingConditions": [],
     "startTriggers": [
       {
-        "eventType": "dialogue.choice-selected",
+        "eventType": "conversation.choice-selected",
         "match": {
-          "dialogueId": "dialogue_maya_professional",
+          "sceneId": "scene_maya_professional",
           "choiceId": "ask_about_work"
         }
       }
@@ -123,7 +123,7 @@
         "title": "Start a conversation with Lena",
         "description": "Talk with Lena when you are both at the same place.",
         "stageId": "meet",
-        "eventType": "dialogue.started",
+        "eventType": "conversation.started",
         "match": { "npcId": "npc_lena_brooks" }
       },
       {
@@ -131,8 +131,8 @@
         "title": "Choose how to continue",
         "description": "Choose a response during your conversation.",
         "stageId": "approach",
-        "eventType": "dialogue.choice-selected",
-        "match": { "dialogueId": "dialogue_lena_personal" },
+        "eventType": "conversation.choice-selected",
+        "match": { "sceneId": "scene_lena_personal" },
         "recordDecision": { "key": "approach", "from": "choiceId" },
         "setVariable": { "key": "last_approach", "from": "choiceId" }
       },
@@ -141,7 +141,7 @@
         "title": "Continue with an open approach",
         "description": "Make time for another conversation with Lena.",
         "stageId": "open",
-        "eventType": "dialogue.started",
+        "eventType": "conversation.started",
         "match": { "npcId": "npc_lena_brooks" }
       },
       {
@@ -149,7 +149,7 @@
         "title": "Continue at a measured pace",
         "description": "Meet Lena again when it feels right.",
         "stageId": "measured",
-        "eventType": "dialogue.started",
+        "eventType": "conversation.started",
         "match": { "npcId": "npc_lena_brooks" }
       }
     ],
