@@ -704,12 +704,25 @@ renderSceneScreen() {
     this.render();
   }
 
-  renderSaveLoadScreen() {
-    const listing = this.game.listSaves();
+    async renderSaveLoadScreen() {
+    this.root.innerHTML = `
+      <main class="app-shell app-shell--centered">
+        <section class="panel">
+          <p>Loading saves...</p>
+        </section>
+      </main>
+    `;
+
+    const listing = await this.game.listSaves();
+
+    // L'utilisateur a pu quitter l'écran pendant le chargement.
+    if (this.screen !== "save-load") return;
+
     const saves = listing.success ? listing.saves : [];
     const message = !listing.success
       ? { success: false, text: listing.message }
       : null;
+
     this.root.innerHTML = renderSaveLoadScreen({
       saves,
       canSave: Boolean(this.game.getSnapshot().player),
@@ -728,6 +741,7 @@ renderSceneScreen() {
       .querySelector('[data-action="save-back"]')
       .addEventListener("click", () => {
         const state = this.game.getSnapshot();
+
         this.screen =
           this.saveReturnScreen === "conversation" &&
           state.scene.active &&
@@ -740,24 +754,26 @@ renderSceneScreen() {
             : this.saveReturnScreen === "game" && state.player
               ? "game"
               : "main-menu";
+
         this.render();
       });
 
     this.root
       .querySelector('[data-action="save-create"]')
-      ?.addEventListener("click", () => {
-        const result = this.game.createSave();
+      ?.addEventListener("click", async () => {
+        const result = await this.game.createSave();
 
         this.notify(
           result.success ? "Game saved to a new slot." : result.message,
           result.success ? "success" : "error",
         );
 
-        this.renderSaveLoadScreen();
+        await this.renderSaveLoadScreen();
       });
+
     this.root.querySelectorAll("[data-save-load]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const result = this.game.loadSave(button.dataset.saveLoad);
+      button.addEventListener("click", async () => {
+        const result = await this.game.loadSave(button.dataset.saveLoad);
 
         if (!result.success) {
           this.notify(result.message, "error");
@@ -777,41 +793,42 @@ renderSceneScreen() {
         this.render();
       });
     });
+
     this.root
       .querySelectorAll("[data-save-overwrite]")
       .forEach((button) => {
-        button.addEventListener("click", () => {
+        button.addEventListener("click", async () => {
           const slotId = button.dataset.saveOverwrite;
 
           if (!globalThis.confirm("Overwrite this save slot?")) {
             return;
           }
 
-          const result = this.game.overwriteSave(slotId);
+          const result = await this.game.overwriteSave(slotId);
 
           this.notify(
             result.success ? "Save overwritten." : result.message,
             result.success ? "success" : "error",
           );
 
-          this.renderSaveLoadScreen();
+          await this.renderSaveLoadScreen();
         });
       });
 
     this.root.querySelectorAll("[data-save-delete]").forEach((button) => {
-      button.addEventListener("click", () => {
+      button.addEventListener("click", async () => {
         if (!globalThis.confirm("Delete this save? This cannot be undone.")) {
           return;
         }
 
-        const result = this.game.deleteSave(button.dataset.saveDelete);
+        const result = await this.game.deleteSave(button.dataset.saveDelete);
 
         this.notify(
           result.success ? "Save deleted." : result.message,
           result.success ? "success" : "error",
         );
 
-        this.renderSaveLoadScreen();
+        await this.renderSaveLoadScreen();
       });
     });
   }

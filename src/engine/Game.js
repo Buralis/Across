@@ -9,7 +9,7 @@ import { DiceManager } from "./DiceManager.js";
 import { SceneManager } from "../systems/SceneManager.js";
 import { DialogueManager } from "../systems/DialogueManager.js";
 import { SaveManager } from "../systems/SaveManager.js";
-import { LocalStorageAdapter } from "../systems/LocalStorageAdapter.js";
+import { ElectronSaveAdapter } from "../systems/ElectronSaveAdapter.js";
 import { NpcManager } from "../systems/NpcManager.js";
 import { RelationshipManager } from "../systems/RelationshipManager.js";
 import { NPCPresenceManager } from "../systems/NPCPresenceManager.js";
@@ -56,7 +56,7 @@ const MAX_AUTOMATIC_PASS_TIME_PERIODS =
 export class Game {
   constructor({
     random = Math.random,
-    saveStorage = new LocalStorageAdapter(),
+    saveStorage = new ElectronSaveAdapter(),    
     autosaveEnabled = true,
     now,
     idFactory,
