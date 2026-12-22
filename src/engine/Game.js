@@ -279,6 +279,10 @@ export class Game {
         .getNpcs()
         .filter((npc) => npc.source.packId === pack.manifest?.id)
         .length,
+      dialogueCount: this.packManager
+        .getDialogues()
+        .filter((dialogue) => dialogue.source.packId === pack.manifest?.id)
+        .length,
     }));
   }
 
