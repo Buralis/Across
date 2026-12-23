@@ -643,6 +643,21 @@ export class App {
                 down.dataset.blockDown = String(index);
                 card.querySelector("[data-block-remove]").dataset.blockRemove = String(index);
               });
+
+              const startSelect = this.root.querySelector('select[name="startBlockId"]');
+              if (startSelect) {
+                const selected = startSelect.value;
+                startSelect.replaceChildren(new Option("First block (default)", ""));
+                editors.forEach((card) => {
+                  const id = card.querySelector('[data-block-field="id"]')?.value.trim();
+                  if (id) startSelect.add(new Option(id, id));
+                });
+                if ([...startSelect.options].some((option) => option.value === selected)) {
+                  startSelect.value = selected;
+                } else {
+                  startSelect.value = "";
+                }
+              }
             };
             this.root.querySelector('[data-action="block-add"]')?.addEventListener("click", () => {
               const type = this.root.querySelector("[data-block-new]")?.value;
