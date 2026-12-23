@@ -384,6 +384,11 @@ export function renderSceneEditor(pack, scene = null) {
   const currentScene = { id: currentSceneId, label: "Current scene", blocks: blocks.map((block) => ({ id: block.id })) };
   const sceneOptions = { ...(pack.editorOptions ?? {}), currentSceneId, scenes: [...sceneReferences.filter((entry) => entry.id !== currentSceneId), currentScene] };
   const blockCards = blocks.map((block,index)=>renderSceneBlockEditor(block,index,blocks.length,sceneOptions)).join("");
+  const startBlockOptions = '<option value="">First block (default)</option>' +
+    (definition.startBlockId && !blocks.some((block) => block.id === definition.startBlockId)
+      ? '<option value="' + escapeHtml(definition.startBlockId) + '" selected>Missing block: ' + escapeHtml(definition.startBlockId) + '</option>'
+      : '') +
+    blocks.map((block) => '<option value="' + escapeHtml(block.id ?? "") + '"' + (definition.startBlockId === block.id ? ' selected' : '') + '>' + escapeHtml(block.id || '(missing ID)') + '</option>').join("");
   const jsonField = (name,label,value,fallback) => '<label><span>'+label+'</span><textarea name="'+name+'" rows="5" spellcheck="false">'+escapeHtml(JSON.stringify(value ?? fallback,null,2))+'</textarea></label>';
   return [
     '<main class="content-packs-screen">',
@@ -391,7 +396,7 @@ export function renderSceneEditor(pack, scene = null) {
     '<form class="content-item-editor"><div class="content-item-editor__grid">',
     '<label><span>Scene ID</span><input name="id" type="text" value="'+escapeHtml(definition.id)+'"'+(scene?' readonly':'')+' required /></label>',
     '<label><span>Title</span><input name="title" type="text" value="'+escapeHtml(definition.title)+'" required /></label>',
-    '<label><span>Starting block ID</span><input name="startBlockId" type="text" value="'+escapeHtml(definition.startBlockId ?? blocks[0]?.id ?? "")+'" placeholder="Defaults to the first block" /></label>',
+    '<label><span>Starting block</span><select name="startBlockId">'+startBlockOptions+'</select></label>',
     '<label><span>Unavailable choices</span><select name="unavailableChoiceBehavior"><option value="hide"'+(definition.unavailableChoiceBehavior!=="disable"?" selected":"")+'>Hide</option><option value="disable"'+(definition.unavailableChoiceBehavior==="disable"?" selected":"")+'>Show disabled</option></select></label>',
     '</div>',
     '<section class="scene-interaction-editor"><div class="scene-block-list__heading"><div><h2>NPC interaction</h2><p>Turn this scene into an interaction available from an NPC profile.</p></div><label class="scene-block-checkbox"><input type="checkbox" name="hasInteraction"'+(definition.interaction?" checked":"")+' /> Enable interaction</label></div>',
