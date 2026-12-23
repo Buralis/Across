@@ -68,11 +68,24 @@ export function renderPackEditor(pack) {
   ].join("");
 }
 
+function renderNpcNumericMapEditor(type, title, values = {}) {
+  const entries = Object.entries(values ?? {}).map(([key, value]) =>
+    '<article class="scene-block-editor" data-npc-map-entry><div class="scene-block-fields">' +
+    '<label><span>Property ID</span><input data-npc-map-key value="' + escapeHtml(key) + '" placeholder="property_id" /></label>' +
+    '<label><span>Value (0–100)</span><input data-npc-map-value type="number" min="0" max="100" step="1" value="' + escapeHtml(value) + '" /></label>' +
+    '</div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-npc-map-remove>Remove</button></div></article>'
+  ).join("");
+  return '<section class="scene-block-list" data-npc-map="' + type + '">' +
+    '<div class="scene-block-list__heading"><div><h2>' + title + '</h2><p>Each value must be between 0 and 100.</p></div>' +
+    '<button type="button" class="button-secondary" data-npc-map-add="' + type + '">Add entry</button></div>' +
+    '<div class="scene-block-list__entries" data-npc-map-list="' + type + '">' + entries + '</div></section>';
+}
+
 export function renderNpcEditor(pack, npc = null) {
   const definition = npc ? { ...npc } : { id: "", firstName: "", lastName: "", age: 25, gender: "", occupation: "", description: "" };
   delete definition.source;
   const advanced = { ...definition };
-  for (const field of ["id", "firstName", "lastName", "age", "gender", "occupation", "description"]) delete advanced[field];
+  for (const field of ["id", "firstName", "lastName", "age", "gender", "occupation", "description", "personality", "initialAttributes", "initialSkills", "initialRelationships"]) delete advanced[field];
   const field = (name, label, value, type = "text", required = false) => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '"' + (npc && name === "id" ? " readonly" : "") + (required ? " required" : "") + ' /></label>';
   return [
     '<main class="content-packs-screen">',
@@ -85,7 +98,11 @@ export function renderNpcEditor(pack, npc = null) {
     field("gender", "Gender", definition.gender, "text", true),
     field("occupation", "Occupation", definition.occupation, "text", true),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description) + '</textarea></label>',
-    '<details class="content-item-editor__advanced"><summary>Advanced character data (JSON)</summary><p>Personality, attributes, relationships, portraits, presence, tags and other optional data.</p><textarea name="advanced" rows="18" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
+    renderNpcNumericMapEditor("personality", "Personality", definition.personality),
+    renderNpcNumericMapEditor("initialAttributes", "Initial attributes", definition.initialAttributes),
+    renderNpcNumericMapEditor("initialSkills", "Initial skills", definition.initialSkills),
+    renderNpcNumericMapEditor("initialRelationships", "Initial relationships", definition.initialRelationships),
+    '<details class="content-item-editor__advanced"><summary>Advanced character data (JSON)</summary><p>Portraits, presence, tags, initial statuses and other optional data.</p><textarea name="advanced" rows="18" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (npc ? "Save changes" : "Create character") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
   ].join("");

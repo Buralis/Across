@@ -329,6 +329,25 @@ export class App {
           };
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
+          if (isNpc) {
+            this.root.querySelectorAll("[data-npc-map-add]").forEach((button) => {
+              button.addEventListener("click", () => {
+                const type = button.dataset.npcMapAdd;
+                const list = this.root.querySelector('[data-npc-map-list="' + type + '"]');
+                list.insertAdjacentHTML("beforeend",
+                  '<article class="scene-block-editor" data-npc-map-entry><div class="scene-block-fields">' +
+                  '<label><span>Property ID</span><input data-npc-map-key placeholder="property_id" /></label>' +
+                  '<label><span>Value (0–100)</span><input data-npc-map-value type="number" min="0" max="100" step="1" value="50" /></label>' +
+                  '</div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-npc-map-remove>Remove</button></div></article>');
+              });
+            });
+            this.root.querySelectorAll("[data-npc-map-list]").forEach((list) => {
+              list.addEventListener("click", (event) => {
+                const remove = event.target.closest("[data-npc-map-remove]");
+                if (remove) remove.closest("[data-npc-map-entry]").remove();
+              });
+            });
+          }
           if (isQuest) {
             const addTemplates = {
               objective: { id: "objective_new", title: "New objective", description: "Describe what the player must do.", stageId: "stage_1", type: "condition", condition: {} },
@@ -499,6 +518,21 @@ export class App {
               const data = new FormData(form);
               const advanced = JSON.parse(String(data.get("advanced") || "{}"));
               if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced data must be a JSON object.");
+              if (isNpc) {
+                for (const type of ["personality", "initialAttributes", "initialSkills", "initialRelationships"]) {
+                  const values = {};
+                  for (const [index, entry] of [...form.querySelectorAll('[data-npc-map="' + type + '"] [data-npc-map-entry]')].entries()) {
+                    const key = entry.querySelector("[data-npc-map-key]").value.trim();
+                    const rawValue = entry.querySelector("[data-npc-map-value]").value;
+                    if (!/^[a-z][a-z0-9_]*$/.test(key)) throw new Error(type + " entry " + (index + 1) + " needs a valid property ID.");
+                    if (rawValue === "" || !Number.isFinite(Number(rawValue)) || Number(rawValue) < 0 || Number(rawValue) > 100) throw new Error(type + " values must be between 0 and 100.");
+                    if (Object.hasOwn(values, key)) throw new Error(type + ' contains duplicate property "' + key + '".');
+                    values[key] = Number(rawValue);
+                  }
+                  if (Object.keys(values).length) advanced[type] = values;
+                  else delete advanced[type];
+                }
+              }
               if (isScene) {
                 advanced.blocks = [...form.querySelectorAll("[data-scene-block]")].map((card, index) => {
                   const type = card.dataset.blockType;
