@@ -551,6 +551,28 @@ export class App {
                 definition = { ...advanced, id, title: String(data.get("title") || "").trim() };
                 if (!definition.title) throw new Error("Title is required.");
                 if (!Array.isArray(definition.blocks) || definition.blocks.length === 0) throw new Error("A scene must contain at least one block.");
+                const startBlockId = String(data.get("startBlockId") || "").trim();
+                if (startBlockId) definition.startBlockId = startBlockId;
+                else delete definition.startBlockId;
+                definition.unavailableChoiceBehavior = String(data.get("unavailableChoiceBehavior") || "hide");
+                if (data.get("hasInteraction") === "on") {
+                  const npcId = String(data.get("interactionNpcId") || "").trim();
+                  if (!npcId) throw new Error("An NPC ID is required for an interaction.");
+                  const interaction = { npcId, repeatable: data.get("interactionRepeatable") === "on" };
+                  const title = String(data.get("interactionTitle") || "").trim();
+                  if (title) interaction.title = title;
+                  try {
+                    const availableWhen = JSON.parse(String(data.get("interactionAvailableWhen") || "[]"));
+                    const initialVariables = JSON.parse(String(data.get("interactionInitialVariables") || "{}"));
+                    if (!Array.isArray(availableWhen)) throw new Error("Availability conditions must be a JSON array.");
+                    if (!initialVariables || typeof initialVariables !== "object" || Array.isArray(initialVariables)) throw new Error("Initial variables must be a JSON object.");
+                    if (availableWhen.length) interaction.availableWhen = availableWhen;
+                    if (Object.keys(initialVariables).length) interaction.initialVariables = initialVariables;
+                  } catch (error) { throw new Error("Invalid interaction configuration: " + error.message); }
+                  definition.interaction = interaction;
+                } else {
+                  delete definition.interaction;
+                }
               } else if (isActivity) {
                 definition = { ...advanced, id, name: String(data.get("name") || "").trim(), description: String(data.get("description") || "").trim() };
                 if (!definition.name || !definition.description) throw new Error("Name and description are required.");
