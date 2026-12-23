@@ -58,3 +58,15 @@
 .content-item-editor__advanced textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .72rem; }
 .content-item-editor__actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 @media (max-width: 600px) { .content-item-editor__grid { grid-template-columns: 1fr; } }
+
+.scene-block-list { display: grid; gap: .8rem; }
+.scene-block-list__heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: .8rem; }
+.scene-block-list__heading h2 { margin: 0; color: #243b3a; font: 500 1.2rem Georgia, "Times New Roman", serif; }
+.scene-block-list__heading p { margin: .25rem 0 0; color: #89938f; font-size: .72rem; }
+.scene-block-list__heading label { display: grid; gap: .25rem; color: #53645f; font-size: .7rem; }
+.scene-block-list__heading select { border: 1px solid #dfe5df; border-radius: 7px; padding: .55rem; background: #fff; }
+.scene-block-editor { display: grid; gap: .55rem; border: 1px solid #e7e8e1; border-radius: 9px; padding: .8rem; background: #fbfcfa; }
+.scene-block-editor__heading { display: flex; align-items: center; justify-content: space-between; gap: .8rem; color: #53645f; font-size: .75rem; }
+.scene-block-editor__heading > div { display: flex; gap: .35rem; }
+.scene-block-editor__heading button { padding: .3rem .55rem; }
+.scene-block-editor textarea { width: 100%; min-width: 0; border: 1px solid #dfe5df; border-radius: 7px; padding: .65rem; font: .72rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }

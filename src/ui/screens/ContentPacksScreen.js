@@ -138,16 +138,32 @@ export function renderContentPackBrowser(pack, category = "characters") {
 export function renderSceneEditor(pack, scene = null) {
   const definition = scene ? { ...scene } : { id: "", title: "", blocks: [{ id: "text_start", type: "text", content: "" }] };
   delete definition.source;
+  const blocks = Array.isArray(definition.blocks) ? definition.blocks : [];
   const advanced = { ...definition };
   delete advanced.id;
   delete advanced.title;
+  delete advanced.blocks;
+  const blockCards = blocks.map((block, index) =>
+    '<article class="scene-block-editor" data-scene-block>' +
+      '<div class="scene-block-editor__heading"><strong>Block ' + (index + 1) + ' · ' + escapeHtml(block.type || "unknown") + '</strong>' +
+      '<div><button type="button" class="button-secondary" data-block-up="' + index + '"' + (index === 0 ? ' disabled' : '') + '>↑</button> ' +
+      '<button type="button" class="button-secondary" data-block-down="' + index + '"' + (index === blocks.length - 1 ? ' disabled' : '') + '>↓</button> ' +
+      '<button type="button" class="button-secondary" data-block-remove="' + index + '">Remove</button></div></div>' +
+      '<textarea name="sceneBlock" rows="9" spellcheck="false" aria-label="Block ' + (index + 1) + ' JSON">' + escapeHtml(JSON.stringify(block, null, 2)) + '</textarea>' +
+    '</article>'
+  ).join("");
   return [
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to scenes</button><div><span class="section-kicker">' + (scene ? "EDIT SCENE" : "NEW SCENE") + '</span><h1>' + (scene ? escapeHtml(scene.title || scene.id) : "Create a scene") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
     '<form class="content-item-editor"><div class="content-item-editor__grid">',
     '<label><span>Scene ID</span><input name="id" type="text" value="' + escapeHtml(definition.id) + '" required /></label>',
     '<label><span>Title</span><input name="title" type="text" value="' + escapeHtml(definition.title) + '" required /></label>',
-    '</div><details class="content-item-editor__advanced" open><summary>Scene structure (JSON)</summary><p>Complete scene definition, including blocks, choices, conditions, checks and effects.</p><textarea name="advanced" rows="26" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
+    '</div>',
+    '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h2>Scene blocks</h2><p>Each block is stored separately. You can edit its JSON, reorder it or add a new block.</p></div>' +
+      '<label><span>New block</span><select data-block-new><option value="text">Text</option><option value="media">Media</option><option value="choice">Choice</option><option value="condition">Condition</option><option value="check">Check</option><option value="effect">Effect</option><option value="jump">Jump</option><option value="end">End</option></select></label>' +
+      '<button type="button" data-action="block-add">Add block</button></div>' +
+      '<div data-scene-blocks>' + blockCards + '</div></section>',
+    '<details class="content-item-editor__advanced"><summary>Other scene settings (JSON)</summary><p>Interaction metadata, start block, and other scene-level options.</p><textarea name="advanced" rows="16" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (scene ? "Save changes" : "Create scene") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
   ].join("");

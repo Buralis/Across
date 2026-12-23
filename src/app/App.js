@@ -329,6 +329,70 @@ export class App {
           };
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
+          if (isScene) {
+            const blockContainer = this.root.querySelector("[data-scene-blocks]");
+            const blockTemplates = {
+              text: { id: "text_new", type: "text", content: "" },
+              media: { id: "media_new", type: "media", media: null },
+              choice: { id: "choice_new", type: "choice", choices: [] },
+              condition: { id: "condition_new", type: "condition", condition: {}, trueNext: null, falseNext: null },
+              check: { id: "check_new", type: "check", check: {}, successNext: null, failureNext: null },
+              effect: { id: "effect_new", type: "effect", effects: [] },
+              jump: { id: "jump_new", type: "jump", destination: { blockId: "" } },
+              end: { id: "end_new", type: "end" },
+            };
+            const renderBlocks = () => {
+              const editors = [...blockContainer.querySelectorAll("[data-scene-block]")];
+              editors.forEach((card, index) => {
+                card.querySelector("strong").textContent = "Block " + (index + 1);
+                const up = card.querySelector("[data-block-up]");
+                const down = card.querySelector("[data-block-down]");
+                up.disabled = index === 0;
+                down.disabled = index === editors.length - 1;
+                up.dataset.blockUp = String(index);
+                down.dataset.blockDown = String(index);
+                card.querySelector("[data-block-remove]").dataset.blockRemove = String(index);
+              });
+            };
+            this.root.querySelector('[data-action="block-add"]').addEventListener("click", () => {
+              const type = this.root.querySelector("[data-block-new]").value;
+              const block = { ...blockTemplates[type], id: type + "_" + (blockContainer.children.length + 1) };
+              const card = document.createElement("article");
+              card.className = "scene-block-editor";
+              card.dataset.sceneBlock = "";
+              const heading = document.createElement("div");
+              heading.className = "scene-block-editor__heading";
+              const title = document.createElement("strong");
+              title.textContent = "Block " + (blockContainer.children.length + 1) + " · " + type;
+              heading.append(title);
+              const actions = document.createElement("div");
+              actions.innerHTML = '<button type="button" class="button-secondary" data-block-up>↑</button> <button type="button" class="button-secondary" data-block-down>↓</button> <button type="button" class="button-secondary" data-block-remove>Remove</button>';
+              heading.append(actions);
+              const textarea = document.createElement("textarea");
+              textarea.name = "sceneBlock";
+              textarea.rows = 9;
+              textarea.spellcheck = false;
+              textarea.setAttribute("aria-label", "Scene block JSON");
+              textarea.value = JSON.stringify(block, null, 2);
+              card.append(heading, textarea);
+              blockContainer.append(card);
+              renderBlocks();
+            });
+            blockContainer.addEventListener("click", (event) => {
+              const button = event.target.closest("button");
+              if (!button) return;
+              const index = Number(button.dataset.blockRemove ?? button.dataset.blockUp ?? button.dataset.blockDown);
+              const cards = [...blockContainer.children];
+              if (button.hasAttribute("data-block-remove")) {
+                cards[index]?.remove();
+              } else if (button.hasAttribute("data-block-up") && index > 0) {
+                blockContainer.insertBefore(cards[index], cards[index - 1]);
+              } else if (button.hasAttribute("data-block-down") && index < cards.length - 1) {
+                blockContainer.insertBefore(cards[index + 1], cards[index]);
+              } else return;
+              renderBlocks();
+            });
+          }
           if (this.packEditorMode === "edit") {
             const actions = this.root.querySelector(".content-item-editor__actions");
             const deleteButton = document.createElement("button");
@@ -369,6 +433,17 @@ export class App {
               const data = new FormData(form);
               const advanced = JSON.parse(String(data.get("advanced") || "{}"));
               if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced data must be a JSON object.");
+              if (isScene) {
+                advanced.blocks = [...form.querySelectorAll('textarea[name="sceneBlock"]')].map((textarea, index) => {
+                  try {
+                    const block = JSON.parse(textarea.value);
+                    if (!block || typeof block !== "object" || Array.isArray(block)) throw new Error("Block must be a JSON object.");
+                    return block;
+                  } catch (error) {
+                    throw new Error("Invalid JSON in scene block " + (index + 1) + ": " + error.message);
+                  }
+                });
+              }
               const id = String(data.get("id") || "").trim();
               if (!/^[a-z][a-z0-9_]*$/.test(id)) throw new Error("ID must start with a lowercase letter and contain only lowercase letters, numbers or underscores.");
               if (this.packEditorMode === "edit" && id !== this.selectedPackItemId) throw new Error("An item ID cannot be changed after creation.");
