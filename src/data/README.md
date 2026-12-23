@@ -1,17 +1,8 @@
-# Game Data
+# Built-in Game Content
+
+This folder contains built-in content definitions. Core gameplay rules and configuration are stored separately in `src/config/` and are not content-pack entries.
 
 Game content is stored as JSON and loaded by `ContentRegistry`.
-
-## Time configuration
-
-`time.json` configures the period duration. The legacy
-`travelDurationMinutes` value is retained for compatibility but is not charged
-when selecting a main activity.
-
-- `periodDurationMinutes`: minutes available in each of the four periods.
-
-Sleep reduces the player's fatigue
-influence; it does not restore a gameplay energy resource.
 
 ## Locations
 
@@ -86,7 +77,7 @@ do not remain as active modifier records.
 
 ## Influences
 
-`influences.json` defines player-facing conditions such as fatigue. Definitions
+`src/config/influences.json` defines player-facing conditions such as fatigue. Definitions
 provide severity labels and optional check modifiers filtered by check context,
 attribute, or skill. Active influence intensity and in-game expiration are stored
 in GameState; the effect manager applies changes without imposing activity
@@ -94,7 +85,7 @@ restrictions.
 
 ## Portraits
 
-`portraits.json` contains portrait definitions separate from GameState. The
+`src/config/portraits.json` contains portrait definitions separate from GameState. The
 portrait manager matches the player's appearance profile, characteristics, and
 flags, then resolves matches by priority. A fallback definition is used when
 there is no match; the UI also replaces an unavailable image with its local

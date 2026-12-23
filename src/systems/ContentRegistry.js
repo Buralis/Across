@@ -1,11 +1,11 @@
-import worldData from "../data/world.json" with { type: "json" };
-import timeConfiguration from "../data/time.json" with { type: "json" };
-import d100Rules from "../data/d100Rules.json" with { type: "json" };
-import relationshipRules from "../data/relationshipRules.json" with { type: "json" };
-import presenceRules from "../data/presenceRules.json" with { type: "json" };
-import questCategories from "../data/questCategories.json" with { type: "json" };
-import influenceDefinitions from "../data/influences.json" with { type: "json" };
-import portraitDefinitions from "../data/portraits.json" with { type: "json" };
+import worldData from "../config/world.json" with { type: "json" };
+import timeConfiguration from "../config/time.json" with { type: "json" };
+import d100Rules from "../config/d100Rules.json" with { type: "json" };
+import relationshipRules from "../config/relationshipRules.json" with { type: "json" };
+import presenceRules from "../config/presenceRules.json" with { type: "json" };
+import questCategories from "../config/questCategories.json" with { type: "json" };
+import influenceDefinitions from "../config/influences.json" with { type: "json" };
+import portraitDefinitions from "../config/portraits.json" with { type: "json" };
 
 const locationDefinitions = Object.values(import.meta.glob("../data/locations/*.json", { eager: true, import: "default" }));
 const npcDefinitions = Object.values(import.meta.glob("../data/npcs/*.json", { eager: true, import: "default" }));
@@ -380,7 +380,7 @@ export class ContentRegistry {
       mainActivities: [...mainActivityDefinitions, ...additionalMainActivities],
       subActivities: [...subActivityDefinitions, ...additionalSubActivities],
     });
-    this.registerCollection("scenes", sceneDefinitions);
+    this.registerCollection("scenes", [...sceneDefinitions, ...additionalScenes]);
     this.registerCollection("d100Rules", d100Rules);
     this.registerCollection("relationshipRules", relationshipRules);
     this.registerCollection("presenceRules", presenceRules);
