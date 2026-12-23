@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderNpcEditor } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderNpcEditor, renderLocationEditor } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -267,9 +267,15 @@ export class App {
     if (this.selectedPackId) {
       const pack = this.game.getPackContentView(this.selectedPackId);
       if (pack) {
-        if (this.selectedPackItemId !== null || this.packEditorMode === "create") {
-          const npc = pack.categories.characters.find((entry) => entry.id === this.selectedPackItemId)?.definition ?? null;
-          this.root.innerHTML = renderNpcEditor(pack, npc);
+        const category = this.selectedPackCategory;
+        const isNpc = category === "characters";
+        const isLocation = category === "locations";
+        const editable = isNpc || isLocation;
+        const contentType = isNpc ? "npc" : "location";
+        const collection = isNpc ? pack.categories.characters : pack.categories.locations;
+        if (editable && (this.selectedPackItemId !== null || this.packEditorMode === "create")) {
+          const definition = collection.find((entry) => entry.id === this.selectedPackItemId)?.definition ?? null;
+          this.root.innerHTML = isNpc ? renderNpcEditor(pack, definition) : renderLocationEditor(pack, definition);
           const backToList = () => {
             this.selectedPackItemId = null;
             this.packEditorMode = null;
@@ -286,46 +292,58 @@ export class App {
             try {
               const data = new FormData(form);
               const advanced = JSON.parse(String(data.get("advanced") || "{}"));
-              if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced character data must be a JSON object.");
-              const definition = {
-                ...advanced,
-                id: String(data.get("id") || "").trim(),
-                firstName: String(data.get("firstName") || "").trim(),
-                lastName: String(data.get("lastName") || "").trim(),
-                age: Number(data.get("age")),
-                gender: String(data.get("gender") || "").trim(),
-                occupation: String(data.get("occupation") || "").trim(),
-                description: String(data.get("description") || "").trim(),
-              };
-              if (!/^[a-z][a-z0-9_]*$/.test(definition.id)) throw new Error("ID must start with a lowercase letter and contain only lowercase letters, numbers or underscores.");
-              if (this.packEditorMode === "edit" && definition.id !== this.selectedPackItemId) throw new Error("A character ID cannot be changed after creation.");
-              if (!Number.isInteger(definition.age) || definition.age < 1) throw new Error("Age must be a positive whole number.");
-              for (const field of ["firstName", "lastName", "gender", "occupation", "description"]) if (!definition[field]) throw new Error(field + " is required.");
-              await this.game.savePackContent(this.selectedPackId, "npc", definition);
+              if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced data must be a JSON object.");
+              const id = String(data.get("id") || "").trim();
+              if (!/^[a-z][a-z0-9_]*$/.test(id)) throw new Error("ID must start with a lowercase letter and contain only lowercase letters, numbers or underscores.");
+              if (this.packEditorMode === "edit" && id !== this.selectedPackItemId) throw new Error("An item ID cannot be changed after creation.");
+              let definition;
+              if (isNpc) {
+                definition = {
+                  ...advanced,
+                  id,
+                  firstName: String(data.get("firstName") || "").trim(),
+                  lastName: String(data.get("lastName") || "").trim(),
+                  age: Number(data.get("age")),
+                  gender: String(data.get("gender") || "").trim(),
+                  occupation: String(data.get("occupation") || "").trim(),
+                  description: String(data.get("description") || "").trim(),
+                };
+                if (!Number.isInteger(definition.age) || definition.age < 1) throw new Error("Age must be a positive whole number.");
+                for (const field of ["firstName", "lastName", "gender", "occupation", "description"]) if (!definition[field]) throw new Error(field + " is required.");
+              } else {
+                definition = {
+                  ...advanced,
+                  id,
+                  name: String(data.get("name") || "").trim(),
+                  description: String(data.get("description") || "").trim(),
+                };
+                for (const field of ["name", "description"]) if (!definition[field]) throw new Error(field + " is required.");
+              }
+              await this.game.savePackContent(this.selectedPackId, contentType, definition);
               this.packEditorMode = null;
               this.selectedPackItemId = null;
-              this.notify("Character saved. Restart Across before using updated pack content in a new game.", "success");
+              this.notify((isNpc ? "Character" : "Location") + " saved. Restart Across before using updated pack content in a new game.", "success");
               this.renderContentPacksScreen();
             } catch (error) {
               message.hidden = false;
               message.className = "content-pack-message content-pack-message--error";
-              message.textContent = error.message || "Unable to save character.";
+              message.textContent = error.message || "Unable to save content.";
               submit.disabled = false;
             }
           });
           return;
         }
-        this.root.innerHTML = renderContentPackBrowser(pack, this.selectedPackCategory);
+        this.root.innerHTML = renderContentPackBrowser(pack, category);
         this.root.querySelector('[data-action="browser-back"]').addEventListener("click", () => {
           this.selectedPackId = null;
           this.renderContentPacksScreen();
         });
-        this.root.querySelector('[data-action="pack-new-npc"]')?.addEventListener("click", () => {
+        this.root.querySelector('[data-action="pack-new-item"]')?.addEventListener("click", () => {
           this.selectedPackItemId = null;
           this.packEditorMode = "create";
           this.renderContentPacksScreen();
         });
-        this.root.querySelectorAll('[data-action="pack-edit-npc"]').forEach((button) => {
+        this.root.querySelectorAll('[data-action="pack-edit-item"]').forEach((button) => {
           button.addEventListener("click", () => {
             this.selectedPackItemId = button.dataset.itemId;
             this.packEditorMode = "edit";

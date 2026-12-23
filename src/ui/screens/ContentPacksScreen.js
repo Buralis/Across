@@ -73,6 +73,26 @@ export function renderNpcEditor(pack, npc = null) {
   ].join("");
 }
 
+
+export function renderLocationEditor(pack, location = null) {
+  const definition = location ? { ...location } : { id: "", name: "", description: "" };
+  delete definition.source;
+  const advanced = { ...definition };
+  for (const field of ["id", "name", "description"]) delete advanced[field];
+  const field = (name, label, value, required = false) => '<label><span>' + label + '</span><input name="' + name + '" type="text" value="' + escapeHtml(value ?? "") + '"' + (required ? " required" : "") + ' /></label>';
+  return [
+    '<main class="content-packs-screen">',
+    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to locations</button><div><span class="section-kicker">' + (location ? "EDIT LOCATION" : "NEW LOCATION") + '</span><h1>' + (location ? escapeHtml(location.name) : "Create a location") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
+    '<form class="content-item-editor"><div class="content-item-editor__grid">',
+    field("id", "Location ID", definition.id, true),
+    field("name", "Name", definition.name, true),
+    '</div><label><span>Description</span><textarea name="description" rows="4" required>' + escapeHtml(definition.description) + '</textarea></label>',
+    '<details class="content-item-editor__advanced"><summary>Advanced location data (JSON)</summary><p>Additional properties used by the game can be edited here.</p><textarea name="advanced" rows="14" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
+    '<div class="content-item-editor__actions"><button type="submit">' + (location ? "Save changes" : "Create location") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
+    '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
+  ].join("");
+}
+
 export function renderContentPackBrowser(pack, category = "characters") {
   const categories = Object.entries(CATEGORY_LABELS).map(([id, label]) => {
     const count = pack.categories[id]?.length ?? 0;
@@ -80,7 +100,7 @@ export function renderContentPackBrowser(pack, category = "characters") {
   }).join("");
   const items = pack.categories[category] ?? [];
   const itemMarkup = items.length
-    ? items.map((item) => '<button type="button" class="content-pack-item content-pack-item--button" data-action="pack-edit-npc" data-item-id="' + escapeHtml(item.id) + '"><div><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.subtitle || item.id) + '</p><small>' + escapeHtml(item.filename) + '</small></div><span class="content-pack-item__id">' + escapeHtml(item.id) + '</span></button>').join("")
+    ? items.map((item) => '<button type="button" class="content-pack-item content-pack-item--button" data-action="pack-edit-item" data-item-id="' + escapeHtml(item.id) + '"><div><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.subtitle || item.id) + '</p><small>' + escapeHtml(item.filename) + '</small></div><span class="content-pack-item__id">' + escapeHtml(item.id) + '</span></button>').join("")
     : '<p class="content-pack-empty">No ' + escapeHtml(CATEGORY_LABELS[category].toLowerCase()) + ' in this pack yet.</p>';
 
   return [
@@ -89,9 +109,9 @@ export function renderContentPackBrowser(pack, category = "characters") {
     '<section class="content-pack-browser">',
     '<nav class="content-pack-categories" aria-label="Content categories">' + categories + '</nav>',
     '<div class="content-pack-browser__content"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">PACK CONTENT</span><h2>' + escapeHtml(CATEGORY_LABELS[category]) + '</h2></div><span class="content-pack-count">' + items.length + '</span></div>',
-    category === "characters" ? '<button type="button" data-action="pack-new-npc">+ Add character</button>' : "",
+    category === "characters" ? '<button type="button" data-action="pack-new-item">+ Add character</button>' : category === "locations" ? '<button type="button" data-action="pack-new-item">+ Add location</button>' : "",
     itemMarkup,
-    category === "characters" ? '<p class="content-pack-browser__hint">Select a character to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>',
+    ["characters", "locations"].includes(category) ? '<p class="content-pack-browser__hint">Select an item to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>',
     '</div></section></main>',
   ].join("");
 }
