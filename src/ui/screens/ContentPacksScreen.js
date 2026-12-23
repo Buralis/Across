@@ -109,9 +109,28 @@ export function renderContentPackBrowser(pack, category = "characters") {
     '<section class="content-pack-browser">',
     '<nav class="content-pack-categories" aria-label="Content categories">' + categories + '</nav>',
     '<div class="content-pack-browser__content"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">PACK CONTENT</span><h2>' + escapeHtml(CATEGORY_LABELS[category]) + '</h2></div><span class="content-pack-count">' + items.length + '</span></div>',
-    category === "characters" ? '<button type="button" data-action="pack-new-item">+ Add character</button>' : category === "locations" ? '<button type="button" data-action="pack-new-item">+ Add location</button>' : "",
+    category === "characters" ? '<button type="button" data-action="pack-new-item">+ Add character</button>' : category === "locations" ? '<button type="button" data-action="pack-new-item">+ Add location</button>' : category === "scenes" ? '<button type="button" data-action="pack-new-item">+ Add scene</button>' : "",
     itemMarkup,
-    ["characters", "locations"].includes(category) ? '<p class="content-pack-browser__hint">Select an item to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>',
+    ["characters", "locations", "scenes"].includes(category) ? '<p class="content-pack-browser__hint">Select an item to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>',
     '</div></section></main>',
+  ].join("");
+}
+
+
+export function renderSceneEditor(pack, scene = null) {
+  const definition = scene ? { ...scene } : { id: "", title: "", blocks: [{ id: "text_start", type: "text", content: "" }] };
+  delete definition.source;
+  const advanced = { ...definition };
+  delete advanced.id;
+  delete advanced.title;
+  return [
+    '<main class="content-packs-screen">',
+    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to scenes</button><div><span class="section-kicker">' + (scene ? "EDIT SCENE" : "NEW SCENE") + '</span><h1>' + (scene ? escapeHtml(scene.title || scene.id) : "Create a scene") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
+    '<form class="content-item-editor"><div class="content-item-editor__grid">',
+    '<label><span>Scene ID</span><input name="id" type="text" value="' + escapeHtml(definition.id) + '" required /></label>',
+    '<label><span>Title</span><input name="title" type="text" value="' + escapeHtml(definition.title) + '" required /></label>',
+    '</div><details class="content-item-editor__advanced" open><summary>Scene structure (JSON)</summary><p>Complete scene definition, including blocks, choices, conditions, checks and effects.</p><textarea name="advanced" rows="26" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
+    '<div class="content-item-editor__actions"><button type="submit">' + (scene ? "Save changes" : "Create scene") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
+    '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
   ].join("");
 }
