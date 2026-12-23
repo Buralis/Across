@@ -288,6 +288,13 @@ export class Game {
     return this.state.getSnapshot();
   }
 
+  async createContentPack(manifest) {
+    return this.packManager.createPack(manifest);
+  }
+
+  async getApplicationVersion() {
+    return this.packManager.storage.getGameVersion();
+  }
   getPackView() {
     return this.packManager.getPacks().map((pack) => ({
       id: pack.manifest?.id ?? pack.directory,
@@ -307,6 +314,18 @@ export class Game {
       sceneCount: this.packManager
         .getScenes()
         .filter((scene) => scene.source.packId === pack.manifest?.id)
+        .length,
+      mainActivityCount: this.packManager
+        .getMainActivities()
+        .filter((entry) => entry.source.packId === pack.manifest?.id)
+        .length,
+      subActivityCount: this.packManager
+        .getSubActivities()
+        .filter((entry) => entry.source.packId === pack.manifest?.id)
+        .length,
+      questCount: this.packManager
+        .getQuests()
+        .filter((entry) => entry.source.packId === pack.manifest?.id)
         .length,
     }));
   }

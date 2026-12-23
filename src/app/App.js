@@ -4,6 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
+import { renderContentPacksScreen } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -29,6 +30,7 @@ export class App {
     this.settings = settings;
     this.settingsStorage = settingsStorage;
     this.screen = "main-menu";
+    this.packManagerMessage = null;
     this.characterDraft = null;
     this.gameSection = "home";
     this.notificationSequence = 0;
@@ -152,6 +154,7 @@ export class App {
       "character-creation",
       "game",
       "settings",
+      "content-packs",
     ]);
     if (!supportedScreens.has(screen)) {
       throw new Error(`Unknown application screen: ${screen}`);
@@ -216,6 +219,10 @@ export class App {
       this.renderSettingsScreen();
       return;
     }
+    if (this.screen === "content-packs") {
+      this.renderContentPacksScreen();
+      return;
+    }
     this.renderMainMenu();
   }
 
@@ -228,6 +235,7 @@ export class App {
           <nav class="main-menu__actions" aria-label="Main menu">
             <button type="button" data-action="create-character">New Game</button>
             <button type="button" class="button-secondary" data-action="open-saves">Save &amp; Load</button>
+            <button type="button" class="button-secondary" data-action="open-packs">Content Packs</button>
             <button type="button" class="button-secondary" data-action="open-settings">Settings</button>
           </nav>
         </section>
@@ -244,10 +252,44 @@ export class App {
       .querySelector('[data-action="open-saves"]')
       .addEventListener("click", () => this.openSaveLoad("main-menu"));
     this.root
+      .querySelector('[data-action="open-packs"]')
+      .addEventListener("click", () => this.navigate("content-packs"));
+    this.root
       .querySelector('[data-action="open-settings"]')
       .addEventListener("click", () => this.navigate("settings"));
   }
 
+  renderContentPacksScreen() {
+    this.root.innerHTML = renderContentPacksScreen(
+      this.game.getPackView(),
+      this.packManagerMessage,
+    );
+
+    this.root.querySelector('[data-action="packs-back"]').addEventListener("click", () => {
+      this.packManagerMessage = null;
+      this.navigate("main-menu");
+    });
+
+    this.root.querySelector(".content-pack-create").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const manifest = {
+        id: String(data.get("id") ?? "").trim(),
+        name: String(data.get("name") ?? "").trim(),
+        author: String(data.get("author") ?? "").trim(),
+        description: String(data.get("description") ?? "").trim(),
+        version: "1.0.0",
+        minimumGameVersion: await this.game.getApplicationVersion(),
+      };
+      try {
+        await this.game.createContentPack(manifest);
+        this.packManagerMessage = { success: true, text: "Content pack created." };
+      } catch (error) {
+        this.packManagerMessage = { success: false, text: error.message || "Unable to create the content pack." };
+      }
+      this.renderContentPacksScreen();
+    });
+  }
   renderCharacterCreationScreen() {
     if (!this.characterDraft) {
       this.characterDraft = this.game.getCharacterCreationDraft();

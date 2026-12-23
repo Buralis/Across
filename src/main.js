@@ -2,6 +2,7 @@ import "./styles/main.css";
 import "./styles/layout.css";
 import "./styles/components.css";
 import "./styles/lifeGame.css";
+import "./styles/contentPacks.css";
 import { ElectronSettingsAdapter } from "./systems/ElectronSettingsAdapter.js";
 
 import { App } from "./app/App.js";
