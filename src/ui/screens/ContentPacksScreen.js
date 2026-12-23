@@ -139,7 +139,7 @@ function renderSceneChoiceEditor(choice, index) {
   const known = ["id", "text", "responseText", "requirements", "unavailableReason", "once", "effects", "effectSource", "destination", "check"];
   const extra = Object.fromEntries(Object.entries(choice).filter(([key]) => !known.includes(key)));
   const jsonField = (key, label, value) =>
-    '<label><span>' + label + '</span><textarea data-choice-field="' + key + '" rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(value ?? (key === "requirements" || key === "effects" ? [] : {}), null, 2)) + '</textarea></label>';
+    '<label><span>' + label + '</span><textarea data-choice-field="' + key + '" rows="4" spellcheck="false">' + escapeHtml((value === undefined && (key === "check" || key === "effectSource") ? "" : JSON.stringify(value ?? (key === "requirements" || key === "effects" ? [] : {}), null, 2))) + '</textarea></label>';
   return '<article class="scene-choice-editor__item" data-scene-choice-editor>' +
     '<div class="scene-block-editor__heading"><strong>Response ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-choice-remove>Remove response</button></div>' +
     '<div class="scene-block-fields">' +

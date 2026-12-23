@@ -450,8 +450,12 @@ export class App {
                           if (input.checked) choice[key] = true;
                         } else if (input.tagName === "TEXTAREA") {
                           try {
+                            if (!input.value.trim() && (key === "check" || key === "effectSource")) return;
                             const value = JSON.parse(input.value || (key === "requirements" || key === "effects" ? "[]" : "{}"));
-                            if (!value || typeof value !== "object") throw new Error("Expected JSON data.");
+                            if (!value || typeof value !== "object" || (key !== "requirements" && key !== "effects" && Array.isArray(value))) throw new Error("Expected JSON data.");
+                            if (key === "requirements" || key === "effects") {
+                              if (!Array.isArray(value)) throw new Error(key + " must be a JSON array.");
+                            }
                             choice[key] = value;
                           } catch (error) {
                             throw new Error("Invalid " + key + " JSON in response " + (choiceIndex + 1) + ": " + error.message);
@@ -466,6 +470,7 @@ export class App {
                         throw new Error("Invalid additional properties in response " + (choiceIndex + 1) + ": " + error.message);
                       }
                       if (!choice.id || !choice.text) throw new Error("Response " + (choiceIndex + 1) + " needs an ID and button text.");
+                      if (!choice.destination && !choice.check) throw new Error("Response " + (choiceIndex + 1) + " needs a destination or a D100 check.");
                       return choice;
                     });
                     if (new Set(choices.map((choice) => choice.id)).size !== choices.length) throw new Error("Choice IDs must be unique within a choice block.");
