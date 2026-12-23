@@ -1,0 +1,18 @@
+{
+  "id": "scene_text_only",
+  "title": "A Small Pause",
+  "blocks": [
+    {
+      "id": "text_start",
+      "type": "text",
+      "content": "The apartment is quiet. For once, nothing is demanding your attention."
+    },
+    {
+      "id": "text_end",
+      "type": "text",
+      "speaker": "Narration",
+      "presentationStyle": "thought",
+      "content": "You let the silence settle before moving on."
+    }
+  ]
+}

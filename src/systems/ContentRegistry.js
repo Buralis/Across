@@ -1,16 +1,18 @@
 import worldData from "../data/world.json" with { type: "json" };
 import timeConfiguration from "../data/time.json" with { type: "json" };
 import locations from "../data/locations.json" with { type: "json" };
-import activities from "../data/activities.json" with { type: "json" };
-import scenes from "../data/scenes.json" with { type: "json" };
 import d100Rules from "../data/d100Rules.json" with { type: "json" };
-import npcDefinitions from "../data/npcs.json" with { type: "json" };
 import relationshipRules from "../data/relationshipRules.json" with { type: "json" };
 import presenceRules from "../data/presenceRules.json" with { type: "json" };
 import questCategories from "../data/questCategories.json" with { type: "json" };
-import questDefinitions from "../data/quests.json" with { type: "json" };
 import influenceDefinitions from "../data/influences.json" with { type: "json" };
 import portraitDefinitions from "../data/portraits.json" with { type: "json" };
+
+const npcDefinitions = Object.values(import.meta.glob("../data/npcs/*.json", { eager: true, import: "default" }));
+const sceneDefinitions = Object.values(import.meta.glob("../data/scenes/*.json", { eager: true, import: "default" }));
+const mainActivityDefinitions = Object.values(import.meta.glob("../data/activities/main/*.json", { eager: true, import: "default" }));
+const subActivityDefinitions = Object.values(import.meta.glob("../data/activities/sub/*.json", { eager: true, import: "default" }));
+const questDefinitions = Object.values(import.meta.glob("../data/quests/*.json", { eager: true, import: "default" }));
 import { ConditionEvaluator } from "./ConditionEvaluator.js";
 import { EffectManager } from "../engine/EffectManager.js";
 import { TimeManager } from "../engine/TimeManager.js";
@@ -374,10 +376,10 @@ export class ContentRegistry {
     this.registerCollection("time", timeConfiguration);
     this.registerCollection("locations", locations);
     this.registerCollection("activities", {
-      mainActivities: [...activities.mainActivities, ...additionalMainActivities],
-      subActivities: [...activities.subActivities, ...additionalSubActivities],
+      mainActivities: [...mainActivityDefinitions, ...additionalMainActivities],
+      subActivities: [...subActivityDefinitions, ...additionalSubActivities],
     });
-    this.registerCollection("scenes", scenes);
+    this.registerCollection("scenes", sceneDefinitions);
     this.registerCollection("d100Rules", d100Rules);
     this.registerCollection("relationshipRules", relationshipRules);
     this.registerCollection("presenceRules", presenceRules);

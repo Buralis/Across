@@ -55,9 +55,3 @@ startApplication().catch((error) => {
   document.querySelector("#app").innerHTML =
     '<main class="app-shell"><section class="panel"><h1>Unable to start the game</h1><p>Check the browser console for details.</p></section></main>';
 });
-
-startApplication().catch((error) => {
-  console.error("Failed to start the application.", error);
-  document.querySelector("#app").innerHTML =
-    '<main class="app-shell"><section class="panel"><h1>Unable to start the game</h1><p>Check the browser console for details.</p></section></main>';
-});

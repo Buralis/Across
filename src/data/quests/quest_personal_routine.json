@@ -1,0 +1,72 @@
+{
+  "id": "quest_personal_routine",
+  "title": "A Little Time for Yourself",
+  "description": "Make room for a small, restorative routine.",
+  "category": "personal",
+  "priority": 2,
+  "startingConditions": [],
+  "allowAbandon": true,
+  "objectives": [
+    {
+      "id": "prepare_breakfast",
+      "title": "Prepare breakfast",
+      "description": "Make a simple breakfast at home.",
+      "stageId": "routine",
+      "eventType": "activity.completed",
+      "match": {
+        "subActivityId": "sub_activity_prepare_breakfast"
+      }
+    },
+    {
+      "id": "read_something",
+      "title": "Spend a little time reading",
+      "description": "Read at home after breakfast.",
+      "stageId": "routine",
+      "eventType": "activity.completed",
+      "match": {
+        "subActivityId": "sub_activity_read_book"
+      }
+    },
+    {
+      "id": "optional_visit",
+      "title": "Optional: visit the Riverside Bar",
+      "description": "Stop by the neighborhood bar.",
+      "stageId": "routine",
+      "eventType": "location.visited",
+      "match": {
+        "locationId": "location_riverside_bar"
+      },
+      "optional": true
+    }
+  ],
+  "stages": [
+    {
+      "id": "routine",
+      "title": "A restorative routine",
+      "objectiveMode": "sequential",
+      "objectiveIds": [
+        "prepare_breakfast",
+        "read_something",
+        "optional_visit"
+      ]
+    }
+  ],
+  "completionConditions": [],
+  "failureConditions": [],
+  "rewards": [
+    {
+      "type": "item",
+      "target": "item_personal_notebook",
+      "value": 1
+    }
+  ],
+  "consequences": [],
+  "associatedLocations": [
+    "location_apartment",
+    "location_riverside_bar"
+  ],
+  "tags": [
+    "personal",
+    "optional"
+  ]
+}

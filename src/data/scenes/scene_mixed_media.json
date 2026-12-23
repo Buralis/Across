@@ -1,0 +1,19 @@
+{
+  "id": "scene_mixed_media",
+  "title": "A Familiar View",
+  "blocks": [
+    {
+      "id": "mixed_image",
+      "type": "media",
+      "mediaType": "image",
+      "src": "assets/scenes/test/scene_frame.svg",
+      "alt": "The city viewed from a hillside"
+    },
+    {
+      "id": "mixed_text",
+      "type": "text",
+      "speaker": "Narration",
+      "content": "From here, the city seems almost still. A few windows catch the morning sun."
+    }
+  ]
+}

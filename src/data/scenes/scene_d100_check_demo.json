@@ -1,0 +1,50 @@
+{
+  "id": "scene_d100_check_demo",
+  "title": "A Closer Look",
+  "blocks": [
+    {
+      "id": "check_intro",
+      "type": "text",
+      "content": "A faint mark is almost hidden in the paper grain."
+    },
+    {
+      "id": "check_choice",
+      "type": "choice",
+      "choices": [
+        {
+          "id": "check_inspect_mark",
+          "text": "Study the mark carefully.",
+          "check": {
+            "attributeId": "perception",
+            "skillId": "observation",
+            "difficulty": 25,
+            "modifiers": [
+              {
+                "id": "steady_light",
+                "value": 5
+              }
+            ],
+            "successNext": {
+              "blockId": "check_success"
+            },
+            "failureNext": {
+              "blockId": "check_failure"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "check_success",
+      "type": "text",
+      "content": "You notice a second impression beneath the visible writing.",
+      "next": null
+    },
+    {
+      "id": "check_failure",
+      "type": "text",
+      "content": "The details blur together, and the faint mark remains unclear.",
+      "next": null
+    }
+  ]
+}

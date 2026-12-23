@@ -34,9 +34,6 @@ export class PackManager {
     this.mainActivities = [];
     this.subActivities = [];
     this.quests = [];
-    this.mainActivities = [];
-    this.subActivities = [];
-    this.quests = [];
   }
 
   async discoverPacks() {

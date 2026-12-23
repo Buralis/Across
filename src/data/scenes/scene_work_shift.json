@@ -1,0 +1,84 @@
+{
+  "id": "scene_work_shift",
+  "title": "A Day at the Station",
+  "startBlockId": "work_arrival_media",
+  "unavailableChoiceBehavior": "disable",
+  "blocks": [
+    {
+      "id": "work_arrival_media",
+      "type": "media",
+      "mediaType": "image",
+      "src": "assets/scenes/test/scene_frame.svg",
+      "alt": "The city waking up in the early morning"
+    },
+    {
+      "id": "work_arrival_intro",
+      "type": "text",
+      "speaker": "Narration",
+      "content": "Another shift begins. The city is slowly waking up as you make your way to the police station. You know the routine by now, but there's always something unexpected waiting around the corner."
+    },
+    {
+      "id": "work_station_intro",
+      "type": "text",
+      "speaker": "Narration",
+      "content": "Inside, the station is already busy. Phones are ringing, officers are exchanging information, and a few reports are waiting on your desk. You put your things away and get ready to start."
+    },
+    {
+      "id": "work_shift_choice",
+      "type": "choice",
+      "choices": [
+        {
+          "id": "work_start_paperwork",
+          "text": "Start with the paperwork.",
+          "destination": {
+            "blockId": "work_paperwork"
+          },
+          "effects": [
+            {
+              "type": "sceneVariable",
+              "key": "workApproach",
+              "value": "paperwork"
+            }
+          ]
+        },
+        {
+          "id": "work_check_briefing",
+          "text": "Check the latest briefing first.",
+          "destination": {
+            "blockId": "work_briefing"
+          },
+          "effects": [
+            {
+              "type": "sceneVariable",
+              "key": "workApproach",
+              "value": "briefing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "work_paperwork",
+      "type": "text",
+      "speaker": "Narration",
+      "content": "You settle behind your desk and begin reviewing the reports. Most are routine, but a few details deserve a closer look. At least the shift is starting quietly."
+    },
+    {
+      "id": "work_arrival_hide_media",
+      "type": "media",
+      "action": "hide"
+    },
+    {
+      "id": "work_briefing",
+      "type": "text",
+      "speaker": "Narration",
+      "content": "You head over to the briefing board. A few new incidents have been reported overnight, and you take a moment to go through the information before getting started."
+    },
+    {
+      "id": "work_shift_end",
+      "type": "text",
+      "speaker": "Narration",
+      "content": "You settle into your duties. There's plenty to do, and the rest of the shift is waiting for you."
+    }
+  ]
+}

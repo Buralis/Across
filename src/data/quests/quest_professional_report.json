@@ -1,0 +1,79 @@
+{
+  "id": "quest_professional_report",
+  "title": "The Follow-Up Report",
+  "description": "Maya asked you to complete a routine follow-up before the next review.",
+  "category": "professional",
+  "priority": 1,
+  "startingConditions": [],
+  "startTriggers": [
+    {
+      "eventType": "scene.choice-selected",
+      "match": {
+        "sceneId": "scene_maya_professional",
+        "choiceId": "ask_about_work"
+      }
+    }
+  ],
+  "allowAbandon": true,
+  "deadline": {
+    "durationPeriods": 8
+  },
+  "objectives": [
+    {
+      "id": "complete_shift",
+      "title": "Complete a work shift",
+      "description": "Finish a shift at the police station.",
+      "stageId": "report",
+      "eventType": "activity.completed",
+      "match": {
+        "subActivityId": "sub_activity_work_shift"
+      }
+    }
+  ],
+  "stages": [
+    {
+      "id": "report",
+      "title": "Prepare the follow-up",
+      "objectiveIds": [
+        "complete_shift"
+      ],
+      "unlockQuestIds": [
+        "quest_optional_observation"
+      ]
+    }
+  ],
+  "completionConditions": [],
+  "failureConditions": [],
+  "rewards": [
+    {
+      "type": "money",
+      "target": "money",
+      "value": 25
+    },
+    {
+      "type": "story_flag",
+      "target": "maya_report_completed",
+      "value": true
+    }
+  ],
+  "consequences": [
+    {
+      "type": "relationship",
+      "target": {
+        "characterId": "npc_maya_chen",
+        "metric": "respect"
+      },
+      "value": -2
+    }
+  ],
+  "associatedNpcIds": [
+    "npc_maya_chen"
+  ],
+  "associatedLocations": [
+    "location_police_station"
+  ],
+  "tags": [
+    "work",
+    "follow-up"
+  ]
+}

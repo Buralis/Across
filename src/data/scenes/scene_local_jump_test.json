@@ -1,0 +1,28 @@
+{
+  "id": "scene_local_jump_test",
+  "title": "A Clue in the Margin",
+  "blocks": [
+    {
+      "id": "local_jump_intro",
+      "type": "text",
+      "content": "A handwritten note mentions a detail in the margin."
+    },
+    {
+      "id": "local_jump_redirect",
+      "type": "jump",
+      "destination": {
+        "blockId": "local_jump_target"
+      }
+    },
+    {
+      "id": "local_jump_skipped",
+      "type": "text",
+      "content": "This block is intentionally skipped."
+    },
+    {
+      "id": "local_jump_target",
+      "type": "text",
+      "content": "A faint mark beside the note catches your attention."
+    }
+  ]
+}

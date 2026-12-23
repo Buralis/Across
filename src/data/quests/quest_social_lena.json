@@ -1,0 +1,141 @@
+{
+  "id": "quest_social_lena",
+  "title": "Getting to Know Lena",
+  "description": "Take the opportunity to get to know Lena at your own pace.",
+  "category": "social",
+  "priority": 2,
+  "startingConditions": [],
+  "allowAbandon": true,
+  "deadline": {
+    "durationPeriods": 16,
+    "pauseWhileSuspended": true
+  },
+  "objectives": [
+    {
+      "id": "meet_lena",
+      "title": "Start a conversation with Lena",
+      "description": "Talk with Lena when you are both at the same place.",
+      "stageId": "meet",
+      "eventType": "scene.started",
+      "match": {
+        "npcId": "npc_lena_brooks"
+      }
+    },
+    {
+      "id": "choose_approach",
+      "title": "Choose how to continue",
+      "description": "Choose a response during your conversation.",
+      "stageId": "approach",
+      "eventType": "scene.choice-selected",
+      "match": {
+        "sceneId": "scene_lena_personal"
+      },
+      "recordDecision": {
+        "key": "approach",
+        "from": "choiceId"
+      },
+      "setVariable": {
+        "key": "last_approach",
+        "from": "choiceId"
+      }
+    },
+    {
+      "id": "open_conversation",
+      "title": "Continue with an open approach",
+      "description": "Make time for another conversation with Lena.",
+      "stageId": "open",
+      "eventType": "scene.started",
+      "match": {
+        "npcId": "npc_lena_brooks"
+      }
+    },
+    {
+      "id": "measured_conversation",
+      "title": "Continue at a measured pace",
+      "description": "Meet Lena again when it feels right.",
+      "stageId": "measured",
+      "eventType": "scene.started",
+      "match": {
+        "npcId": "npc_lena_brooks"
+      }
+    }
+  ],
+  "stages": [
+    {
+      "id": "meet",
+      "title": "Make an introduction",
+      "objectiveIds": [
+        "meet_lena"
+      ],
+      "nextStageId": "approach"
+    },
+    {
+      "id": "approach",
+      "title": "Choose your approach",
+      "objectiveIds": [
+        "choose_approach"
+      ],
+      "branches": [
+        {
+          "id": "open",
+          "conditions": [
+            {
+              "path": "questProgress.quests.quest_social_lena.decisions.approach",
+              "operator": "eq",
+              "value": "share_a_story"
+            }
+          ],
+          "nextStageId": "open"
+        },
+        {
+          "id": "measured",
+          "conditions": [
+            {
+              "path": "questProgress.quests.quest_social_lena.decisions.approach",
+              "operator": "eq",
+              "value": "ask_about_art"
+            }
+          ],
+          "nextStageId": "measured"
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "title": "Build on what you shared",
+      "objectiveIds": [
+        "open_conversation"
+      ]
+    },
+    {
+      "id": "measured",
+      "title": "Let the connection grow",
+      "objectiveIds": [
+        "measured_conversation"
+      ]
+    }
+  ],
+  "completionConditions": [],
+  "failureConditions": [],
+  "rewards": [],
+  "consequences": [
+    {
+      "type": "relationship",
+      "target": {
+        "characterId": "npc_lena_brooks",
+        "metric": "affinity"
+      },
+      "value": -1
+    }
+  ],
+  "associatedNpcIds": [
+    "npc_lena_brooks"
+  ],
+  "associatedLocations": [
+    "location_riverside_bar"
+  ],
+  "tags": [
+    "social",
+    "optional"
+  ]
+}

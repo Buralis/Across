@@ -1,0 +1,23 @@
+{
+  "id": "sub_activity_rest",
+  "name": "Rest",
+  "description": "Take a quiet break and let your body recover.",
+  "durationMinutes": 60,
+  "moneyCost": 0,
+  "requirements": {},
+  "effects": [
+    {
+      "type": "influence",
+      "target": "fatigue",
+      "value": -20
+    },
+    {
+      "type": "stat",
+      "target": "mood",
+      "value": 1,
+      "duration": {
+        "type": "instant"
+      }
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "id": "npc_maya_chen",
+  "firstName": "Maya",
+  "lastName": "Chen",
+  "age": 34,
+  "gender": "Woman",
+  "occupation": "Detective",
+  "workplaceId": "location_police_station",
+  "residenceId": "location_cedar_residences",
+  "description": "A focused detective known for careful observation and measured judgment.",
+  "personality": {
+    "confidence": 72,
+    "sociability": 48,
+    "patience": 76,
+    "impulsiveness": 24,
+    "honesty": 81,
+    "ambition": 63,
+    "empathy": 58
+  },
+  "initialAttributes": {
+    "strength": 48,
+    "endurance": 56,
+    "intelligence": 70,
+    "perception": 78,
+    "charisma": 52,
+    "self_control": 73
+  },
+  "initialSkills": {
+    "observation": 68,
+    "communication": 54
+  },
+  "initialRelationships": {
+    "trust": 20,
+    "affinity": 18,
+    "respect": 45,
+    "attraction": 0
+  },
+  "initialStatuses": [
+    "colleague"
+  ],
+  "availability": {
+    "schedule": "not_configured"
+  },
+  "portraits": {
+    "card": "assets/characters/maya_chen/card.png",
+    "conversation": {
+      "default": {
+        "normal": "assets/characters/maya_chen/normal.png",
+        "happy": "assets/characters/maya_chen/happy.png"
+      },
+      "location_police_station": {
+        "default": {
+          "normal": "assets/characters/maya_chen/police_station/normal.png",
+          "happy": "assets/characters/maya_chen/police_station/happy.png"
+        },
+        "morning": {
+          "normal": "assets/characters/maya_chen/police_station/morning/normal.png",
+          "happy": "assets/characters/maya_chen/police_station/morning/happy.png"
+        },
+        "evening": {
+          "normal": "assets/characters/maya_chen/police_station/evening/normal.png",
+          "happy": "assets/characters/maya_chen/police_station/evening/happy.png"
+        }
+      }
+    }
+  },
+  "presence": {
+    "locations": {
+      "location_police_station": {
+        "baseChance": 65,
+        "periodModifiers": {
+          "Day": 12,
+          "Night": -20
+        },
+        "weekdayModifiers": {
+          "Saturday": -10,
+          "Sunday": -15
+        },
+        "personalityModifiers": {
+          "sociability": {
+            "factor": 0.1,
+            "reference": 50
+          }
+        },
+        "relationshipModifiers": {
+          "trust": {
+            "factor": 0.1,
+            "reference": 20
+          }
+        },
+        "conditions": [
+          {
+            "type": "npcFlag",
+            "flagId": "ill",
+            "equals": true,
+            "chanceAdjustment": -100,
+            "presence": "forbidden",
+            "interactionAvailability": "unavailable"
+          },
+          {
+            "type": "storyFlag",
+            "flagId": "maya_on_vacation",
+            "equals": true,
+            "chanceAdjustment": -100,
+            "presence": "forbidden",
+            "interactionAvailability": "unavailable"
+          }
+        ],
+        "interactionAvailability": "available"
+      }
+    }
+  },
+  "tags": [
+    "police",
+    "colleague"
+  ],
+  "initiallyKnown": true
+}
