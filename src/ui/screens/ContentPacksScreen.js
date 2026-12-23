@@ -135,7 +135,7 @@ export function renderContentPackBrowser(pack, category = "characters") {
 }
 
 
-function renderSceneChoiceEditor(choice, index) {
+export function renderSceneChoiceEditor(choice, index) {
   const known = ["id", "text", "responseText", "requirements", "unavailableReason", "once", "effects", "effectSource", "destination", "check"];
   const extra = Object.fromEntries(Object.entries(choice).filter(([key]) => !known.includes(key)));
   const jsonField = (key, label, value) =>
@@ -159,45 +159,27 @@ function renderSceneChoiceEditor(choice, index) {
 
 export function renderSceneBlockEditor(block, index = 0, count = 1) {
   const type = block.type || "unknown";
-  const known = type === "text"
-    ? ["id", "type", "content", "speaker"]
-    : type === "media"
-      ? ["id", "type", "mediaType", "src", "alt", "controls", "autoplay", "action"]
-      : [];
+  const known = {
+    text: ["id","type","content","speaker"], media: ["id","type","mediaType","src","alt","controls","autoplay","action"],
+    choice: ["id","type","choices"], condition: ["id","type","condition","trueNext","falseNext"],
+    check: ["id","type","check"], effect: ["id","type","effects","effectSource"],
+    jump: ["id","type","destination"], end: ["id","type","message"],
+  }[type] ?? ["id","type"];
   const extra = Object.fromEntries(Object.entries(block).filter(([key]) => !known.includes(key)));
-  const field = (name, label, value, inputType = "text") =>
-    '<label><span>' + label + '</span><input data-block-field="' + name + '" type="' + inputType + '" value="' + escapeHtml(value ?? "") + '" /></label>';
-  let editor = "";
-  if (type === "text") {
-    editor = '<div class="scene-block-fields">' +
-      field("content", "Text", block.content ?? "") +
-      '<label><span>Speaker</span><select data-block-field="speaker"><option value=""' + (!block.speaker ? " selected" : "") + '>None</option><option value="narrator"' + (block.speaker === "narrator" ? " selected" : "") + '>Narrator</option><option value="npc"' + (block.speaker === "npc" ? " selected" : "") + '>NPC</option><option value="player"' + (block.speaker === "player" ? " selected" : "") + '>Player</option></select></label>' +
-      '</div>';
-  } else if (type === "media") {
-    editor = '<div class="scene-block-fields">' +
-      '<label><span>Media type</span><select data-block-field="mediaType"><option value="image"' + (block.mediaType !== "video" ? " selected" : "") + '>Image</option><option value="video"' + (block.mediaType === "video" ? " selected" : "") + '>Video</option></select></label>' +
-      field("src", "File path / URL", block.src ?? "") +
-      field("alt", "Alternative text", block.alt ?? "") +
-      '<label><span>Action</span><select data-block-field="action"><option value=""' + (!block.action ? " selected" : "") + '>Show media</option><option value="hide"' + (block.action === "hide" ? " selected" : "") + '>Hide media</option></select></label>' +
-      '<label class="scene-block-checkbox"><input data-block-field="controls" type="checkbox"' + (block.controls ? " checked" : "") + ' /> Show video controls</label>' +
-      '<label class="scene-block-checkbox"><input data-block-field="autoplay" type="checkbox"' + (block.autoplay ? " checked" : "") + ' /> Autoplay</label>' +
-      '</div>';
-  } else if (type === "choice") {
-    const choices = Array.isArray(block.choices) ? block.choices : [];
-    editor = '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Responses</strong><button type="button" class="button-secondary" data-choice-add>Add response</button></div>' +
-      choices.map((choice, choiceIndex) => renderSceneChoiceEditor(choice, choiceIndex)).join("") +
-      '</div>';
-  } else {
-    editor = '<textarea name="sceneBlock" rows="9" spellcheck="false" aria-label="Block JSON">' + escapeHtml(JSON.stringify(block, null, 2)) + '</textarea>';
-  }
-  return '<article class="scene-block-editor" data-scene-block data-block-type="' + escapeHtml(type) + '">' +
-    '<div class="scene-block-editor__heading"><strong>Block ' + (index + 1) + ' · ' + escapeHtml(type) + '</strong>' +
-    '<div><button type="button" class="button-secondary" data-block-up="' + index + '"' + (index === 0 ? " disabled" : "") + '>↑</button> ' +
-    '<button type="button" class="button-secondary" data-block-down="' + index + '"' + (index === count - 1 ? " disabled" : "") + '>↓</button> ' +
-    '<button type="button" class="button-secondary" data-block-remove="' + index + '">Remove</button></div></div>' +
-    field("id", "Block ID", block.id ?? "") + editor +
-    (type === "text" || type === "media" ? '<details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-block-extra rows="5" spellcheck="false">' + escapeHtml(JSON.stringify(extra, null, 2)) + '</textarea></details>' : "") +
-    '</article>';
+  const field = (name,label,value,inputType="text") => '<label><span>'+label+'</span><input data-block-field="'+name+'" type="'+inputType+'" value="'+escapeHtml(value ?? "")+'" /></label>';
+  const jsonField = (name,label,value,fallback={}) => '<label><span>'+label+'</span><textarea data-block-json="'+name+'" rows="5" spellcheck="false">'+escapeHtml(JSON.stringify(value ?? fallback,null,2))+'</textarea></label>';
+  const destinationFields = (prefix,destination={}) => '<div class="scene-block-fields">'+field(prefix+'SceneId','Destination scene ID (optional)',destination.sceneId ?? '')+field(prefix+'BlockId','Destination block ID',destination.blockId ?? '')+'</div>';
+  let editor="";
+  if(type==="text") editor='<div class="scene-block-fields">'+field("content","Text",block.content ?? "")+'<label><span>Speaker</span><select data-block-field="speaker"><option value=""'+(!block.speaker?' selected':'')+'>None</option><option value="narrator"'+(block.speaker==="narrator"?' selected':'')+'>Narrator</option><option value="npc"'+(block.speaker==="npc"?' selected':'')+'>NPC</option><option value="player"'+(block.speaker==="player"?' selected':'')+'>Player</option></select></label></div>';
+  else if(type==="media") editor='<div class="scene-block-fields"><label><span>Media type</span><select data-block-field="mediaType"><option value="image"'+(block.mediaType!=="video"?' selected':'')+'>Image</option><option value="video"'+(block.mediaType==="video"?' selected':'')+'>Video</option></select></label>'+field("src","File path / URL",block.src ?? "")+field("alt","Alternative text",block.alt ?? "")+'<label><span>Action</span><select data-block-field="action"><option value=""'+(!block.action?' selected':'')+'>Show media</option><option value="hide"'+(block.action==="hide"?' selected':'')+'>Hide media</option></select></label><label class="scene-block-checkbox"><input data-block-field="controls" type="checkbox"'+(block.controls?' checked':'')+' /> Show video controls</label><label class="scene-block-checkbox"><input data-block-field="autoplay" type="checkbox"'+(block.autoplay?' checked':'')+' /> Autoplay</label></div>';
+  else if(type==="choice"){const choices=Array.isArray(block.choices)?block.choices:[];editor='<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Responses</strong><button type="button" class="button-secondary" data-choice-add>Add response</button></div>'+choices.map((choice,i)=>renderSceneChoiceEditor(choice,i)).join("")+'</div>';}
+  else if(type==="condition"){const c=block.condition ?? {};editor='<div class="scene-block-fields">'+field("conditionPath","Condition path",c.path ?? "")+'<label><span>Operator</span><select data-block-field="conditionOperator">'+["eq","ne","gt","gte","lt","lte","hasFlag","notHasFlag"].map(op=>'<option value="'+op+'"'+(c.operator===op?' selected':'')+'>'+op+'</option>').join("")+'</select></label>'+field("conditionValue","Comparison value (JSON)",c.value===undefined?"":JSON.stringify(c.value))+'</div><h4>If true</h4>'+destinationFields("true",block.trueNext)+'<h4>If false</h4>'+destinationFields("false",block.falseNext);}
+  else if(type==="check"){const c=block.check ?? {};editor='<div class="scene-block-fields">'+field("attributeId","Attribute ID",c.attributeId ?? "")+field("skillId","Skill ID (optional)",c.skillId ?? "")+field("difficulty","Difficulty",c.difficulty ?? 0,"number")+field("context","Context ID (optional)",c.context ?? "")+'</div>'+jsonField("checkModifiers","Additional modifiers (JSON array)",c.modifiers,[])+'<h4>On success</h4>'+destinationFields("success",c.successNext)+'<h4>On failure</h4>'+destinationFields("failure",c.failureNext);}
+  else if(type==="effect") editor=jsonField("effects","Effects (JSON array)",block.effects,[])+jsonField("effectSource","Effect source (optional JSON object)",block.effectSource,{});
+  else if(type==="jump") editor=destinationFields("destination",block.destination);
+  else if(type==="end") editor=field("message","Ending message (optional)",block.message ?? "");
+  else editor='<textarea name="sceneBlock" rows="9" spellcheck="false" aria-label="Block JSON">'+escapeHtml(JSON.stringify(block,null,2))+'</textarea>';
+  return '<article class="scene-block-editor" data-scene-block data-block-type="'+escapeHtml(type)+'"><div class="scene-block-editor__heading"><strong>Block '+(index+1)+' · '+escapeHtml(type)+'</strong><div><button type="button" class="button-secondary" data-block-up="'+index+'"'+(index===0?' disabled':'')+'>↑</button> <button type="button" class="button-secondary" data-block-down="'+index+'"'+(index===count-1?' disabled':'')+'>↓</button> <button type="button" class="button-secondary" data-block-remove="'+index+'">Remove</button></div></div>'+field("id","Block ID",block.id ?? "")+editor+(['text','media','choice','condition','check','effect','jump','end'].includes(type)?'<details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-block-extra rows="5" spellcheck="false">'+escapeHtml(JSON.stringify(extra,null,2))+'</textarea></details>':'')+'</article>';
 }
 
 export function renderSceneEditor(pack, scene = null) {
