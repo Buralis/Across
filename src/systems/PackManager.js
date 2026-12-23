@@ -344,6 +344,26 @@ export class PackManager {
     return validEntries;
   }
 
+  addContentValidationErrors(validationErrors, label) {
+    for (const error of validationErrors ?? []) {
+      const packId = error.source?.packId;
+      if (!packId) continue;
+
+      const pack = this.packs.find(
+        (entry) => entry.manifest?.id === packId,
+      );
+      if (!pack) continue;
+
+      const contentName = error.contentId
+        ? `${label} "${error.contentId}"`
+        : label;
+      const filename = error.source.filename
+        ? ` (${error.source.filename})`
+        : "";
+      pack.errors.push(`${contentName}${filename}: ${error.message}`);
+    }
+  }
+
   addNpcValidationErrors(validationErrors) {
     for (const error of validationErrors) {
       const npc = this.npcs.find((entry) => entry.id === error.npcId);
