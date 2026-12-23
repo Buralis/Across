@@ -330,6 +330,18 @@ export class App {
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
           if (isNpc) {
+            this.root.querySelectorAll("[data-npc-string-add]").forEach((button) => {
+              button.addEventListener("click", () => {
+                const list = this.root.querySelector('[data-npc-string-list="' + button.dataset.npcStringAdd + '"] .scene-block-list__entries');
+                list.insertAdjacentHTML("beforeend", '<article class="scene-block-editor" data-npc-string-entry><div class="scene-block-fields"><label><span>Value</span><input data-npc-string-value /></label></div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-npc-string-remove>Remove</button></div></article>');
+              });
+            });
+            this.root.querySelectorAll("[data-npc-string-list]").forEach((list) => {
+              list.addEventListener("click", (event) => {
+                const remove = event.target.closest("[data-npc-string-remove]");
+                if (remove) remove.closest("[data-npc-string-entry]").remove();
+              });
+            });
             this.root.querySelectorAll("[data-npc-map-add]").forEach((button) => {
               button.addEventListener("click", () => {
                 const type = button.dataset.npcMapAdd;
@@ -519,6 +531,16 @@ export class App {
               const advanced = JSON.parse(String(data.get("advanced") || "{}"));
               if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced data must be a JSON object.");
               if (isNpc) {
+                for (const type of ["tags", "initialStatuses"]) {
+                  const values = [...form.querySelectorAll('[data-npc-string-list="' + type + '"] [data-npc-string-value]')].map((input) => input.value.trim()).filter(Boolean);
+                  if (new Set(values).size !== values.length) throw new Error(type + " cannot contain duplicate entries.");
+                  if (values.length) advanced[type] = values;
+                  else delete advanced[type];
+                }
+                advanced.initiallyKnown = data.get("initiallyKnown") === "on";
+                const employmentStatus = String(data.get("initialEmploymentStatus") || "").trim();
+                if (employmentStatus) advanced.initialEmploymentStatus = employmentStatus;
+                else delete advanced.initialEmploymentStatus;
                 for (const type of ["personality", "initialAttributes", "initialSkills", "initialRelationships"]) {
                   const values = {};
                   for (const [index, entry] of [...form.querySelectorAll('[data-npc-map="' + type + '"] [data-npc-map-entry]')].entries()) {
