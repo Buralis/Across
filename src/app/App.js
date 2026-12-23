@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -272,12 +272,13 @@ export class App {
         const isLocation = category === "locations";
         const isScene = category === "scenes";
         const isActivity = category === "activities";
-        const editable = isNpc || isLocation || isScene || isActivity;
-        const contentType = isNpc ? "npc" : isLocation ? "location" : isScene ? "scene" : this.selectedPackContentType || "mainActivity";
-        const collection = isNpc ? pack.categories.characters : isLocation ? pack.categories.locations : isScene ? pack.categories.scenes : pack.categories.activities;
+        const isQuest = category === "quests";
+        const editable = isNpc || isLocation || isScene || isActivity || isQuest;
+        const contentType = isNpc ? "npc" : isLocation ? "location" : isScene ? "scene" : isQuest ? "quest" : this.selectedPackContentType || "mainActivity";
+        const collection = isNpc ? pack.categories.characters : isLocation ? pack.categories.locations : isScene ? pack.categories.scenes : isQuest ? pack.categories.quests : pack.categories.activities;
         if (editable && (this.selectedPackItemId !== null || this.packEditorMode === "create")) {
           const definition = collection.find((entry) => entry.id === this.selectedPackItemId)?.definition ?? null;
-          this.root.innerHTML = isNpc ? renderNpcEditor(pack, definition) : isLocation ? renderLocationEditor(pack, definition) : isScene ? renderSceneEditor(pack, definition) : renderActivityEditor(pack, definition, contentType);
+          this.root.innerHTML = isNpc ? renderNpcEditor(pack, definition) : isLocation ? renderLocationEditor(pack, definition) : isScene ? renderSceneEditor(pack, definition) : isActivity ? renderActivityEditor(pack, definition, contentType) : renderQuestEditor(pack, definition);
           const backToList = () => {
             this.selectedPackItemId = null;
             this.packEditorMode = null;
@@ -324,17 +325,21 @@ export class App {
                 definition = { ...advanced, id, title: String(data.get("title") || "").trim() };
                 if (!definition.title) throw new Error("Title is required.");
                 if (!Array.isArray(definition.blocks) || definition.blocks.length === 0) throw new Error("A scene must contain at least one block.");
-              } else {
+              } else if (isActivity) {
                 definition = { ...advanced, id, name: String(data.get("name") || "").trim(), description: String(data.get("description") || "").trim() };
                 if (!definition.name || !definition.description) throw new Error("Name and description are required.");
                 const requestedType = String(data.get("contentType") || contentType);
                 if (requestedType !== contentType && this.packEditorMode === "edit") throw new Error("An activity type cannot be changed after creation.");
                 this.selectedPackContentType = requestedType;
+              } else {
+                definition = { ...advanced, id, title: String(data.get("title") || "").trim(), description: String(data.get("description") || "").trim() };
+                if (!definition.title || !definition.description) throw new Error("Title and description are required.");
+                if (!Array.isArray(definition.objectives) || !Array.isArray(definition.stages)) throw new Error("Quest objectives and stages must be arrays.");
               }
               await this.game.savePackContent(this.selectedPackId, isActivity ? this.selectedPackContentType : contentType, definition);
               this.packEditorMode = null;
               this.selectedPackItemId = null;
-              this.notify((isNpc ? "Character" : isLocation ? "Location" : isScene ? "Scene" : "Activity") + " saved. Restart Across before using updated pack content in a new game.", "success");
+              this.notify((isNpc ? "Character" : isLocation ? "Location" : isScene ? "Scene" : isActivity ? "Activity" : "Quest") + " saved. Restart Across before using updated pack content in a new game.", "success");
               this.renderContentPacksScreen();
             } catch (error) {
               message.hidden = false;

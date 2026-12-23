@@ -109,9 +109,9 @@ export function renderContentPackBrowser(pack, category = "characters") {
     '<section class="content-pack-browser">',
     '<nav class="content-pack-categories" aria-label="Content categories">' + categories + '</nav>',
     '<div class="content-pack-browser__content"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">PACK CONTENT</span><h2>' + escapeHtml(CATEGORY_LABELS[category]) + '</h2></div><span class="content-pack-count">' + items.length + '</span></div>',
-    category === "characters" ? '<button type="button" data-action="pack-new-item">+ Add character</button>' : category === "locations" ? '<button type="button" data-action="pack-new-item">+ Add location</button>' : category === "scenes" ? '<button type="button" data-action="pack-new-item">+ Add scene</button>' : category === "activities" ? '<button type="button" data-action="pack-new-item">+ Add activity</button>' : "",
+    category === "characters" ? '<button type="button" data-action="pack-new-item">+ Add character</button>' : category === "locations" ? '<button type="button" data-action="pack-new-item">+ Add location</button>' : category === "scenes" ? '<button type="button" data-action="pack-new-item">+ Add scene</button>' : category === "activities" ? '<button type="button" data-action="pack-new-item">+ Add activity</button>' : category === "quests" ? '<button type="button" data-action="pack-new-item">+ Add quest</button>' : "",
     itemMarkup,
-    ["characters", "locations", "scenes", "activities"].includes(category) ? '<p class="content-pack-browser__hint">Select an item to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>',
+    ["characters", "locations", "scenes", "activities", "quests"].includes(category) ? '<p class="content-pack-browser__hint">Select an item to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>',
     '</div></section></main>',
   ].join("");
 }
@@ -157,6 +157,24 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description || "") + '</textarea></label>',
     '<details class="content-item-editor__advanced" open><summary>Activity configuration (JSON)</summary><p>' + (isMain ? "Location, linked sub-activities and requirements." : "Duration, costs, rewards, requirements, scene, image and effects.") + '</p><textarea name="advanced" rows="24" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (activity ? "Save changes" : "Create activity") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
+    '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>'
+  ].join("");
+}
+
+export function renderQuestEditor(pack, quest = null) {
+  const definition = quest ? { ...quest } : { id: "", title: "", description: "", category: "personal", priority: 1, startingConditions: [], allowAbandon: true, objectives: [], stages: [], completionConditions: [], failureConditions: [], rewards: [], consequences: [], associatedLocations: [], tags: [] };
+  delete definition.source;
+  const advanced = { ...definition };
+  for (const field of ["id", "title", "description"]) delete advanced[field];
+  return [
+    '<main class="content-packs-screen">',
+    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to quests</button><div><span class="section-kicker">' + (quest ? "EDIT QUEST" : "NEW QUEST") + '</span><h1>' + (quest ? escapeHtml(quest.title || quest.id) : "Create a quest") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
+    '<form class="content-item-editor"><div class="content-item-editor__grid">',
+    '<label><span>Quest ID</span><input name="id" type="text" value="' + escapeHtml(definition.id) + '" required /></label>',
+    '<label><span>Title</span><input name="title" type="text" value="' + escapeHtml(definition.title) + '" required /></label>',
+    '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description || "") + '</textarea></label>',
+    '<details class="content-item-editor__advanced" open><summary>Quest structure (JSON)</summary><p>Objectives, stages, starting and completion conditions, failure conditions, rewards, consequences, associated locations and tags.</p><textarea name="advanced" rows="28" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
+    '<div class="content-item-editor__actions"><button type="submit">' + (quest ? "Save changes" : "Create quest") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>'
   ].join("");
 }

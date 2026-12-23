@@ -364,7 +364,7 @@ export class Game {
           ...mapItems(this.packManager.getMainActivities(), (entry) => entry.name, () => "Main activity").map((item) => ({ ...item, contentType: "mainActivity" })),
           ...mapItems(this.packManager.getSubActivities(), (entry) => entry.name, () => "Sub-activity").map((item) => ({ ...item, contentType: "subActivity" })),
         ],
-        quests: mapItems(this.packManager.getQuests(), (entry) => entry.title),
+        quests: mapItems(this.packManager.getQuests(), (entry) => entry.title, (entry) => entry.description),
       },
     };
   }
