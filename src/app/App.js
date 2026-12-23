@@ -498,7 +498,7 @@ export class App {
               if (button.hasAttribute("data-choice-add") && choiceCard) {
                 const list = choiceCard.querySelector(".scene-choice-editor");
                 const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderSceneChoiceEditor({ id: "response_" + (list.querySelectorAll("[data-scene-choice-editor]").length + 1), text: "" }, list.querySelectorAll("[data-scene-choice-editor]").length);
+                wrapper.innerHTML = renderSceneChoiceEditor({ id: "response_" + (list.querySelectorAll("[data-scene-choice-editor]").length + 1), text: "" }, list.querySelectorAll("[data-scene-choice-editor]").length, pack.editorOptions ?? {});
                 list.append(wrapper.firstElementChild);
                 renderChoiceEditors(choiceCard);
                 return;
@@ -638,6 +638,33 @@ export class App {
                           }
                         } else if (input.value.trim() !== "") choice[key] = input.value.trim();
                       });
+                      if (entry.querySelector("[data-choice-check-enabled]")?.checked) {
+                        const readCheckField = (name) => entry.querySelector('[data-choice-check-field="' + name + '"]').value.trim();
+                        const attributeId = readCheckField("attributeId");
+                        const difficultyText = readCheckField("difficulty");
+                        const difficulty = Number(difficultyText);
+                        const readDestination = (prefix) => {
+                          const sceneId = readCheckField(prefix + "SceneId");
+                          const blockId = readCheckField(prefix + "BlockId");
+                          if (!blockId) throw new Error("Both D100 outcomes need a destination block ID.");
+                          return { ...(sceneId ? { sceneId } : {}), blockId };
+                        };
+                        if (!(pack.editorOptions?.attributes ?? []).some((item) => item.id === attributeId)) throw new Error("The D100 check needs a configured attribute.");
+                        if (difficultyText === "" || !Number.isFinite(difficulty)) throw new Error("The D100 check needs a numeric difficulty.");
+                        let modifiers;
+                        try { modifiers = JSON.parse(readCheckField("modifiers") || "[]"); }
+                        catch (error) { throw new Error("Invalid D100 modifiers: " + error.message); }
+                        if (!Array.isArray(modifiers)) throw new Error("D100 modifiers must be a JSON array.");
+                        const skillId = readCheckField("skillId");
+                        const context = readCheckField("context");
+                        choice.check = {
+                          attributeId, difficulty, modifiers,
+                          successNext: readDestination("success"),
+                          failureNext: readDestination("failure"),
+                          ...(skillId ? { skillId } : {}),
+                          ...(context ? { context } : {}),
+                        };
+                      }
                       try {
                         const values = JSON.parse(entry.querySelector("[data-choice-extra]").value || "{}");
                         if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error("Additional properties must be a JSON object.");
