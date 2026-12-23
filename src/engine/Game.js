@@ -546,7 +546,7 @@ export class Game {
         references: {
           characters: this.content.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
           locations: this.content.getCollection("locations").map((entry) => ({ id: entry.id, label: entry.name || entry.id })),
-          scenes: this.content.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id })),
+          scenes: this.content.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id, blocks: (entry.blocks ?? []).map((block) => ({ id: block.id })) })),
           activities: [...activities.mainActivities.map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "mainActivity" })), ...activities.subActivities.map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "subActivity" }))],
         },
       };
@@ -572,7 +572,7 @@ export class Game {
     const references = {
       characters: uniqueNpcs.map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
       locations: this.content.getCollection("locations").map((entry) => ({ id: entry.id, label: entry.name || entry.id })),
-      scenes: this.content.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id })),
+      scenes: this.content.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id, blocks: (entry.blocks ?? []).map((block) => ({ id: block.id })) })),
       activities: [
         ...(activities?.mainActivities ?? []).map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "mainActivity" })),
         ...(activities?.subActivities ?? []).map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "subActivity" })),

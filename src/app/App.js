@@ -873,9 +873,8 @@ export class App {
                       if (requirements.length) choice.requirements = requirements;
                       const choiceEffects = [...entry.querySelectorAll("[data-choice-effect-list] [data-scene-effect]")].map((effect, effectIndex) => parseQuestEffectCard(effect, effectIndex));
                       if (choiceEffects.length) choice.effects = choiceEffects;
-                      const destinationSceneId = entry.querySelector('[data-choice-destination="sceneId"]')?.value.trim() ?? "";
-                      const destinationBlockId = entry.querySelector('[data-choice-destination="blockId"]')?.value.trim() ?? "";
-                      if (destinationBlockId) choice.destination = { ...(destinationSceneId ? { sceneId: destinationSceneId } : {}), blockId: destinationBlockId };
+                      const destinationRaw = entry.querySelector('[data-choice-destination="destination"]')?.value ?? "";
+                      if (destinationRaw) choice.destination = JSON.parse(destinationRaw);
                       entry.querySelectorAll("[data-choice-field]").forEach((input) => {
                         const key = input.dataset.choiceField;
                         if (input.type === "checkbox") {
@@ -897,10 +896,11 @@ export class App {
                         const difficultyText = readCheckField("difficulty");
                         const difficulty = Number(difficultyText);
                         const readDestination = (prefix) => {
-                          const sceneId = readCheckField(prefix + "SceneId");
-                          const blockId = readCheckField(prefix + "BlockId");
-                          if (!blockId) throw new Error("Both D100 outcomes need a destination block ID.");
-                          return { ...(sceneId ? { sceneId } : {}), blockId };
+                          const raw = entry.querySelector('[data-choice-check-destination="' + prefix + '"]')?.value ?? "";
+                          if (!raw) throw new Error("Both D100 outcomes need a destination.");
+                          const destination = JSON.parse(raw);
+                          if (!destination?.blockId) throw new Error("Both D100 outcomes need a destination block ID.");
+                          return destination;
                         };
                         if (!(pack.editorOptions?.attributes ?? []).some((item) => item.id === attributeId)) throw new Error("The D100 check needs a configured attribute.");
                         if (difficultyText === "" || !Number.isFinite(difficulty)) throw new Error("The D100 check needs a numeric difficulty.");
@@ -934,7 +934,7 @@ export class App {
                   }
                   if (["condition","check","effect","jump","end"].includes(type)) {
                     const block={id:card.querySelector('[data-block-field="id"]').value.trim(),type};
-                    const destination=(prefix)=>{const sceneId=card.querySelector('[data-block-field="'+prefix+'SceneId"]')?.value.trim();const blockId=card.querySelector('[data-block-field="'+prefix+'BlockId"]')?.value.trim();if(!sceneId&&!blockId)return null;if(!blockId)throw new Error("A destination block ID is required.");return {...(sceneId?{sceneId}:{}),blockId};};
+                    const destination=(prefix)=>{const raw=card.querySelector('[data-block-destination="'+prefix+'"]')?.value ?? "";if(!raw)return null;const value=JSON.parse(raw);if(!value?.blockId)throw new Error("A destination block ID is required.");return value;};
                     const readJson=(name,fallback,array=false)=>{const input=card.querySelector('[data-block-json="'+name+'"]');if(!input)return fallback;const value=JSON.parse(input.value||JSON.stringify(fallback));if(!value||typeof value!=="object"||(array?!Array.isArray(value):Array.isArray(value)))throw new Error(name+" has an invalid JSON type.");return value;};
                     try {
                       if(type==="condition"){const root=card.querySelector('[data-block-field="conditionRoot"]').value;const suffix=card.querySelector('[data-block-field="conditionPathSuffix"]').value.trim().split(".").filter(Boolean).join(".");const path=[root,suffix].filter(Boolean).join(".");const operator=card.querySelector('[data-block-field="conditionOperator"]').value;const raw=card.querySelector('[data-block-field="conditionValue"]').value.trim();if(["storyFlags"].includes(root)&&!suffix)throw new Error("A flag ID is required for story flag conditions.");if(!path)throw new Error("Condition path is required.");const condition={path,operator};if(!["hasFlag","notHasFlag"].includes(operator)){if(!raw)throw new Error("A comparison value is required.");condition.value=JSON.parse(raw);}block.condition=condition;block.trueNext=destination("true");block.falseNext=destination("false");if(!block.trueNext||!block.falseNext)throw new Error("Both condition destinations need a block ID.");}
