@@ -37,6 +37,38 @@ export class PackManager {
     this.quests = [];
   }
 
+  async createPack(manifest) {
+    const result = await this.storage.create(manifest);
+    await this.discoverPacks();
+    return result;
+  }
+
+  async savePackManifest(packDirectory, manifest) {
+    const result = await this.storage.saveManifest(packDirectory, manifest);
+    await this.discoverPacks();
+    return result;
+  }
+
+  async saveContent(packDirectory, contentType, definition) {
+    const result = await this.storage.saveContent(
+      packDirectory,
+      contentType,
+      definition,
+    );
+    await this.discoverPacks();
+    return result;
+  }
+
+  async deleteContent(packDirectory, contentType, contentId) {
+    const result = await this.storage.deleteContent(
+      packDirectory,
+      contentType,
+      contentId,
+    );
+    await this.discoverPacks();
+    return result;
+  }
+
   async discoverPacks() {
     const [discovered, gameVersion] = await Promise.all([
       this.storage.list(),
