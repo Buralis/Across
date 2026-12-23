@@ -473,6 +473,30 @@ export class App {
               });
             });
           }
+          if (isActivity && contentType === "subActivity") {
+            const effectList = this.root.querySelector("[data-activity-effect-list]");
+            const effectOptions = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories?.characters ?? [] };
+            effectList?.addEventListener("change", (event) => {
+              const typeSelect = event.target.closest("[data-effect-type]");
+              if (!typeSelect) return;
+              const card = typeSelect.closest("[data-scene-effect]");
+              const index = [...effectList.querySelectorAll("[data-scene-effect]")].indexOf(card);
+              const wrapper = document.createElement("div");
+              wrapper.innerHTML = renderSceneEffectEditor({ type: typeSelect.value }, index, effectOptions);
+              card.replaceWith(wrapper.firstElementChild);
+            });
+            effectList?.addEventListener("click", (event) => {
+              const remove = event.target.closest("[data-effect-remove]");
+              if (!remove) return;
+              remove.closest("[data-scene-effect]")?.remove();
+              effectList.querySelectorAll("[data-scene-effect]").forEach((card,index)=>{card.querySelector("strong").textContent="Effect "+(index+1);});
+            });
+            this.root.querySelector("[data-activity-effect-add]")?.addEventListener("click", () => {
+              const wrapper = document.createElement("div");
+              wrapper.innerHTML = renderSceneEffectEditor({type:"money",target:"money",value:0},effectList.querySelectorAll("[data-scene-effect]").length,effectOptions);
+              effectList.append(wrapper.firstElementChild);
+            });
+          }
           if (isScene) {
             const blockContainer = this.root.querySelector("[data-scene-blocks]");
             const blockTemplates = {
@@ -938,7 +962,20 @@ export class App {
                   const image = String(data.get("image") || "").trim();
                   if (sceneId) definition.sceneId = sceneId; else delete definition.sceneId;
                   if (image) definition.image = image; else delete definition.image;
-                  definition.effects = readActivityJson("effects", [], true);
+                  definition.effects = [...form.querySelectorAll("[data-activity-effect-list] [data-scene-effect]")].map((effectCard,effectIndex)=>{
+  const effectType=effectCard.querySelector("[data-effect-type]").value;
+  const value=(name)=>effectCard.querySelector('[data-effect-field="'+name+'"]')?.value ?? "";
+  const number=(name)=>{const parsed=Number(value(name));if(!Number.isFinite(parsed))throw new Error("Effect "+(effectIndex+1)+" needs a numeric "+name+".");return parsed;};
+  const effect={type:effectType};
+  if(["relationship","relationship_modifier"].includes(effectType)){const characterId=value("characterId").trim(),metric=value("metric").trim();if(!characterId||!metric)throw new Error("Relationship effects need a character and metric.");effect.target={characterId,metric};}
+  else if(effectType!=="money"){effect.target=value("target").trim();if(!effect.target)throw new Error("Effect "+(effectIndex+1)+" needs a target.");}else effect.target="money";
+  if(effectType==="story_flag")effect.value=value("booleanValue")==="true";else if(effectType!=="remove_story_flag")effect.value=number("value");
+  if(["influence","game_variable"].includes(effectType))effect.operation=value("operation")||"add";
+  if(EFFECT_MODIFIER_TYPES_FOR_EDITOR.has(effectType)){effect.duration={type:value("durationType")||"permanent"};if(effect.duration.type==="temporary")effect.duration.days=number("durationDays");effect.stacking=value("stacking")||"stack";const key=value("stackingKey").trim();if(key)effect.stackingKey=key;}
+  else if(effectType==="influence"){const durationType=value("durationType")||"permanent";effect.duration={type:durationType};if(durationType==="temporary")effect.duration.days=number("durationDays");}
+  const extra=effectCard.querySelector("[data-effect-extra]");if(extra){const additional=JSON.parse(extra.value||"{}");if(!additional||typeof additional!=="object"||Array.isArray(additional))throw new Error("Effect additional properties must be an object.");Object.assign(effect,additional);}
+  return effect;
+});
                 }
                 this.selectedPackContentType = requestedType;
               } else {
