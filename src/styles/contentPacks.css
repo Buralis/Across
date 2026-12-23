@@ -41,3 +41,15 @@
 .content-pack-item small, .content-pack-item__id { color: #89938f; font-size: .65rem; }
 .content-pack-browser__hint { margin: .3rem 0; color: #89938f; font-size: .7rem; }
 @media (max-width: 760px) { .content-pack-browser { grid-template-columns: 1fr; } .content-pack-categories { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.content-pack-item--button { width: 100%; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.content-pack-item--button:hover { border-color: #b8cbbd; background: #fbfdfb; }
+.content-item-editor { display: grid; gap: 1rem; max-width: 900px; margin: 0 auto; border: 1px solid #e7e8e1; border-radius: 12px; padding: 1.4rem; background: #fff; }
+.content-item-editor__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.content-item-editor label { display: grid; gap: .35rem; color: #53645f; font-size: .75rem; font-weight: 750; }
+.content-item-editor input, .content-item-editor textarea { width: 100%; min-width: 0; border: 1px solid #dfe5df; border-radius: 7px; padding: .65rem .7rem; color: #172a35; background: #fff; font: inherit; font-size: .8rem; }
+.content-item-editor__advanced { border-top: 1px solid #edf0ea; padding-top: .9rem; color: #53645f; font-size: .8rem; }
+.content-item-editor__advanced p { color: #89938f; font-size: .72rem; }
+.content-item-editor__advanced textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .72rem; }
+.content-item-editor__actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+@media (max-width: 600px) { .content-item-editor__grid { grid-template-columns: 1fr; } }

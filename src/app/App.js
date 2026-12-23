@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderNpcEditor } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -33,6 +33,8 @@ export class App {
     this.packManagerMessage = null;
     this.selectedPackId = null;
     this.selectedPackCategory = "characters";
+    this.selectedPackItemId = null;
+    this.packEditorMode = null;
     this.characterDraft = null;
     this.gameSection = "home";
     this.notificationSequence = 0;
@@ -265,14 +267,75 @@ export class App {
     if (this.selectedPackId) {
       const pack = this.game.getPackContentView(this.selectedPackId);
       if (pack) {
+        if (this.selectedPackItemId !== null || this.packEditorMode === "create") {
+          const npc = pack.categories.characters.find((entry) => entry.id === this.selectedPackItemId)?.definition ?? null;
+          this.root.innerHTML = renderNpcEditor(pack, npc);
+          const backToList = () => {
+            this.selectedPackItemId = null;
+            this.packEditorMode = null;
+            this.renderContentPacksScreen();
+          };
+          this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
+          this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
+          this.root.querySelector(".content-item-editor").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const submit = form.querySelector('[type="submit"]');
+            const message = form.querySelector('[data-role="editor-message"]');
+            submit.disabled = true;
+            try {
+              const data = new FormData(form);
+              const advanced = JSON.parse(String(data.get("advanced") || "{}"));
+              if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced character data must be a JSON object.");
+              const definition = {
+                ...advanced,
+                id: String(data.get("id") || "").trim(),
+                firstName: String(data.get("firstName") || "").trim(),
+                lastName: String(data.get("lastName") || "").trim(),
+                age: Number(data.get("age")),
+                gender: String(data.get("gender") || "").trim(),
+                occupation: String(data.get("occupation") || "").trim(),
+                description: String(data.get("description") || "").trim(),
+              };
+              if (!/^[a-z][a-z0-9_]*$/.test(definition.id)) throw new Error("ID must start with a lowercase letter and contain only lowercase letters, numbers or underscores.");
+              if (!Number.isInteger(definition.age) || definition.age < 1) throw new Error("Age must be a positive whole number.");
+              for (const field of ["firstName", "lastName", "gender", "occupation", "description"]) if (!definition[field]) throw new Error(field + " is required.");
+              await this.game.savePackContent(this.selectedPackId, "npc", definition);
+              this.packEditorMode = null;
+              this.selectedPackItemId = null;
+              this.notify("Character saved. Restart Across before using updated pack content in a new game.", "success");
+              this.renderContentPacksScreen();
+            } catch (error) {
+              message.hidden = false;
+              message.className = "content-pack-message content-pack-message--error";
+              message.textContent = error.message || "Unable to save character.";
+              submit.disabled = false;
+            }
+          });
+          return;
+        }
         this.root.innerHTML = renderContentPackBrowser(pack, this.selectedPackCategory);
         this.root.querySelector('[data-action="browser-back"]').addEventListener("click", () => {
           this.selectedPackId = null;
           this.renderContentPacksScreen();
         });
+        this.root.querySelector('[data-action="pack-new-npc"]')?.addEventListener("click", () => {
+          this.selectedPackItemId = null;
+          this.packEditorMode = "create";
+          this.renderContentPacksScreen();
+        });
+        this.root.querySelectorAll('[data-action="pack-edit-npc"]').forEach((button) => {
+          button.addEventListener("click", () => {
+            this.selectedPackItemId = button.dataset.itemId;
+            this.packEditorMode = "edit";
+            this.renderContentPacksScreen();
+          });
+        });
         this.root.querySelectorAll('[data-action="pack-category"]').forEach((button) => {
           button.addEventListener("click", () => {
             this.selectedPackCategory = button.dataset.category;
+            this.selectedPackItemId = null;
+            this.packEditorMode = null;
             this.renderContentPacksScreen();
           });
         });
@@ -295,6 +358,8 @@ export class App {
       button.addEventListener("click", () => {
         this.selectedPackId = button.dataset.packId;
         this.selectedPackCategory = "characters";
+        this.selectedPackItemId = null;
+        this.packEditorMode = null;
         this.renderContentPacksScreen();
       });
     });

@@ -332,6 +332,10 @@ export class Game {
     }));
   }
 
+  async savePackContent(packId, contentType, definition) {
+    return this.packManager.saveContent(packId, contentType, definition);
+  }
+
   getPackContentView(packId) {
     const pack = this.packManager.getPacks().find(
       (entry) => (entry.manifest?.id ?? entry.directory) === packId,
@@ -345,6 +349,7 @@ export class Game {
         title: getTitle(entry) || entry.id,
         subtitle: getSubtitle(entry),
         filename: entry.source?.filename ?? entry.id + ".json",
+        definition: { ...entry },
       }));
 
     return {

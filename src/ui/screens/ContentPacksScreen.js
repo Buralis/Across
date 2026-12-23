@@ -49,6 +49,30 @@ export function renderContentPacksScreen(packs, message = null) {
   ].join("");
 }
 
+
+export function renderNpcEditor(pack, npc = null) {
+  const definition = npc ? { ...npc } : { id: "", firstName: "", lastName: "", age: 25, gender: "", occupation: "", description: "" };
+  delete definition.source;
+  const advanced = { ...definition };
+  for (const field of ["id", "firstName", "lastName", "age", "gender", "occupation", "description"]) delete advanced[field];
+  const field = (name, label, value, type = "text", required = false) => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '"' + (required ? " required" : "") + ' /></label>';
+  return [
+    '<main class="content-packs-screen">',
+    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to characters</button><div><span class="section-kicker">' + (npc ? "EDIT CHARACTER" : "NEW CHARACTER") + '</span><h1>' + (npc ? escapeHtml(npc.firstName + " " + npc.lastName) : "Create a character") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
+    '<form class="content-item-editor"><div class="content-item-editor__grid">',
+    field("id", "Character ID", definition.id, "text", true),
+    field("firstName", "First name", definition.firstName, "text", true),
+    field("lastName", "Last name", definition.lastName, "text", true),
+    field("age", "Age", definition.age, "number", true),
+    field("gender", "Gender", definition.gender, "text", true),
+    field("occupation", "Occupation", definition.occupation, "text", true),
+    '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description) + '</textarea></label>',
+    '<details class="content-item-editor__advanced"><summary>Advanced character data (JSON)</summary><p>Personality, attributes, relationships, portraits, presence, tags and other optional data.</p><textarea name="advanced" rows="18" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
+    '<div class="content-item-editor__actions"><button type="submit">' + (npc ? "Save changes" : "Create character") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
+    '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
+  ].join("");
+}
+
 export function renderContentPackBrowser(pack, category = "characters") {
   const categories = Object.entries(CATEGORY_LABELS).map(([id, label]) => {
     const count = pack.categories[id]?.length ?? 0;
@@ -56,7 +80,7 @@ export function renderContentPackBrowser(pack, category = "characters") {
   }).join("");
   const items = pack.categories[category] ?? [];
   const itemMarkup = items.length
-    ? items.map((item) => '<article class="content-pack-item"><div><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.subtitle || item.id) + '</p><small>' + escapeHtml(item.filename) + '</small></div><span class="content-pack-item__id">' + escapeHtml(item.id) + '</span></article>').join("")
+    ? items.map((item) => '<button type="button" class="content-pack-item content-pack-item--button" data-action="pack-edit-npc" data-item-id="' + escapeHtml(item.id) + '"><div><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.subtitle || item.id) + '</p><small>' + escapeHtml(item.filename) + '</small></div><span class="content-pack-item__id">' + escapeHtml(item.id) + '</span></button>').join("")
     : '<p class="content-pack-empty">No ' + escapeHtml(CATEGORY_LABELS[category].toLowerCase()) + ' in this pack yet.</p>';
 
   return [
@@ -65,8 +89,9 @@ export function renderContentPackBrowser(pack, category = "characters") {
     '<section class="content-pack-browser">',
     '<nav class="content-pack-categories" aria-label="Content categories">' + categories + '</nav>',
     '<div class="content-pack-browser__content"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">PACK CONTENT</span><h2>' + escapeHtml(CATEGORY_LABELS[category]) + '</h2></div><span class="content-pack-count">' + items.length + '</span></div>',
+    category === "characters" ? '<button type="button" data-action="pack-new-npc">+ Add character</button>' : "",
     itemMarkup,
-    '<p class="content-pack-browser__hint">Content editing will be available here in the next step.</p>',
+    category === "characters" ? '<p class="content-pack-browser__hint">Select a character to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>',
     '</div></section></main>',
   ].join("");
 }
