@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld(
       deleteContent: (packDirectory, contentType, contentId) =>
         ipcRenderer.invoke("packs:delete-content", packDirectory, contentType, contentId),
       delete: (packDirectory) => ipcRenderer.invoke("packs:delete", packDirectory),
+      export: (packDirectory) => ipcRenderer.invoke("packs:export", packDirectory),
+      import: () => ipcRenderer.invoke("packs:import"),
       listLocations: (packDirectory) =>
         ipcRenderer.invoke("packs:list-locations", packDirectory),
       listNpcs: (packDirectory) =>

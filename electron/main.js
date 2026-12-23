@@ -1,5 +1,5 @@
 
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, dialog } from "electron";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdirSync } from "node:fs";
@@ -15,6 +15,7 @@ import {
   lstat,
 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { inflateRawSync } from "node:zlib";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -207,6 +208,221 @@ async function deletePack(packDirectory) {
   }
   await rm(directoryPath, { recursive: true, force: false });
   return true;
+}
+
+
+const ZIP_MAX_ENTRIES = 5000;
+const ZIP_MAX_UNCOMPRESSED_SIZE = 100 * 1024 * 1024;
+
+function calculateCrc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+async function collectPackFiles(directoryPath, relativePath = "") {
+  const files = [];
+  const entries = await readdir(join(directoryPath, relativePath), { withFileTypes: true });
+  for (const entry of entries) {
+    const childPath = relativePath ? join(relativePath, entry.name) : entry.name;
+    if (entry.isSymbolicLink()) throw new Error("Packs cannot contain symbolic links.");
+    if (entry.isDirectory()) {
+      files.push(...await collectPackFiles(directoryPath, childPath));
+    } else if (entry.isFile()) {
+      files.push({ path: childPath.split("\\").join("/"), data: await readFile(join(directoryPath, childPath)) });
+    }
+  }
+  return files;
+}
+
+function createZipArchive(files) {
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = Buffer.from(file.path, "utf8");
+    const data = file.data;
+    const crc = calculateCrc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    localParts.push(local, name, data);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0x0800, 8);
+    central.writeUInt16LE(0, 10);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    centralParts.push(central, name);
+    offset += local.length + name.length + data.length;
+  }
+
+  const centralDirectory = Buffer.concat(centralParts);
+  const localData = Buffer.concat(localParts);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(centralDirectory.length, 12);
+  end.writeUInt32LE(localData.length, 16);
+  return Buffer.concat([localData, centralDirectory, end]);
+}
+
+function extractZipEntries(archive) {
+  const minEnd = Math.max(0, archive.length - 65557);
+  let endOffset = -1;
+  for (let i = archive.length - 22; i >= minEnd; i--) {
+    if (archive.readUInt32LE(i) === 0x06054b50) {
+      endOffset = i;
+      break;
+    }
+  }
+  if (endOffset < 0) throw new Error("Invalid ZIP archive.");
+  const entryCount = archive.readUInt16LE(endOffset + 10);
+  const centralSize = archive.readUInt32LE(endOffset + 12);
+  const centralOffset = archive.readUInt32LE(endOffset + 16);
+  if (entryCount > ZIP_MAX_ENTRIES || centralOffset + centralSize > endOffset) {
+    throw new Error("ZIP archive is too large or invalid.");
+  }
+
+  const entries = [];
+  let cursor = centralOffset;
+  let totalSize = 0;
+  for (let i = 0; i < entryCount; i++) {
+    if (cursor + 46 > archive.length || archive.readUInt32LE(cursor) !== 0x02014b50) {
+      throw new Error("Invalid ZIP directory.");
+    }
+    const flags = archive.readUInt16LE(cursor + 8);
+    const method = archive.readUInt16LE(cursor + 10);
+    const crc = archive.readUInt32LE(cursor + 16);
+    const compressedSize = archive.readUInt32LE(cursor + 20);
+    const uncompressedSize = archive.readUInt32LE(cursor + 24);
+    const nameLength = archive.readUInt16LE(cursor + 28);
+    const extraLength = archive.readUInt16LE(cursor + 30);
+    const commentLength = archive.readUInt16LE(cursor + 32);
+    const externalAttributes = archive.readUInt32LE(cursor + 38);
+    const localOffset = archive.readUInt32LE(cursor + 42);
+    const nameStart = cursor + 46;
+    const name = archive.subarray(nameStart, nameStart + nameLength).toString("utf8");
+    cursor = nameStart + nameLength + extraLength + commentLength;
+
+    if ((flags & 1) || ![0, 8].includes(method) ||
+        compressedSize === 0xffffffff || uncompressedSize === 0xffffffff ||
+        localOffset === 0xffffffff || ((externalAttributes >>> 16) & 0xf000) === 0xa000) {
+      throw new Error("Unsupported or unsafe ZIP entry.");
+    }
+    const normalized = name.replace(/\\/g, "/");
+    const isDirectory = normalized.endsWith("/");
+    const parts = normalized.split("/").filter(Boolean);
+    if (!parts.length || normalized.startsWith("/") ||
+        parts.some((part) => part === "." || part === ".." || part.includes(":")) ||
+        normalized.includes("\\0")) {
+      throw new Error("ZIP contains an unsafe file path.");
+    }
+    totalSize += uncompressedSize;
+    if (totalSize > ZIP_MAX_UNCOMPRESSED_SIZE) throw new Error("ZIP exceeds the 100 MB extraction limit.");
+
+    if (!isDirectory) {
+      if (localOffset + 30 > archive.length || archive.readUInt32LE(localOffset) !== 0x04034b50) {
+        throw new Error("Invalid ZIP file entry.");
+      }
+      const localNameLength = archive.readUInt16LE(localOffset + 26);
+      const localExtraLength = archive.readUInt16LE(localOffset + 28);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const dataEnd = dataStart + compressedSize;
+      if (dataEnd > archive.length) throw new Error("Truncated ZIP file.");
+      const compressed = archive.subarray(dataStart, dataEnd);
+      let data;
+      if (method === 0) data = Buffer.from(compressed);
+      else data = inflateRawSync(compressed, { maxOutputLength: ZIP_MAX_UNCOMPRESSED_SIZE });
+      if (data.length !== uncompressedSize || calculateCrc32(data) !== crc) {
+        throw new Error("ZIP file integrity check failed.");
+      }
+      entries.push({ path: parts.join("/"), data });
+    }
+  }
+  return entries;
+}
+
+async function exportPack(packDirectory) {
+  const { directoryPath, manifest } = await getExistingPack(packDirectory);
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: "Export content pack",
+    defaultPath: `${manifest.id}-${manifest.version}.zip`,
+    filters: [{ name: "ZIP archive", extensions: ["zip"] }],
+  });
+  if (result.canceled || !result.filePath) return { canceled: true };
+  const files = await collectPackFiles(directoryPath);
+  const archive = createZipArchive(files.map((file) => ({
+    path: `${manifest.id}/${file.path}`,
+    data: file.data,
+  })));
+  await writeFile(result.filePath, archive);
+  return { canceled: false, filePath: result.filePath };
+}
+
+async function importPack() {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Import content pack",
+    properties: ["openFile"],
+    filters: [{ name: "ZIP archive", extensions: ["zip"] }],
+  });
+  if (result.canceled || !result.filePaths?.[0]) return { canceled: true };
+  const archive = await readFile(result.filePaths[0]);
+  const entries = extractZipEntries(archive);
+  if (!entries.length) throw new Error("The ZIP archive contains no pack files.");
+
+  const roots = new Set(entries.map((entry) => entry.path.split("/")[0]));
+  if (roots.size !== 1) throw new Error("The ZIP must contain exactly one content pack folder.");
+  const rootName = [...roots][0];
+  if (!/^[a-z][a-z0-9_]*$/.test(rootName)) throw new Error("Invalid pack folder name.");
+
+  const temporaryDirectory = join(packsPath, `.import-${randomUUID()}`);
+  const extractedDirectory = join(temporaryDirectory, rootName);
+  await mkdir(extractedDirectory, { recursive: true });
+  try {
+    for (const entry of entries) {
+      const relativePath = entry.path.split("/").slice(1);
+      if (!relativePath.length || !relativePath.every((part) => /^[a-zA-Z0-9_.-]+$/.test(part) && part !== "." && part !== "..")) {
+        throw new Error("ZIP contains an invalid pack file path.");
+      }
+      const targetPath = join(extractedDirectory, ...relativePath);
+      await mkdir(dirname(targetPath), { recursive: true });
+      await writeFile(targetPath, entry.data, { flag: "wx" });
+    }
+    const manifest = JSON.parse(await readFile(join(extractedDirectory, "manifest.json"), "utf8"));
+    validatePackManifest(manifest);
+    if (manifest.id !== rootName) throw new Error("Pack folder and manifest IDs do not match.");
+    const destination = validatePackDirectory(manifest.id);
+    try {
+      await lstat(destination);
+      throw new Error(`A pack with ID "${manifest.id}" is already installed.`);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    await rename(extractedDirectory, destination);
+    return { canceled: false, manifest };
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+  }
 }
 
 async function deletePackContent(packDirectory, contentType, contentId) {
@@ -418,6 +634,10 @@ ipcMain.handle("packs:delete-content", async (_event, packDirectory, contentType
 ipcMain.handle("packs:delete", async (_event, packDirectory) =>
   deletePack(packDirectory)
 );
+ipcMain.handle("packs:export", async (_event, packDirectory) =>
+  exportPack(packDirectory)
+);
+ipcMain.handle("packs:import", async () => importPack());
 
 ipcMain.handle("packs:list", async () => {
   const entries = await readdir(packsPath, { withFileTypes: true });

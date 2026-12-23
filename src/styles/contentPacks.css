@@ -28,6 +28,7 @@
 @media (max-width: 760px) { .content-packs-screen__layout { grid-template-columns: 1fr; } .content-packs-screen__header { flex-direction: column; } .content-packs-screen__header > div { margin-left: 0; } }
 .content-pack-card__description { margin: .35rem 0 .7rem; color: #748184; font-size: .76rem; line-height: 1.5; }
 
+.content-pack-list__actions { display: flex; align-items: center; gap: .6rem; }
 .content-pack-card__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
 .content-pack-card__actions button { flex: 1 1 auto; }
 .content-pack-open { margin-top: 0; }

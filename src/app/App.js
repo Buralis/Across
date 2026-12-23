@@ -473,6 +473,35 @@ export class App {
       });
     });
 
+    this.root.querySelector('[data-action="pack-import"]').addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const result = await this.game.importContentPack();
+        if (result.canceled) return;
+        this.packManagerMessage = { success: true, text: `Pack "${result.manifest.name}" imported successfully.` };
+      } catch (error) {
+        this.packManagerMessage = { success: false, text: error.message || "Unable to import the content pack." };
+      } finally {
+        this.renderContentPacksScreen();
+      }
+    });
+
+    this.root.querySelectorAll('[data-action="pack-export"]').forEach((button) => {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          const result = await this.game.exportContentPack(button.dataset.packId);
+          if (!result.canceled) {
+            this.packManagerMessage = { success: true, text: "Content pack exported successfully." };
+          }
+        } catch (error) {
+          this.packManagerMessage = { success: false, text: error.message || "Unable to export the content pack." };
+        }
+        this.renderContentPacksScreen();
+      });
+    });
+
     this.root.querySelectorAll('[data-action="pack-delete"]').forEach((button) => {
       button.addEventListener("click", async () => {
         const pack = this.game.getPackView().find((entry) => entry.id === button.dataset.packId);

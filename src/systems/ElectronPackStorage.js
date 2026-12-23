@@ -11,6 +11,8 @@ export class ElectronPackStorage {
       typeof api.saveContent !== "function" ||
       typeof api.deleteContent !== "function" ||
       typeof api.delete !== "function" ||
+      typeof api.export !== "function" ||
+      typeof api.import !== "function" ||
       typeof api.listLocations !== "function" ||
       typeof api.listNpcs !== "function" ||
       typeof api.listScenes !== "function" ||
@@ -48,6 +50,14 @@ export class ElectronPackStorage {
 
   async deletePack(packDirectory) {
     return this.api.delete(packDirectory);
+  }
+
+  async exportPack(packDirectory) {
+    return this.api.export(packDirectory);
+  }
+
+  async importPack() {
+    return this.api.import();
   }
 
   async listLocations(packDirectory) {

@@ -28,7 +28,7 @@ export function renderContentPacksScreen(packs, message = null) {
           pack.description ? '<p class="content-pack-card__description">' + escapeHtml(pack.description) + "</p>" : "",
           '<div class="content-pack-card__counts">' + counts.map((count) => "<span>" + count + "</span>").join("") + "</div>",
           pack.errors.length ? '<details class="content-pack-errors"><summary>' + pack.errors.length + " issue(s)</summary><ul>" + pack.errors.map((error) => "<li>" + escapeHtml(error) + "</li>").join("") + "</ul></details>" : "",
-          '<div class="content-pack-card__actions"><button type="button" class="button-secondary" data-action="pack-edit" data-pack-id="' + escapeHtml(pack.id) + '">Edit details</button><button type="button" class="content-pack-open" data-action="pack-open" data-pack-id="' + escapeHtml(pack.id) + '">Open pack</button><button type="button" class="content-pack-delete" data-action="pack-delete" data-pack-id="' + escapeHtml(pack.id) + '">Delete pack</button></div>',
+          '<div class="content-pack-card__actions"><button type="button" class="button-secondary" data-action="pack-edit" data-pack-id="' + escapeHtml(pack.id) + '">Edit details</button><button type="button" class="content-pack-open" data-action="pack-open" data-pack-id="' + escapeHtml(pack.id) + '">Open pack</button><button type="button" class="button-secondary" data-action="pack-export" data-pack-id="' + escapeHtml(pack.id) + '">Export ZIP</button><button type="button" class="content-pack-delete" data-action="pack-delete" data-pack-id="' + escapeHtml(pack.id) + '">Delete pack</button></div>',
           "</article>",
         ].join("");
       }).join("")
@@ -37,7 +37,7 @@ export function renderContentPacksScreen(packs, message = null) {
   return [
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="packs-back">Main Menu</button><div><span class="section-kicker">CONTENT MANAGEMENT</span><h1>Content Packs</h1><p>Create and manage optional content packs for Across.</p></div></header>',
-    '<section class="content-packs-screen__layout"><div class="content-pack-list"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">INSTALLED CONTENT</span><h2>Your packs</h2></div><span class="content-pack-count">' + packs.length + "</span></div>" + cards + "</div>",
+    '<section class="content-packs-screen__layout"><div class="content-pack-list"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">INSTALLED CONTENT</span><h2>Your packs</h2></div><div class="content-pack-list__actions"><button type="button" class="button-secondary" data-action="pack-import">Import ZIP</button><span class="content-pack-count">' + packs.length + "</span></div></div>" + cards + "</div>",
     '<form class="content-pack-create"><span class="section-kicker">NEW PACK</span><h2>Create a content pack</h2><p>Each pack stores its own characters, scenes, activities, quests and locations.</p>',
     '<label><span>Pack ID</span><input name="id" type="text" maxlength="48" pattern="[a-z][a-z0-9_]*" placeholder="my_content_pack" required /><small>Lowercase letters, numbers and underscores. Must start with a letter.</small></label>',
     '<label><span>Name</span><input name="name" type="text" maxlength="80" placeholder="My Content Pack" required /></label>',

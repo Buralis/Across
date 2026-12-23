@@ -49,6 +49,16 @@ export class PackManager {
     return result;
   }
 
+  async exportPack(packDirectory) {
+    return this.storage.exportPack(packDirectory);
+  }
+
+  async importPack() {
+    const result = await this.storage.importPack();
+    if (!result.canceled) await this.discoverPacks();
+    return result;
+  }
+
   async savePackManifest(packDirectory, manifest) {
     const result = await this.storage.saveManifest(packDirectory, manifest);
     await this.discoverPacks();
