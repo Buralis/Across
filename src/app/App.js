@@ -7,6 +7,8 @@ import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
 import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderQuestEntryEditor, renderQuestStringEntryEditor } from "../ui/screens/ContentPacksScreen.js";
 
+const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
+
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
     .split("_")

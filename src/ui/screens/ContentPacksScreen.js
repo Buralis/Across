@@ -270,7 +270,7 @@ const EFFECT_TYPE_OPTIONS = [
   ["relationship","Relationship"],["relationship_modifier","Relationship modifier"],
 ];
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
-function renderSceneEffectEditor(effect = {}, index = 0, options = {}) {
+export function renderSceneEffectEditor(effect = {}, index = 0, options = {}) {
   const type = effect.type || "money";
   const known = ["type","target","value","operation","duration","stacking","stackingKey"];
   if (type === "relationship" || type === "relationship_modifier") known.push("target");
