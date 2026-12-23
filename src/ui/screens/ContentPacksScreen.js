@@ -138,9 +138,9 @@ export function renderContentPackBrowser(pack, category = "characters") {
 export function renderSceneBlockEditor(block, index = 0, count = 1) {
   const type = block.type || "unknown";
   const known = type === "text"
-    ? ["id", "type", "content", "speaker", "next"]
+    ? ["id", "type", "content", "speaker"]
     : type === "media"
-      ? ["id", "type", "mediaType", "src", "alt", "controls", "autoplay", "action", "next"]
+      ? ["id", "type", "mediaType", "src", "alt", "controls", "autoplay", "action"]
       : [];
   const extra = Object.fromEntries(Object.entries(block).filter(([key]) => !known.includes(key)));
   const field = (name, label, value, inputType = "text") =>
