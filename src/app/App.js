@@ -574,10 +574,46 @@ export class App {
                   delete definition.interaction;
                 }
               } else if (isActivity) {
-                definition = { ...advanced, id, name: String(data.get("name") || "").trim(), description: String(data.get("description") || "").trim() };
-                if (!definition.name || !definition.description) throw new Error("Name and description are required.");
                 const requestedType = String(data.get("contentType") || contentType);
                 if (requestedType !== contentType && this.packEditorMode === "edit") throw new Error("An activity type cannot be changed after creation.");
+                const isMainActivity = requestedType === "mainActivity";
+                const readActivityJson = (name, fallback, expectedArray = false) => {
+                  let value;
+                  try { value = JSON.parse(String(data.get(name) || JSON.stringify(fallback))); }
+                  catch (error) { throw new Error("Invalid " + name + " JSON: " + error.message); }
+                  if (!value || typeof value !== "object" || (expectedArray ? !Array.isArray(value) : Array.isArray(value))) {
+                    throw new Error(name + (expectedArray ? " must be a JSON array." : " must be a JSON object."));
+                  }
+                  return value;
+                };
+                definition = { ...advanced, id, name: String(data.get("name") || "").trim(), description: String(data.get("description") || "").trim() };
+                if (!definition.name || !definition.description) throw new Error("Name and description are required.");
+                if (isMainActivity) {
+                  definition.locationId = String(data.get("locationId") || "").trim() || null;
+                  definition.subActivityIds = readActivityJson("subActivityIds", [], true);
+                  definition.requirements = readActivityJson("requirements", {});
+                  const availabilityText = String(data.get("availability") || "").trim();
+                  if (availabilityText) definition.availability = readActivityJson("availability", {});
+                  else delete definition.availability;
+                } else {
+                  const duration = Number(data.get("durationMinutes"));
+                  const cost = Number(data.get("moneyCost"));
+                  const rewardText = String(data.get("moneyReward") || "").trim();
+                  if (!Number.isFinite(duration) || duration < 0 || !Number.isFinite(cost) || cost < 0) throw new Error("Duration and money cost must be non-negative numbers.");
+                  definition.durationMinutes = duration;
+                  definition.moneyCost = cost;
+                  if (rewardText) {
+                    const reward = Number(rewardText);
+                    if (!Number.isFinite(reward)) throw new Error("Money reward must be a number.");
+                    definition.moneyReward = reward;
+                  } else delete definition.moneyReward;
+                  const sceneId = String(data.get("sceneId") || "").trim();
+                  const image = String(data.get("image") || "").trim();
+                  if (sceneId) definition.sceneId = sceneId; else delete definition.sceneId;
+                  if (image) definition.image = image; else delete definition.image;
+                  definition.requirements = readActivityJson("requirements", {});
+                  definition.effects = readActivityJson("effects", [], true);
+                }
                 this.selectedPackContentType = requestedType;
               } else {
                 definition = { ...advanced, id, title: String(data.get("title") || "").trim(), description: String(data.get("description") || "").trim() };

@@ -218,9 +218,12 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
     ...(isMain ? { locationId: "", subActivityIds: [], requirements: {} } : { durationMinutes: 30, moneyCost: 0, requirements: {}, effects: [] }),
   };
   delete definition.source;
-  const advanced = { ...definition };
-  for (const field of ["id", "name", "description"]) delete advanced[field];
+  const known = isMain
+    ? ["id", "name", "description", "locationId", "subActivityIds", "requirements", "availability"]
+    : ["id", "name", "description", "durationMinutes", "moneyCost", "moneyReward", "requirements", "effects", "sceneId", "image"];
+  const advanced = Object.fromEntries(Object.entries(definition).filter(([key]) => !known.includes(key)));
   const field = (name, label, value, type = "text") => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '" /></label>';
+  const json = (name, label, value, fallback) => '<label><span>' + label + '</span><textarea name="' + name + '" rows="5" spellcheck="false">' + escapeHtml(JSON.stringify(value ?? fallback, null, 2)) + '</textarea></label>';
   return [
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to activities</button><div><span class="section-kicker">' + (activity ? "EDIT ACTIVITY" : "NEW ACTIVITY") + '</span><h1>' + (activity ? escapeHtml(activity.name || activity.id) : "Create an activity") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
@@ -230,7 +233,10 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
     field("id", "Activity ID", definition.id),
     field("name", "Name", definition.name),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description || "") + '</textarea></label>',
-    '<details class="content-item-editor__advanced" open><summary>Activity configuration (JSON)</summary><p>' + (isMain ? "Location, linked sub-activities and requirements." : "Duration, costs, rewards, requirements, scene, image and effects.") + '</p><textarea name="advanced" rows="24" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
+    isMain
+      ? '<h3>Main activity configuration</h3><div class="content-item-editor__grid">' + field("locationId", "Location ID (blank for no location)", definition.locationId ?? "") + '</div>' + json("subActivityIds", "Sub-activity IDs (JSON array)", definition.subActivityIds, []) + json("requirements", "Requirements (JSON object)", definition.requirements, {}) + json("availability", "Availability (JSON object, optional)", definition.availability, {})
+      : '<h3>Sub-activity configuration</h3><div class="content-item-editor__grid">' + field("durationMinutes", "Duration in minutes", definition.durationMinutes ?? 0, "number") + field("moneyCost", "Money cost", definition.moneyCost ?? 0, "number") + field("moneyReward", "Money reward (optional)", definition.moneyReward ?? "", "number") + field("sceneId", "Scene ID (optional)", definition.sceneId ?? "") + field("image", "Preview image path (optional)", definition.image ?? "") + '</div>' + json("requirements", "Requirements (JSON object)", definition.requirements, {}) + json("effects", "Effects (JSON array)", definition.effects, []),
+    '<details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><p>Only properties not covered by the fields above are stored here.</p><textarea name="advanced" rows="12" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (activity ? "Save changes" : "Create activity") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>'
   ].join("");
