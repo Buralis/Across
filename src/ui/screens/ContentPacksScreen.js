@@ -283,10 +283,26 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
   delete definition.source;
   const known = isMain
     ? ["id", "name", "description", "locationId", "subActivityIds", "requirements", "availability"]
-    : ["id", "name", "description", "durationMinutes", "moneyCost", "moneyReward", "requirements", "effects", "sceneId", "image"];
+    : ["id", "name", "description", "durationMinutes", "moneyCost", "moneyReward", "requirements", "effects", "sceneId", "image", "availability"];
   const advanced = Object.fromEntries(Object.entries(definition).filter(([key]) => !known.includes(key)));
   const field = (name, label, value, type = "text") => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '" /></label>';
-  const json = (name, label, value, fallback) => '<label><span>' + label + '</span><textarea name="' + name + '" rows="5" spellcheck="false">' + escapeHtml(JSON.stringify(value ?? fallback, null, 2)) + '</textarea></label>';
+  const requirements = definition.requirements ?? {};
+  const renderRequirements = () => '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h3>Requirements</h3><p>All configured requirements must be met.</p></div></div>' +
+    '<div class="content-item-editor__grid"><label><span>Minimum money (optional)</span><input name="requirementMinimumMoney" type="number" min="0" step="1" value="' + escapeHtml(requirements.minimumMoney ?? "") + '" /></label></div>' +
+    '<label><span>Required story flags (one per line)</span><textarea name="requirementFlags" rows="3" spellcheck="false">' + escapeHtml((requirements.requiredFlags ?? []).join("\\n")) + '</textarea></label>' +
+    '<label><span>Required inventory items (one per line)</span><textarea name="requirementItems" rows="3" spellcheck="false">' + escapeHtml((requirements.requiredItems ?? []).join("\\n")) + '</textarea></label></section>';
+  const renderAvailability = () => {
+    const availability = definition.availability ?? {};
+    const days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+    const periods = ["Morning","Day","Evening","Night"];
+    const selected = (values, value) => !values || values.includes("*") || values.includes(value);
+    const checks = (name, values) => values.map((value) => '<label class="content-item-editor__checkbox"><input type="checkbox" name="' + name + '" value="' + value + '"' + (selected(availability[name], value) ? " checked" : "") + ' /><span>' + value + '</span></label>').join("");
+    return '<details class="content-item-editor__advanced"><summary>Availability schedule</summary>' +
+      '<label class="content-item-editor__checkbox"><input type="checkbox" name="availabilityEnabled"' + (definition.availability ? " checked" : "") + ' /><span>Restrict when this activity is available</span></label>' +
+      '<h4>Days</h4><div class="content-item-editor__grid">' + checks("availabilityDays", days) + '</div>' +
+      '<h4>Periods</h4><div class="content-item-editor__grid">' + checks("availabilityPeriods", periods) + '</div>' +
+      '<p class="content-pack-browser__hint">When the restriction is disabled, the activity is available every day and period.</p></details>';
+  };
   return [
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to activities</button><div><span class="section-kicker">' + (activity ? "EDIT ACTIVITY" : "NEW ACTIVITY") + '</span><h1>' + (activity ? escapeHtml(activity.name || activity.id) : "Create an activity") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
@@ -297,8 +313,10 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
     field("name", "Name", definition.name),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description || "") + '</textarea></label>',
     isMain
-      ? '<h3>Main activity configuration</h3><div class="content-item-editor__grid">' + field("locationId", "Location ID (blank for no location)", definition.locationId ?? "") + '</div>' + json("subActivityIds", "Sub-activity IDs (JSON array)", definition.subActivityIds, []) + json("requirements", "Requirements (JSON object)", definition.requirements, {}) + json("availability", "Availability (JSON object, optional)", definition.availability, {})
-      : '<h3>Sub-activity configuration</h3><div class="content-item-editor__grid">' + field("durationMinutes", "Duration in minutes", definition.durationMinutes ?? 0, "number") + field("moneyCost", "Money cost", definition.moneyCost ?? 0, "number") + field("moneyReward", "Money reward (optional)", definition.moneyReward ?? "", "number") + field("sceneId", "Scene ID (optional)", definition.sceneId ?? "") + field("image", "Preview image path (optional)", definition.image ?? "") + '</div>' + json("requirements", "Requirements (JSON object)", definition.requirements, {}) + json("effects", "Effects (JSON array)", definition.effects, []),
+      ? '<h3>Main activity configuration</h3><div class="content-item-editor__grid">' + field("locationId", "Location ID (blank for no location)", definition.locationId ?? "") + '</div>' + json("subActivityIds", "Sub-activity IDs (JSON array)", definition.subActivityIds, [])
+      : '<h3>Sub-activity configuration</h3><div class="content-item-editor__grid">' + field("durationMinutes", "Duration in minutes", definition.durationMinutes ?? 0, "number") + field("moneyCost", "Money cost", definition.moneyCost ?? 0, "number") + field("moneyReward", "Money reward (optional)", definition.moneyReward ?? "", "number") + field("sceneId", "Scene ID (optional)", definition.sceneId ?? "") + field("image", "Preview image path (optional)", definition.image ?? "") + '</div>' + json("effects", "Effects (JSON array)", definition.effects, []),
+    renderRequirements(),
+    renderAvailability(),
     '<details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><p>Only properties not covered by the fields above are stored here.</p><textarea name="advanced" rows="12" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (activity ? "Save changes" : "Create activity") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>'

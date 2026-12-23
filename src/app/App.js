@@ -745,13 +745,31 @@ export class App {
                 };
                 definition = { ...advanced, id, name: String(data.get("name") || "").trim(), description: String(data.get("description") || "").trim() };
                 if (!definition.name || !definition.description) throw new Error("Name and description are required.");
+                const requirementMinimumMoney = String(data.get("requirementMinimumMoney") || "").trim();
+                const requiredFlags = String(data.get("requirementFlags") || "").split("\\n").map((value) => value.trim()).filter(Boolean);
+                const requiredItems = String(data.get("requirementItems") || "").split("\\n").map((value) => value.trim()).filter(Boolean);
+                definition.requirements = {};
+                if (requirementMinimumMoney) {
+                  const minimumMoney = Number(requirementMinimumMoney);
+                  if (!Number.isFinite(minimumMoney) || minimumMoney < 0) throw new Error("Minimum money must be a non-negative number.");
+                  definition.requirements.minimumMoney = minimumMoney;
+                }
+                if (requiredFlags.length) definition.requirements.requiredFlags = [...new Set(requiredFlags)];
+                if (requiredItems.length) definition.requirements.requiredItems = [...new Set(requiredItems)];
+                if (data.get("availabilityEnabled") === "on") {
+                  const days = data.getAll("availabilityDays");
+                  const periods = data.getAll("availabilityPeriods");
+                  if (!days.length || !periods.length) throw new Error("Select at least one day and one period for activity availability.");
+                  definition.availability = {
+                    days: days.length === 7 ? ["*"] : days,
+                    periods: periods.length === 4 ? ["*"] : periods,
+                  };
+                } else {
+                  delete definition.availability;
+                }
                 if (isMainActivity) {
                   definition.locationId = String(data.get("locationId") || "").trim() || null;
                   definition.subActivityIds = readActivityJson("subActivityIds", [], true);
-                  definition.requirements = readActivityJson("requirements", {});
-                  const availabilityText = String(data.get("availability") || "").trim();
-                  if (availabilityText) definition.availability = readActivityJson("availability", {});
-                  else delete definition.availability;
                 } else {
                   const duration = Number(data.get("durationMinutes"));
                   const cost = Number(data.get("moneyCost"));
@@ -768,7 +786,6 @@ export class App {
                   const image = String(data.get("image") || "").trim();
                   if (sceneId) definition.sceneId = sceneId; else delete definition.sceneId;
                   if (image) definition.image = image; else delete definition.image;
-                  definition.requirements = readActivityJson("requirements", {});
                   definition.effects = readActivityJson("effects", [], true);
                 }
                 this.selectedPackContentType = requestedType;
