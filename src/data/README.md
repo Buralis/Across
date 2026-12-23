@@ -200,7 +200,7 @@ gameplay state. Legacy active activities receive an empty presence snapshot,
 so loading never rerolls their encounters. Loading validates the record,
 restores the snapshot without replaying actions, and recalculates effective
 values without applying effects.
-Storage uses one LocalStorage key per slot behind `LocalStorageAdapter`;
+Storage uses one JSON file per slot through Electron's `ElectronSaveAdapter` and the restricted preload bridge;
 serialization and format migrations are separate modules.
 
 Scene definitions, check branches, and effect declarations are validated by
