@@ -1,5 +1,18 @@
 import { escapeHtml } from "../components/escapeHtml.js";
 
+function getReferenceItems(pack, category) {
+  return (pack.categories?.[category] ?? []).map((item) => ({ id: item.id, label: item.title || item.subtitle || item.id }));
+}
+
+function renderReferenceSelect(name, label, items, value, { optional = false, wildcard = false } = {}) {
+  const options = [];
+  if (optional) options.push('<option value="">None</option>');
+  if (wildcard) options.push('<option value="*"' + (value === "*" ? " selected" : "") + '>Any character</option>');
+  if (value && value !== "*" && !items.some((item) => item.id === value)) options.push('<option value="' + escapeHtml(value) + '" selected>Missing reference: ' + escapeHtml(value) + '</option>');
+  for (const item of items) options.push('<option value="' + escapeHtml(item.id) + '"' + (item.id === value ? " selected" : "") + '>' + escapeHtml(item.label) + ' · ' + escapeHtml(item.id) + '</option>');
+  return '<label><span>' + label + '</span><select name="' + name + '"' + (!optional && !wildcard ? " required" : "") + '>' + options.join("") + '</select></label>';
+}
+
 const CATEGORY_LABELS = {
   characters: "Characters",
   locations: "Locations",
@@ -93,14 +106,15 @@ function renderNpcStringListEditor(type, title, values = []) {
     '<div class="scene-block-list__entries">' + entries + '</div></section>';
 }
 
-function renderNpcPresenceEditor(presence = {}) {
+function renderNpcPresenceEditor(presence = {}, pack = {}) {
   const locations = presence.locations ?? {};
+  const locationOptions = getReferenceItems(pack, "locations");
   const cards = Object.entries(locations).map(([locationId, config]) => {
     const advanced = { ...config };
     for (const key of ["baseChance", "interactionAvailability", "activityLabel", "guaranteed", "forbidden"]) delete advanced[key];
     return '<article class="scene-block-editor" data-npc-presence-entry>' +
       '<div class="scene-block-fields">' +
-      '<label><span>Location ID</span><input data-presence-location value="' + escapeHtml(locationId) + '" placeholder="location_id" /></label>' +
+      renderReferenceSelect("presenceLocation", "Location", locationOptions, locationId).replace('name="presenceLocation"', 'data-presence-location') +
       '<label><span>Presence chance (%)</span><input data-presence-chance type="number" min="0" max="100" step="1" value="' + escapeHtml(config.baseChance ?? 0) + '" /></label>' +
       '<label><span>Interaction availability</span><select data-presence-availability><option value="available"' + (config.interactionAvailability === "available" ? " selected" : "") + '>Available</option><option value="busy"' + (config.interactionAvailability === "busy" ? " selected" : "") + '>Busy</option><option value="unavailable"' + (config.interactionAvailability === "unavailable" ? " selected" : "") + '>Unavailable</option><option value="unknown"' + (config.interactionAvailability === "unknown" ? " selected" : "") + '>Unknown</option></select></label>' +
       '<label><span>Activity label (optional)</span><input data-presence-label value="' + escapeHtml(config.activityLabel ?? "") + '" /></label>' +
@@ -128,8 +142,8 @@ export function renderNpcEditor(pack, npc = null) {
     field("age", "Age", definition.age, "number", true),
     field("gender", "Gender", definition.gender, "text", true),
     field("occupation", "Occupation", definition.occupation, "text", true),
-    field("residenceId", "Residence location ID", definition.residenceId, "text", true),
-    field("workplaceId", "Workplace location ID (optional)", definition.workplaceId),
+    renderReferenceSelect("residenceId", "Residence", getReferenceItems(pack, "locations"), definition.residenceId),
+    renderReferenceSelect("workplaceId", "Workplace (optional)", getReferenceItems(pack, "locations"), definition.workplaceId, { optional: true }),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description) + '</textarea></label>',
     renderNpcNumericMapEditor("personality", "Personality", definition.personality),
     renderNpcNumericMapEditor("initialAttributes", "Initial attributes", definition.initialAttributes),
@@ -139,7 +153,7 @@ export function renderNpcEditor(pack, npc = null) {
     renderNpcStringListEditor("initialStatuses", "Initial relationship statuses", definition.initialStatuses),
     '<div class="content-item-editor__grid">' + field("initialEmploymentStatus", "Initial employment status (optional)", definition.initialEmploymentStatus) + '</div>',
     '<label class="content-item-editor__checkbox"><input type="checkbox" name="initiallyKnown"' + (definition.initiallyKnown === false ? "" : " checked") + ' /><span>Character is initially known to the player</span></label>',
-    renderNpcPresenceEditor(definition.presence),
+    renderNpcPresenceEditor(definition.presence, pack),
     '<details class="content-item-editor__advanced"><summary>Advanced character data (JSON)</summary><p>Portraits, presence, tags, initial statuses and other optional data.</p><textarea name="advanced" rows="18" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (npc ? "Save changes" : "Create character") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
@@ -252,6 +266,7 @@ export function renderSceneEditor(pack, scene = null) {
   const advanced = { ...definition };
   for (const key of ["id","title","blocks","startBlockId","unavailableChoiceBehavior","interaction"]) delete advanced[key];
   const interaction = definition.interaction ?? {};
+  const npcOptions = getReferenceItems(pack, "characters");
   const blockCards = blocks.map((block,index)=>renderSceneBlockEditor(block,index,blocks.length)).join("");
   const jsonField = (name,label,value,fallback) => '<label><span>'+label+'</span><textarea name="'+name+'" rows="5" spellcheck="false">'+escapeHtml(JSON.stringify(value ?? fallback,null,2))+'</textarea></label>';
   return [
@@ -264,7 +279,7 @@ export function renderSceneEditor(pack, scene = null) {
     '<label><span>Unavailable choices</span><select name="unavailableChoiceBehavior"><option value="hide"'+(definition.unavailableChoiceBehavior!=="disable"?" selected":"")+'>Hide</option><option value="disable"'+(definition.unavailableChoiceBehavior==="disable"?" selected":"")+'>Show disabled</option></select></label>',
     '</div>',
     '<section class="scene-interaction-editor"><div class="scene-block-list__heading"><div><h2>NPC interaction</h2><p>Turn this scene into an interaction available from an NPC profile.</p></div><label class="scene-block-checkbox"><input type="checkbox" name="hasInteraction"'+(definition.interaction?" checked":"")+' /> Enable interaction</label></div>',
-    '<div class="content-item-editor__grid"><label><span>NPC ID (* for any NPC)</span><input name="interactionNpcId" type="text" value="'+escapeHtml(interaction.npcId ?? "")+'" /></label><label><span>Interaction title</span><input name="interactionTitle" type="text" value="'+escapeHtml(interaction.title ?? "")+'" /></label><label class="scene-block-checkbox"><input type="checkbox" name="interactionRepeatable"'+(interaction.repeatable===false?"":" checked")+' /> Repeatable</label></div>',
+    '<div class="content-item-editor__grid">' + renderReferenceSelect("interactionNpcId", "Character", npcOptions, interaction.npcId, { wildcard: true }) + '<label><span>Interaction title</span><input name="interactionTitle" type="text" value="' + escapeHtml(interaction.title ?? "") + '" /></label><label class="scene-block-checkbox"><input type="checkbox" name="interactionRepeatable"' + (interaction.repeatable===false?"":" checked") + ' /> Repeatable</label></div>',
     jsonField("interactionAvailableWhen","Availability conditions (JSON array)",interaction.availableWhen,[]),
     jsonField("interactionInitialVariables","Initial scene variables (JSON object)",interaction.initialVariables,{}),
     '</section>',
@@ -287,6 +302,10 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
   const advanced = Object.fromEntries(Object.entries(definition).filter(([key]) => !known.includes(key)));
   const field = (name, label, value, type = "text") => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '" /></label>';
   const requirements = definition.requirements ?? {};
+  const locationOptions = getReferenceItems(pack, "locations");
+  const activityItems = pack.categories?.activities ?? [];
+  const subActivityOptions = activityItems.filter((item) => item.contentType === "subActivity").map((item) => ({ id: item.id, label: item.title || item.id }));
+  const sceneOptions = getReferenceItems(pack, "scenes");
   const renderRequirements = () => '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h3>Requirements</h3><p>All configured requirements must be met.</p></div></div>' +
     '<div class="content-item-editor__grid"><label><span>Minimum money (optional)</span><input name="requirementMinimumMoney" type="number" min="0" step="1" value="' + escapeHtml(requirements.minimumMoney ?? "") + '" /></label></div>' +
     '<label><span>Required story flags (one per line)</span><textarea name="requirementFlags" rows="3" spellcheck="false">' + escapeHtml((requirements.requiredFlags ?? []).join("\n")) + '</textarea></label>' +
@@ -313,8 +332,11 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
     field("name", "Name", definition.name),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description || "") + '</textarea></label>',
     isMain
-      ? '<h3>Main activity configuration</h3><div class="content-item-editor__grid">' + field("locationId", "Location ID (blank for no location)", definition.locationId ?? "") + '</div>' + json("subActivityIds", "Sub-activity IDs (JSON array)", definition.subActivityIds, [])
-      : '<h3>Sub-activity configuration</h3><div class="content-item-editor__grid">' + field("durationMinutes", "Duration in minutes", definition.durationMinutes ?? 0, "number") + field("moneyCost", "Money cost", definition.moneyCost ?? 0, "number") + field("moneyReward", "Money reward (optional)", definition.moneyReward ?? "", "number") + field("sceneId", "Scene ID (optional)", definition.sceneId ?? "") + field("image", "Preview image path (optional)", definition.image ?? "") + '</div>' + json("effects", "Effects (JSON array)", definition.effects, []),
+      ? '<h3>Main activity configuration</h3><div class="content-item-editor__grid">' + renderReferenceSelect("locationId", "Destination location", locationOptions, definition.locationId, { optional: true }) + '</div>' +
+        '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h3>Available sub-activities</h3><p>Select the actions offered by this activity.</p></div></div><div class="content-item-editor__grid">' +
+        subActivityOptions.map((item) => '<label class="content-item-editor__checkbox"><input type="checkbox" name="subActivityIds" value="' + escapeHtml(item.id) + '"' + ((definition.subActivityIds ?? []).includes(item.id) ? ' checked' : '') + ' /><span>' + escapeHtml(item.label) + '</span></label>').join("") +
+        (subActivityOptions.length ? "" : '<p class="content-pack-browser__hint">Create sub-activities in this pack first.</p>') + '</div></section>'
+      : '<h3>Sub-activity configuration</h3><div class="content-item-editor__grid">' + field("durationMinutes", "Duration in minutes", definition.durationMinutes ?? 0, "number") + field("moneyCost", "Money cost", definition.moneyCost ?? 0, "number") + field("moneyReward", "Money reward (optional)", definition.moneyReward ?? "", "number") + renderReferenceSelect("sceneId", "Scene (optional)", sceneOptions, definition.sceneId, { optional: true }) + field("image", "Preview image path (optional)", definition.image ?? "") + '</div>' + json("effects", "Effects (JSON array)", definition.effects, []),
     renderRequirements(),
     renderAvailability(),
     '<details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><p>Only properties not covered by the fields above are stored here.</p><textarea name="advanced" rows="12" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
