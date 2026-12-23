@@ -28,7 +28,7 @@ export function renderContentPacksScreen(packs, message = null) {
           pack.description ? '<p class="content-pack-card__description">' + escapeHtml(pack.description) + "</p>" : "",
           '<div class="content-pack-card__counts">' + counts.map((count) => "<span>" + count + "</span>").join("") + "</div>",
           pack.errors.length ? '<details class="content-pack-errors"><summary>' + pack.errors.length + " issue(s)</summary><ul>" + pack.errors.map((error) => "<li>" + escapeHtml(error) + "</li>").join("") + "</ul></details>" : "",
-          '<button type="button" class="content-pack-open" data-action="pack-open" data-pack-id="' + escapeHtml(pack.id) + '">Open pack</button>',
+          '<div class="content-pack-card__actions"><button type="button" class="button-secondary" data-action="pack-edit" data-pack-id="' + escapeHtml(pack.id) + '">Edit details</button><button type="button" class="content-pack-open" data-action="pack-open" data-pack-id="' + escapeHtml(pack.id) + '">Open pack</button></div>',
           "</article>",
         ].join("");
       }).join("")
@@ -49,6 +49,24 @@ export function renderContentPacksScreen(packs, message = null) {
   ].join("");
 }
 
+
+export function renderPackEditor(pack) {
+  const manifest = pack.manifest ?? {};
+  const field = (name, label, value) => '<label><span>' + label + '</span><input name="' + name + '" type="text" value="' + escapeHtml(value ?? "") + '" required /></label>';
+  return [
+    '<main class="content-packs-screen">',
+    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="pack-editor-back">Back to packs</button><div><span class="section-kicker">PACK SETTINGS</span><h1>Edit pack details</h1><p>' + escapeHtml(manifest.id || pack.id) + '</p></div></header>',
+    '<form class="content-item-editor"><div class="content-item-editor__grid">',
+    field("name", "Pack name", manifest.name),
+    field("author", "Author", manifest.author),
+    field("version", "Version (semver)", manifest.version),
+    field("minimumGameVersion", "Minimum Across version", manifest.minimumGameVersion),
+    '</div><label><span>Description</span><textarea name="description" rows="4" maxlength="500">' + escapeHtml(manifest.description || "") + '</textarea></label>',
+    '<p class="content-pack-browser__hint">Pack ID cannot be changed after creation. Use semantic versioning (for example 1.0.0).</p>',
+    '<div class="content-item-editor__actions"><button type="submit">Save pack details</button><button type="button" class="button-secondary" data-action="pack-editor-cancel">Cancel</button></div>',
+    '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
+  ].join("");
+}
 
 export function renderNpcEditor(pack, npc = null) {
   const definition = npc ? { ...npc } : { id: "", firstName: "", lastName: "", age: 25, gender: "", occupation: "", description: "" };

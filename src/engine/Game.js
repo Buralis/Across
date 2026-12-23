@@ -292,6 +292,14 @@ export class Game {
     return this.packManager.createPack(manifest);
   }
 
+  async savePackManifest(packId, manifest) {
+    const pack = this.packManager.getPacks().find(
+      (entry) => (entry.manifest?.id ?? entry.directory) === packId,
+    );
+    if (!pack) throw new Error('Content pack "' + packId + '" was not found.');
+    return this.packManager.savePackManifest(pack.directory, manifest);
+  }
+
   async getApplicationVersion() {
     return this.packManager.storage.getGameVersion();
   }
@@ -362,6 +370,7 @@ export class Game {
 
     return {
       id: packId,
+      manifest: { ...pack.manifest },
       name: pack.manifest?.name ?? pack.directory,
       description: pack.manifest?.description ?? "",
       categories: {

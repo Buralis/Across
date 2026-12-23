@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -267,6 +267,49 @@ export class App {
     if (this.selectedPackId) {
       const pack = this.game.getPackContentView(this.selectedPackId);
       if (pack) {
+        if (this.packEditorMode === "manifest") {
+          this.root.innerHTML = renderPackEditor(pack);
+          const back = () => {
+            this.packEditorMode = null;
+            this.selectedPackId = null;
+            this.renderContentPacksScreen();
+          };
+          this.root.querySelector('[data-action="pack-editor-back"]').addEventListener("click", back);
+          this.root.querySelector('[data-action="pack-editor-cancel"]').addEventListener("click", back);
+          this.root.querySelector(".content-item-editor").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const submit = form.querySelector('[type="submit"]');
+            const message = form.querySelector('[data-role="editor-message"]');
+            submit.disabled = true;
+            try {
+              const data = new FormData(form);
+              const manifest = {
+                ...pack.manifest,
+                id: pack.id,
+                name: String(data.get("name") || "").trim(),
+                author: String(data.get("author") || "").trim(),
+                version: String(data.get("version") || "").trim(),
+                minimumGameVersion: String(data.get("minimumGameVersion") || "").trim(),
+                description: String(data.get("description") || "").trim(),
+              };
+              if (!manifest.name || !manifest.author) throw new Error("Pack name and author are required.");
+              if (!/^\d+\.\d+\.\d+$/.test(manifest.version)) throw new Error("Version must use semantic versioning (for example 1.0.0).");
+              if (!/^\d+\.\d+\.\d+$/.test(manifest.minimumGameVersion)) throw new Error("Minimum Across version must use semantic versioning (for example 1.0.0).");
+              await this.game.savePackManifest(this.selectedPackId, manifest);
+              this.packEditorMode = null;
+              this.selectedPackId = null;
+              this.packManagerMessage = { success: true, text: "Pack details saved." };
+              this.renderContentPacksScreen();
+            } catch (error) {
+              message.hidden = false;
+              message.className = "content-pack-message content-pack-message--error";
+              message.textContent = error.message || "Unable to save pack details.";
+              submit.disabled = false;
+            }
+          });
+          return;
+        }
         const category = this.selectedPackCategory;
         const isNpc = category === "characters";
         const isLocation = category === "locations";
@@ -420,6 +463,14 @@ export class App {
     this.root.querySelector('[data-action="packs-back"]').addEventListener("click", () => {
       this.packManagerMessage = null;
       this.navigate("main-menu");
+    });
+
+    this.root.querySelectorAll('[data-action="pack-edit"]').forEach((button) => {
+      button.addEventListener("click", () => {
+        this.selectedPackId = button.dataset.packId;
+        this.packEditorMode = "manifest";
+        this.renderContentPacksScreen();
+      });
     });
 
     this.root.querySelectorAll('[data-action="pack-open"]').forEach((button) => {
