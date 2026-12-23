@@ -272,16 +272,19 @@ export class App {
 
     this.root.querySelector(".content-pack-create").addEventListener("submit", async (event) => {
       event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      const manifest = {
-        id: String(data.get("id") ?? "").trim(),
-        name: String(data.get("name") ?? "").trim(),
-        author: String(data.get("author") ?? "").trim(),
-        description: String(data.get("description") ?? "").trim(),
-        version: "1.0.0",
-        minimumGameVersion: await this.game.getApplicationVersion(),
-      };
+      const form = event.currentTarget;
+      const submitButton = form.querySelector('[type="submit"]');
+      submitButton.disabled = true;
       try {
+        const data = new FormData(form);
+        const manifest = {
+          id: String(data.get("id") ?? "").trim(),
+          name: String(data.get("name") ?? "").trim(),
+          author: String(data.get("author") ?? "").trim(),
+          description: String(data.get("description") ?? "").trim(),
+          version: "1.0.0",
+          minimumGameVersion: await this.game.getApplicationVersion(),
+        };
         await this.game.createContentPack(manifest);
         this.packManagerMessage = { success: true, text: "Content pack created." };
       } catch (error) {

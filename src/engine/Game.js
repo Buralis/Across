@@ -300,6 +300,7 @@ export class Game {
       id: pack.manifest?.id ?? pack.directory,
       name: pack.manifest?.name ?? pack.directory,
       author: pack.manifest?.author ?? "Unknown",
+      description: pack.manifest?.description ?? "",
       version: pack.manifest?.version ?? null,
       valid: pack.valid,
       errors: [...pack.errors],
