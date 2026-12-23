@@ -634,14 +634,25 @@ export class App {
                 definition.allowAbandon = data.get("allowAbandon") === "on";
                 const startStageId = String(data.get("startStageId") || "").trim();
                 if (startStageId) definition.startStageId = startStageId; else delete definition.startStageId;
-                const deadlineText = String(data.get("deadline") || "").trim();
-                if (deadlineText) {
-                  let deadline;
-                  try { deadline = JSON.parse(deadlineText); }
-                  catch (error) { throw new Error("Invalid deadline JSON: " + error.message); }
-                  if (!deadline || typeof deadline !== "object" || Array.isArray(deadline)) throw new Error("Deadline must be a JSON object.");
-                  if (Object.keys(deadline).length) definition.deadline = deadline; else delete definition.deadline;
-                } else delete definition.deadline;
+                const deadlineMode = String(data.get("deadlineMode") || "");
+                if (deadlineMode === "duration") {
+                  const durationPeriods = Number(data.get("deadlineDurationPeriods"));
+                  if (!Number.isInteger(durationPeriods) || durationPeriods <= 0) throw new Error("Deadline duration must be a positive whole number of periods.");
+                  definition.deadline = { durationPeriods, pauseWhileSuspended: data.get("deadlinePauseWhileSuspended") === "on" };
+                } else if (deadlineMode === "date") {
+                  const date = {
+                    year: Number(data.get("deadlineYear")),
+                    season: String(data.get("deadlineSeason") || ""),
+                    dayOfSeason: Number(data.get("deadlineDayOfSeason")),
+                  };
+                  const periodIndex = Number(data.get("deadlinePeriodIndex"));
+                  if (!Number.isInteger(date.year) || date.year < 1 || !["spring","summer","autumn","winter"].includes(date.season) || !Number.isInteger(date.dayOfSeason) || date.dayOfSeason < 1 || date.dayOfSeason > 28 || !Number.isInteger(periodIndex) || periodIndex < 0 || periodIndex > 3) {
+                    throw new Error("The fixed deadline date is invalid.");
+                  }
+                  definition.deadline = { date, periodIndex, pauseWhileSuspended: data.get("deadlinePauseWhileSuspended") === "on" };
+                } else {
+                  delete definition.deadline;
+                }
                 if (!definition.objectives.length || !definition.stages.length) throw new Error("A quest needs at least one objective and one stage.");
               }
               await this.game.savePackContent(this.selectedPackId, isActivity ? this.selectedPackContentType : contentType, definition);
