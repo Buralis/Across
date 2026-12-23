@@ -93,11 +93,30 @@ function renderNpcStringListEditor(type, title, values = []) {
     '<div class="scene-block-list__entries">' + entries + '</div></section>';
 }
 
+function renderNpcPresenceEditor(presence = {}) {
+  const locations = presence.locations ?? {};
+  const cards = Object.entries(locations).map(([locationId, config]) => {
+    const advanced = { ...config };
+    for (const key of ["baseChance", "interactionAvailability", "activityLabel", "guaranteed", "forbidden"]) delete advanced[key];
+    return '<article class="scene-block-editor" data-npc-presence-entry>' +
+      '<div class="scene-block-fields">' +
+      '<label><span>Location ID</span><input data-presence-location value="' + escapeHtml(locationId) + '" placeholder="location_id" /></label>' +
+      '<label><span>Presence chance (%)</span><input data-presence-chance type="number" min="0" max="100" step="1" value="' + escapeHtml(config.baseChance ?? 0) + '" /></label>' +
+      '<label><span>Interaction availability</span><select data-presence-availability><option value="available"' + (config.interactionAvailability === "available" ? " selected" : "") + '>Available</option><option value="busy"' + (config.interactionAvailability === "busy" ? " selected" : "") + '>Busy</option><option value="unavailable"' + (config.interactionAvailability === "unavailable" ? " selected" : "") + '>Unavailable</option><option value="unknown"' + (config.interactionAvailability === "unknown" ? " selected" : "") + '>Unknown</option></select></label>' +
+      '<label><span>Activity label (optional)</span><input data-presence-label value="' + escapeHtml(config.activityLabel ?? "") + '" /></label>' +
+      '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-guaranteed' + (config.guaranteed === true ? " checked" : "") + ' /><span>Always present</span></label>' +
+      '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-forbidden' + (config.forbidden === true ? " checked" : "") + ' /><span>Never present</span></label>' +
+      '</div><details class="content-item-editor__advanced"><summary>Advanced presence rules (JSON)</summary><textarea data-presence-advanced rows="8" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>' +
+      '<div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-presence-remove>Remove location</button></div></article>';
+  }).join("");
+  return '<section class="scene-block-list" data-npc-presence-editor><div class="scene-block-list__heading"><div><h2>Presence by location</h2><p>Configure where this character may appear. Advanced rules can define time, relationship and story modifiers.</p></div><button type="button" class="button-secondary" data-presence-add>Add location</button></div><div class="scene-block-list__entries" data-presence-list>' + cards + '</div></section>';
+}
+
 export function renderNpcEditor(pack, npc = null) {
   const definition = npc ? { ...npc } : { id: "", firstName: "", lastName: "", age: 25, gender: "", occupation: "", description: "", residenceId: "", personality: { confidence: 50, sociability: 50, patience: 50, impulsiveness: 50, honesty: 50, ambition: 50, empathy: 50 }, tags: [], availability: { schedule: "not_configured" } };
   delete definition.source;
   const advanced = { ...definition };
-  for (const field of ["id", "firstName", "lastName", "age", "gender", "occupation", "description", "residenceId", "workplaceId", "personality", "initialAttributes", "initialSkills", "initialRelationships", "tags", "initialStatuses", "initiallyKnown", "initialEmploymentStatus"]) delete advanced[field];
+  for (const field of ["id", "firstName", "lastName", "age", "gender", "occupation", "description", "residenceId", "workplaceId", "personality", "initialAttributes", "initialSkills", "initialRelationships", "tags", "initialStatuses", "initiallyKnown", "initialEmploymentStatus", "presence"]) delete advanced[field];
   const field = (name, label, value, type = "text", required = false) => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '"' + (npc && name === "id" ? " readonly" : "") + (required ? " required" : "") + ' /></label>';
   return [
     '<main class="content-packs-screen">',
@@ -120,6 +139,7 @@ export function renderNpcEditor(pack, npc = null) {
     renderNpcStringListEditor("initialStatuses", "Initial relationship statuses", definition.initialStatuses),
     '<div class="content-item-editor__grid">' + field("initialEmploymentStatus", "Initial employment status (optional)", definition.initialEmploymentStatus) + '</div>',
     '<label class="content-item-editor__checkbox"><input type="checkbox" name="initiallyKnown"' + (definition.initiallyKnown === false ? "" : " checked") + ' /><span>Character is initially known to the player</span></label>',
+    renderNpcPresenceEditor(definition.presence),
     '<details class="content-item-editor__advanced"><summary>Advanced character data (JSON)</summary><p>Portraits, presence, tags, initial statuses and other optional data.</p><textarea name="advanced" rows="18" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (npc ? "Save changes" : "Create character") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',

@@ -330,6 +330,22 @@ export class App {
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
           if (isNpc) {
+            this.root.querySelector("[data-presence-add]")?.addEventListener("click", () => {
+              this.root.querySelector("[data-presence-list]").insertAdjacentHTML("beforeend",
+                '<article class="scene-block-editor" data-npc-presence-entry><div class="scene-block-fields">' +
+                '<label><span>Location ID</span><input data-presence-location placeholder="location_id" /></label>' +
+                '<label><span>Presence chance (%)</span><input data-presence-chance type="number" min="0" max="100" step="1" value="50" /></label>' +
+                '<label><span>Interaction availability</span><select data-presence-availability><option value="available">Available</option><option value="busy">Busy</option><option value="unavailable">Unavailable</option><option value="unknown">Unknown</option></select></label>' +
+                '<label><span>Activity label (optional)</span><input data-presence-label /></label>' +
+                '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-guaranteed /><span>Always present</span></label>' +
+                '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-forbidden /><span>Never present</span></label>' +
+                '</div><details class="content-item-editor__advanced"><summary>Advanced presence rules (JSON)</summary><textarea data-presence-advanced rows="8" spellcheck="false">{}</textarea></details>' +
+                '<div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-presence-remove>Remove location</button></div></article>');
+            });
+            this.root.querySelector("[data-presence-list]")?.addEventListener("click", (event) => {
+              const remove = event.target.closest("[data-presence-remove]");
+              if (remove) remove.closest("[data-npc-presence-entry]").remove();
+            });
             this.root.querySelectorAll("[data-npc-string-add]").forEach((button) => {
               button.addEventListener("click", () => {
                 const list = this.root.querySelector('[data-npc-string-list="' + button.dataset.npcStringAdd + '"] .scene-block-list__entries');
@@ -531,6 +547,28 @@ export class App {
               const advanced = JSON.parse(String(data.get("advanced") || "{}"));
               if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced data must be a JSON object.");
               if (isNpc) {
+                const presenceLocations = {};
+                for (const [index, entry] of [...form.querySelectorAll("[data-npc-presence-entry]")].entries()) {
+                  const locationId = entry.querySelector("[data-presence-location]").value.trim();
+                  const rawChance = entry.querySelector("[data-presence-chance]").value;
+                  if (!/^[a-z][a-z0-9_]*$/.test(locationId)) throw new Error("Presence entry " + (index + 1) + " needs a valid location ID.");
+                  if (Object.hasOwn(presenceLocations, locationId)) throw new Error('Duplicate presence location "' + locationId + '".');
+                  if (rawChance === "" || !Number.isFinite(Number(rawChance)) || Number(rawChance) < 0 || Number(rawChance) > 100) throw new Error("Presence chances must be between 0 and 100.");
+                  const config = JSON.parse(entry.querySelector("[data-presence-advanced]").value || "{}");
+                  if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("Advanced presence rules must be a JSON object.");
+                  config.baseChance = Number(rawChance);
+                  config.interactionAvailability = entry.querySelector("[data-presence-availability]").value;
+                  const label = entry.querySelector("[data-presence-label]").value.trim();
+                  if (label) config.activityLabel = label; else delete config.activityLabel;
+                  const guaranteed = entry.querySelector("[data-presence-guaranteed]").checked;
+                  const forbidden = entry.querySelector("[data-presence-forbidden]").checked;
+                  if (guaranteed && forbidden) throw new Error("A character cannot be both always and never present at the same location.");
+                  if (guaranteed) config.guaranteed = true; else delete config.guaranteed;
+                  if (forbidden) config.forbidden = true; else delete config.forbidden;
+                  presenceLocations[locationId] = config;
+                }
+                if (Object.keys(presenceLocations).length) advanced.presence = { ...(advanced.presence ?? {}), locations: presenceLocations };
+                else delete advanced.presence;
                 for (const type of ["tags", "initialStatuses"]) {
                   const values = [...form.querySelectorAll('[data-npc-string-list="' + type + '"] [data-npc-string-value]')].map((input) => input.value.trim()).filter(Boolean);
                   if (new Set(values).size !== values.length) throw new Error(type + " cannot contain duplicate entries.");
