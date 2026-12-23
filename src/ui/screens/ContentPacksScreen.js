@@ -82,10 +82,10 @@ function renderNpcNumericMapEditor(type, title, values = {}) {
 }
 
 export function renderNpcEditor(pack, npc = null) {
-  const definition = npc ? { ...npc } : { id: "", firstName: "", lastName: "", age: 25, gender: "", occupation: "", description: "" };
+  const definition = npc ? { ...npc } : { id: "", firstName: "", lastName: "", age: 25, gender: "", occupation: "", description: "", residenceId: "", personality: { confidence: 50, sociability: 50, patience: 50, impulsiveness: 50, honesty: 50, ambition: 50, empathy: 50 }, tags: [], availability: { schedule: "not_configured" } };
   delete definition.source;
   const advanced = { ...definition };
-  for (const field of ["id", "firstName", "lastName", "age", "gender", "occupation", "description", "personality", "initialAttributes", "initialSkills", "initialRelationships"]) delete advanced[field];
+  for (const field of ["id", "firstName", "lastName", "age", "gender", "occupation", "description", "residenceId", "workplaceId", "personality", "initialAttributes", "initialSkills", "initialRelationships"]) delete advanced[field];
   const field = (name, label, value, type = "text", required = false) => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '"' + (npc && name === "id" ? " readonly" : "") + (required ? " required" : "") + ' /></label>';
   return [
     '<main class="content-packs-screen">',
@@ -97,6 +97,8 @@ export function renderNpcEditor(pack, npc = null) {
     field("age", "Age", definition.age, "number", true),
     field("gender", "Gender", definition.gender, "text", true),
     field("occupation", "Occupation", definition.occupation, "text", true),
+    field("residenceId", "Residence location ID", definition.residenceId, "text", true),
+    field("workplaceId", "Workplace location ID (optional)", definition.workplaceId),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description) + '</textarea></label>',
     renderNpcNumericMapEditor("personality", "Personality", definition.personality),
     renderNpcNumericMapEditor("initialAttributes", "Initial attributes", definition.initialAttributes),

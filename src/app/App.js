@@ -631,9 +631,11 @@ export class App {
                   gender: String(data.get("gender") || "").trim(),
                   occupation: String(data.get("occupation") || "").trim(),
                   description: String(data.get("description") || "").trim(),
+                  residenceId: String(data.get("residenceId") || "").trim(),
+                  ...(String(data.get("workplaceId") || "").trim() ? { workplaceId: String(data.get("workplaceId")).trim() } : {}),
                 };
                 if (!Number.isInteger(definition.age) || definition.age < 1) throw new Error("Age must be a positive whole number.");
-                for (const field of ["firstName", "lastName", "gender", "occupation", "description"]) if (!definition[field]) throw new Error(field + " is required.");
+                for (const field of ["firstName", "lastName", "gender", "occupation", "description", "residenceId"]) if (!definition[field]) throw new Error(field + " is required.");
               } else if (isLocation) {
                 definition = {
                   ...advanced,
