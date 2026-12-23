@@ -366,11 +366,17 @@ export class ContentRegistry {
   async load({
     additionalNpcs = [],
     additionalScenes = [],
+    additionalMainActivities = [],
+    additionalSubActivities = [],
+    additionalQuests = [],
   } = {}) {
     this.registerCollection("world", worldData);
     this.registerCollection("time", timeConfiguration);
     this.registerCollection("locations", locations);
-    this.registerCollection("activities", activities);
+    this.registerCollection("activities", {
+      mainActivities: [...activities.mainActivities, ...additionalMainActivities],
+      subActivities: [...activities.subActivities, ...additionalSubActivities],
+    });
     this.registerCollection("scenes", scenes);
     this.registerCollection("d100Rules", d100Rules);
     this.registerCollection("relationshipRules", relationshipRules);
@@ -433,7 +439,7 @@ export class ContentRegistry {
     this.registerCollection(
       "quests",
       this.validateQuestDefinitions(
-        questDefinitions,
+        [...questDefinitions, ...additionalQuests],
         npcValidation.definitions,
       ),
     );

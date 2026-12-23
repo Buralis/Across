@@ -20,6 +20,12 @@ contextBridge.exposeInMainWorld(
         ipcRenderer.invoke("packs:list-npcs", packDirectory),
       listScenes: (packDirectory) =>
         ipcRenderer.invoke("packs:list-scenes", packDirectory),
+      listMainActivities: (packDirectory) =>
+        ipcRenderer.invoke("packs:list-main-activities", packDirectory),
+      listSubActivities: (packDirectory) =>
+        ipcRenderer.invoke("packs:list-sub-activities", packDirectory),
+      listQuests: (packDirectory) =>
+        ipcRenderer.invoke("packs:list-quests", packDirectory),
     }),
     version: () => ipcRenderer.invoke("app:version"),
   })

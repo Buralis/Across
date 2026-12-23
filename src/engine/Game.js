@@ -169,10 +169,16 @@ export class Game {
 
     const additionalNpcs = this.packManager.getNpcs();
     const additionalScenes = this.packManager.getScenes();
+    const additionalMainActivities = this.packManager.getMainActivities();
+    const additionalSubActivities = this.packManager.getSubActivities();
+    const additionalQuests = this.packManager.getQuests();
 
     await this.content.load({
       additionalNpcs,
       additionalScenes,
+      additionalMainActivities,
+      additionalSubActivities,
+      additionalQuests,
     });
 
     this.packManager.addNpcValidationErrors(

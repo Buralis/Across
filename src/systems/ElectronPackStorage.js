@@ -8,6 +8,9 @@ export class ElectronPackStorage {
       typeof api.list !== "function" ||
       typeof api.listNpcs !== "function" ||
       typeof api.listScenes !== "function" ||
+      typeof api.listMainActivities !== "function" ||
+      typeof api.listSubActivities !== "function" ||
+      typeof api.listQuests !== "function" ||
       typeof getVersion !== "function"
     ) {
       throw new Error("Electron pack storage is unavailable.");
@@ -27,6 +30,18 @@ export class ElectronPackStorage {
 
   async listScenes(packDirectory) {
     return this.api.listScenes(packDirectory);
+  }
+
+  async listMainActivities(packDirectory) {
+    return this.api.listMainActivities(packDirectory);
+  }
+
+  async listSubActivities(packDirectory) {
+    return this.api.listSubActivities(packDirectory);
+  }
+
+  async listQuests(packDirectory) {
+    return this.api.listQuests(packDirectory);
   }
 
   async getGameVersion() {

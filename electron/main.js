@@ -88,6 +88,47 @@ const settingsPath = join(userDataPath, "settings.json");
 
 const packsPath = join(userDataPath, "packs");
 
+async function listPackJsonFiles(packDirectory, relativeDirectory, propertyName, label) {
+  if (
+    typeof packDirectory !== "string" ||
+    !/^[a-zA-Z0-9_-]+$/.test(packDirectory)
+  ) {
+    throw new Error("Invalid pack directory.");
+  }
+
+  const directoryPath = join(packsPath, packDirectory, relativeDirectory);
+  let entries;
+
+  try {
+    entries = await readdir(directoryPath, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+
+  return Promise.all(
+    entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
+      .map(async (entry) => {
+        try {
+          const content = await readFile(join(directoryPath, entry.name), "utf-8");
+          return {
+            filename: entry.name,
+            [propertyName]: JSON.parse(content),
+            error: null,
+          };
+        } catch {
+          return {
+            filename: entry.name,
+            [propertyName]: null,
+            error: `Invalid ${label} JSON file.`,
+          };
+        }
+      })
+  );
+}
+
+
 async function loadSettings() {
   try {
     const content = await readFile(settingsPath, "utf-8");
@@ -360,6 +401,19 @@ ipcMain.handle("packs:list-scenes", async (_event, packDirectory) => {
     })
   );
 });
+
+
+ipcMain.handle("packs:list-main-activities", (_event, packDirectory) =>
+  listPackJsonFiles(packDirectory, join("activities", "main"), "activity", "main activity")
+);
+
+ipcMain.handle("packs:list-sub-activities", (_event, packDirectory) =>
+  listPackJsonFiles(packDirectory, join("activities", "sub"), "activity", "sub-activity")
+);
+
+ipcMain.handle("packs:list-quests", (_event, packDirectory) =>
+  listPackJsonFiles(packDirectory, "quests", "quest", "quest")
+);
 
 ipcMain.handle("app:version", () => app.getVersion());
 

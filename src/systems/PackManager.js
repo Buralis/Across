@@ -31,6 +31,12 @@ export class PackManager {
     this.packs = [];
     this.npcs = [];
     this.scenes = [];
+    this.mainActivities = [];
+    this.subActivities = [];
+    this.quests = [];
+    this.mainActivities = [];
+    this.subActivities = [];
+    this.quests = [];
   }
 
   async discoverPacks() {
@@ -111,6 +117,9 @@ export class PackManager {
 
     const npcEntries = [];
     const sceneEntries = [];
+    const mainActivityEntries = [];
+    const subActivityEntries = [];
+    const questEntries = [];
 
     await Promise.all(
       this.packs.filter((pack) => pack.valid).map(async (pack) => {
@@ -196,6 +205,38 @@ export class PackManager {
           pack.sceneFiles = [];
           pack.errors.push(`Scene loading failed: ${error.message}`);
         }
+
+        for (const [method, property, target, label] of [
+          ["listMainActivities", "activity", mainActivityEntries, "main activity"],
+          ["listSubActivities", "activity", subActivityEntries, "sub-activity"],
+          ["listQuests", "quest", questEntries, "quest"],
+        ]) {
+          try {
+            const files = await this.storage[method](pack.directory);
+
+            for (const file of files) {
+              const definition = file[property];
+
+              if (
+                file.error ||
+                !definition ||
+                typeof definition !== "object" ||
+                Array.isArray(definition) ||
+                typeof definition.id !== "string" ||
+                !/^[a-z][a-z0-9_]*$/.test(definition.id)
+              ) {
+                pack.errors.push(
+                  `${label} file "${file.filename}": Invalid ${label} definition.`
+                );
+                continue;
+              }
+
+              target.push({ definition, pack, filename: file.filename });
+            }
+          } catch (error) {
+            pack.errors.push(`Unable to load ${label} files: ${error.message}`);
+          }
+        }
       })
     );
 
@@ -222,6 +263,33 @@ export class PackManager {
       (entry) => entry.scene.id,
       "scene"
     ).map(({ scene }) => scene);
+
+    this.mainActivities = this.removeDuplicateEntries(
+      mainActivityEntries,
+      (entry) => entry.definition.id,
+      "main activity"
+    ).map(({ definition, pack, filename }) => ({
+      ...definition,
+      source: { packId: pack.manifest.id, packName: pack.manifest.name, filename },
+    }));
+
+    this.subActivities = this.removeDuplicateEntries(
+      subActivityEntries,
+      (entry) => entry.definition.id,
+      "sub-activity"
+    ).map(({ definition, pack, filename }) => ({
+      ...definition,
+      source: { packId: pack.manifest.id, packName: pack.manifest.name, filename },
+    }));
+
+    this.quests = this.removeDuplicateEntries(
+      questEntries,
+      (entry) => entry.definition.id,
+      "quest"
+    ).map(({ definition, pack, filename }) => ({
+      ...definition,
+      source: { packId: pack.manifest.id, packName: pack.manifest.name, filename },
+    }));
 
     return this.getPacks();
   }
@@ -292,6 +360,18 @@ export class PackManager {
       ...npc,
       source: { ...npc.source },
     }));
+  }
+
+  getMainActivities() {
+    return this.mainActivities.map((entry) => ({ ...entry, source: { ...entry.source } }));
+  }
+
+  getSubActivities() {
+    return this.subActivities.map((entry) => ({ ...entry, source: { ...entry.source } }));
+  }
+
+  getQuests() {
+    return this.quests.map((entry) => ({ ...entry, source: { ...entry.source } }));
   }
 
   getScenes() {
