@@ -429,6 +429,29 @@ export function renderQuestEntryEditor(entry, index, type, options = {}) {
     (value && !items.some((item) => item.id === value) ? '<option value="' + escapeHtml(value) + '" selected>Missing reference: ' + escapeHtml(value) + '</option>' : '') +
     items.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (item.id === value ? ' selected' : '') + '>' + escapeHtml(item.label || item.id) + '</option>').join("") +
     '</select></label>';
+  const renderCondition = (condition = {}, conditionIndex = index) => {
+    const roots = ["player","money","gameVariables","inventory","relationships","questProgress","storyFlags","activeEffects","location","time","scene"];
+    const parts = String(condition.path ?? "player.attributes.charisma").split(".");
+    const root = parts.shift() || "player";
+    const operator = condition.operator ?? "gte";
+    return '<div class="quest-condition-editor" data-quest-condition><div class="content-item-editor__grid">' +
+      '<label><span>State category</span><select data-condition-root>' + roots.map((item) => '<option value="' + item + '"' + (root === item ? ' selected' : '') + '>' + item + '</option>').join("") + '</select></label>' +
+      '<label><span>Property path</span><input data-condition-path value="' + escapeHtml(parts.join(".")) + '" placeholder="attributes.charisma" /></label>' +
+      '<label><span>Operator</span><select data-condition-operator>' + ["eq","ne","gt","gte","lt","lte","hasFlag","notHasFlag"].map((item) => '<option value="' + item + '"' + (operator === item ? ' selected' : '') + '>' + item + '</option>').join("") + '</select></label>' +
+      '<label><span>Comparison value (JSON)</span><input data-condition-value value="' + escapeHtml(condition.value === undefined ? "" : JSON.stringify(condition.value)) + '" placeholder="5, true, string" /></label>' +
+      '</div><p class="content-pack-browser__hint">For flag checks, select Story flags and enter the flag ID as the property path. Numeric operators require a number.</p></div>';
+  };
+  const renderConditionList = (fieldName, title, values = []) =>
+    '<section class="scene-block-list"><div class="scene-block-list__heading"><strong>' + title + '</strong><button type="button" class="button-secondary" data-quest-condition-add="' + fieldName + '">Add condition</button></div><div data-quest-condition-list="' + fieldName + '">' +
+    values.map((condition, conditionIndex) => '<article class="scene-block-editor"><div class="scene-block-editor__heading"><strong>Condition ' + (conditionIndex + 1) + '</strong><button type="button" class="button-secondary" data-quest-condition-remove>Remove</button></div>' + renderCondition(condition, conditionIndex) + '</article>').join("") +
+    '</div></section>';
+  if (["startingCondition","completionCondition","failureCondition"].includes(type)) {
+    return '<article class="scene-block-editor" data-quest-entry="' + type + '"><div class="scene-block-editor__heading"><strong>' + label + ' ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-quest-entry-remove>Remove</button></div>' + renderCondition(entry) + '</article>';
+  }
+  if (["reward","consequence","abandonConsequence"].includes(type)) {
+    const effect = entry.type === "money" && entry.target === undefined ? { ...entry, target: "money" } : entry;
+    return '<article class="scene-block-editor" data-quest-entry="' + type + '"><div class="scene-block-editor__heading"><strong>' + label + ' ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-quest-entry-remove>Remove</button></div><div class="scene-effect-list" data-quest-effect-list>' + renderSceneEffectEditor(effect, index, options) + '</div></article>';
+  }
   if (type === "objective") {
     const isEvent = (entry.type ?? (entry.eventType ? "event" : "condition")) === "event";
     const known = ["id","title","description","stageId","type","eventType","match","condition","optional","hidden","requiredCount","progressPerEvent","conditions","revealWhen","recordDecision","setVariable"];
@@ -438,9 +461,9 @@ export function renderQuestEntryEditor(entry, index, type, options = {}) {
       '<label><span>Description</span><textarea data-quest-field="description" rows="2">' + escapeHtml(entry.description ?? "") + '</textarea></label>' +
       '<div class="content-item-editor__grid"><label><span>Required count (optional)</span><input data-quest-field="requiredCount" type="number" min="1" step="1" value="' + escapeHtml(entry.requiredCount ?? "") + '" /></label><label><span>Progress per event (optional)</span><input data-quest-field="progressPerEvent" type="number" min="1" step="1" value="' + escapeHtml(entry.progressPerEvent ?? "") + '" /></label><label class="content-item-editor__checkbox"><input data-quest-field="optional" type="checkbox"' + (entry.optional ? " checked" : "") + ' /><span>Optional objective</span></label><label class="content-item-editor__checkbox"><input data-quest-field="hidden" type="checkbox"' + (entry.hidden ? " checked" : "") + ' /><span>Hidden until revealed</span></label></div>' +
       '<details class="content-item-editor__advanced" open><summary>' + (isEvent ? "Event matching" : "Completion condition") + '</summary>' +
-      (isEvent ? '<div class="content-item-editor__grid"><label><span>Event type</span><input data-quest-field="eventType" value="' + escapeHtml(entry.eventType ?? "") + '" placeholder="scene.started" /></label></div>' + jsonField("match","Event match (JSON object)",entry.match,{}) : jsonField("condition","Condition (JSON object)",entry.condition,{})) +
-      jsonField("conditions","Additional conditions (JSON array)",entry.conditions,[]) +
-      jsonField("revealWhen","Reveal conditions (JSON array, used when hidden)",entry.revealWhen,[]) +
+      (isEvent ? '<div class="content-item-editor__grid"><label><span>Event type</span><input data-quest-field="eventType" value="' + escapeHtml(entry.eventType ?? "") + '" placeholder="scene.started" /></label></div>' + jsonField("match","Event match (JSON object)",entry.match,{}) : '<section class="scene-block-list"><h4>Completion condition</h4>' + renderCondition(entry.condition ?? {}) + '</section>') +
+      renderConditionList("conditions","Additional conditions",entry.conditions ?? []) +
+      renderConditionList("revealWhen","Reveal conditions (used when hidden)",entry.revealWhen ?? []) +
       jsonField("recordDecision","Record decision (optional JSON object)",entry.recordDecision,{}) +
       jsonField("setVariable","Set quest variable (optional JSON object)",entry.setVariable,{}) +
       '</details><details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><textarea data-quest-extra rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(extra,null,2)) + '</textarea></details></article>';
@@ -455,7 +478,9 @@ export function renderQuestEntryEditor(entry, index, type, options = {}) {
       (options.objectives ?? []).map((item) => '<option value="' + escapeHtml(item.id) + '"' + ((entry.objectiveIds ?? []).includes(item.id) ? ' selected' : '') + '>' + escapeHtml(item.label || item.id) + '</option>').join("") +
       '</select></label><label><span>Objective completion mode</span><select data-quest-field="objectiveMode"><option value="independent"' + (entry.objectiveMode !== "sequential" ? " selected" : "") + '>Independent</option><option value="sequential"' + (entry.objectiveMode === "sequential" ? " selected" : "") + '>Sequential</option></select></label>' +
       renderIdSelect("nextStageId", "Next stage (optional)", options.stages ?? [], entry.nextStageId, true) + '</div>' +
-      jsonField("branches","Branches (JSON array)",entry.branches,[]) + jsonField("triggers","Triggers (JSON array)",entry.triggers,[]) + jsonField("effects","Stage effects (JSON array)",entry.effects,[]) + jsonField("unlockQuestIds","Unlock quest IDs (JSON array)",entry.unlockQuestIds,[]) +
+      jsonField("branches","Branches (JSON array)",entry.branches,[]) + jsonField("triggers","Triggers (JSON array)",entry.triggers,[]) +
+      '<section class="scene-block-list"><div class="scene-block-list__heading"><strong>Stage effects</strong><button type="button" class="button-secondary" data-quest-effect-add>Add effect</button></div><div class="scene-effect-list" data-quest-effect-list>' + (entry.effects ?? []).map((effect,i)=>renderSceneEffectEditor(effect,i,options)).join("") + '</div></section>' +
+      jsonField("unlockQuestIds","Unlock quest IDs (JSON array)",entry.unlockQuestIds,[]) +
       '<details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><textarea data-quest-extra rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(extra,null,2)) + '</textarea></details></article>';
   }
   return '<article class="scene-block-editor" data-quest-entry="' + type + '">' +
@@ -494,7 +519,7 @@ export function renderQuestEditor(pack, quest = null) {
     '<div class="content-item-editor__grid"><label><span>Season</span><select name="deadlineSeason">' + (pack.editorOptions?.seasons ?? []).map((season) => '<option value="' + escapeHtml(season.id) + '"' + (definition.deadline?.date?.season === season.id ? " selected" : "") + '>' + escapeHtml(season.label) + '</option>').join("") + '</select></label><label><span>Period</span><select name="deadlinePeriodIndex">' + (pack.editorOptions?.periods ?? []).map((period,index) => '<option value="' + index + '"' + ((definition.deadline?.periodIndex ?? 0) === index ? " selected" : "") + '>' + escapeHtml(period.label) + '</option>').join("") + '</select></label></div>',
     '<label class="scene-block-checkbox"><input name="deadlinePauseWhileSuspended" type="checkbox"' + (definition.deadline?.pauseWhileSuspended ? " checked" : "") + ' /> Pause deadline while quest is suspended</label></details>',
     '<label class="scene-block-checkbox"><input name="allowAbandon" type="checkbox"' + (definition.allowAbandon !== false ? " checked" : "") + ' /> Player can abandon this quest</label>',
-    '<details class="content-item-editor__advanced" open><summary>Quest progression</summary><p>Objectives and stages define the quest progression. Each field accepts its corresponding JSON array.</p>',
+    '<details class="content-item-editor__advanced" open><summary>Quest progression</summary><p>Objectives and stages define the quest progression. Conditions and effects use structured editors; advanced progression rules remain editable as JSON.</p>',
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Stages</strong><button type="button" class="button-secondary" data-quest-entry-add="stage">Add stage</button></div><div data-quest-entry-list="stage">' + definition.stages.map((entry,index) => renderQuestEntryEditor(entry,index,"stage",{stages:stageOptions,objectives:objectiveOptions})).join("") + '</div></div>',
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Objectives</strong><button type="button" class="button-secondary" data-quest-entry-add="objective">Add objective</button></div><div data-quest-entry-list="objective">' + definition.objectives.map((entry,index) => renderQuestEntryEditor(entry,index,"objective",{stages:stageOptions,objectives:objectiveOptions})).join("") + '</div></div>',
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Starting conditions</strong><button type="button" class="button-secondary" data-quest-entry-add="startingCondition">Add</button></div><div data-quest-entry-list="startingCondition">' + (definition.startingConditions || []).map((entry,index) => renderQuestEntryEditor(entry,index,"startingCondition")).join("") + '</div></div>',

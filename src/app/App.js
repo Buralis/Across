@@ -19,6 +19,62 @@ function formatCheckResult(result, includeTarget = true) {
     : `D100: ${String(result.roll).padStart(2, "0")} · ${outcome}.`;
 }
 
+function parseQuestConditionCard(card, index) {
+  const root = card.querySelector("[data-condition-root]")?.value ?? "";
+  const suffix = card.querySelector("[data-condition-path]")?.value.trim() ?? "";
+  const operator = card.querySelector("[data-condition-operator]")?.value ?? "";
+  if (!root || !operator) throw new Error("Condition " + (index + 1) + " is incomplete.");
+  const path = suffix ? root + "." + suffix : root;
+  const condition = { path, operator };
+  if (!["hasFlag", "notHasFlag"].includes(operator)) {
+    const raw = card.querySelector("[data-condition-value]")?.value.trim() ?? "";
+    if (!raw) throw new Error("Condition " + (index + 1) + " needs a comparison value.");
+    try { condition.value = JSON.parse(raw); }
+    catch (error) { throw new Error("Invalid value in condition " + (index + 1) + ": " + error.message); }
+  }
+  return condition;
+}
+
+function parseQuestEffectCard(effectCard, effectIndex) {
+  const effectType = effectCard.querySelector("[data-effect-type]")?.value;
+  if (!effectType) throw new Error("Effect " + (effectIndex + 1) + " has no type.");
+  const value = (name) => effectCard.querySelector('[data-effect-field="' + name + '"]')?.value ?? "";
+  const number = (name) => {
+    const parsed = Number(value(name));
+    if (!Number.isFinite(parsed)) throw new Error("Effect " + (effectIndex + 1) + " needs a numeric " + name + ".");
+    return parsed;
+  };
+  const effect = { type: effectType };
+  if (["relationship", "relationship_modifier"].includes(effectType)) {
+    const characterId = value("characterId").trim(), metric = value("metric").trim();
+    if (!characterId || !metric) throw new Error("Relationship effects need a character and metric.");
+    effect.target = { characterId, metric };
+  } else if (effectType !== "money") {
+    effect.target = value("target").trim();
+    if (!effect.target) throw new Error("Effect " + (effectIndex + 1) + " needs a target.");
+  } else effect.target = "money";
+  if (effectType === "story_flag") effect.value = value("booleanValue") === "true";
+  else if (effectType !== "remove_story_flag") effect.value = number("value");
+  if (["influence", "game_variable"].includes(effectType)) effect.operation = value("operation") || "add";
+  if (EFFECT_MODIFIER_TYPES_FOR_EDITOR.has(effectType)) {
+    effect.duration = { type: value("durationType") || "permanent" };
+    if (effect.duration.type === "temporary") effect.duration.days = number("durationDays");
+    effect.stacking = value("stacking") || "stack";
+    const key = value("stackingKey").trim();
+    if (key) effect.stackingKey = key;
+  } else if (effectType === "influence") {
+    effect.duration = { type: value("durationType") || "permanent" };
+    if (effect.duration.type === "temporary") effect.duration.days = number("durationDays");
+  }
+  const extra = effectCard.querySelector("[data-effect-extra]");
+  if (extra) {
+    const additional = JSON.parse(extra.value || "{}");
+    if (!additional || typeof additional !== "object" || Array.isArray(additional)) throw new Error("Effect additional properties must be an object.");
+    Object.assign(effect, additional);
+  }
+  return effect;
+}
+
 export class App {
   constructor({ root, game, settings = {}, settingsStorage = null }) {
     if (!root) {
@@ -389,10 +445,14 @@ export class App {
           }
           if (isQuest) {
             const addTemplates = {
-              objective: { id: "objective_new", title: "New objective", description: "Describe what the player must do.", stageId: "", type: "condition", condition: {} },
+              objective: { id: "objective_new", title: "New objective", description: "Describe what the player must do.", stageId: "", type: "condition", condition: { path: "player.attributes.charisma", operator: "gte", value: 5 } },
               stage: { id: "stage_new", title: "New stage", objectiveIds: [], objectiveMode: "independent" },
-              startingCondition: {}, startTrigger: {}, completionCondition: {}, failureCondition: {},
-              reward: {}, consequence: {}, abandonConsequence: {},
+              startingCondition: { path: "player.attributes.charisma", operator: "gte", value: 5 },
+              startTrigger: {}, completionCondition: { path: "player.attributes.charisma", operator: "gte", value: 5 },
+              failureCondition: { path: "player.attributes.charisma", operator: "lt", value: 5 },
+              reward: { type: "money", target: "money", value: 0 },
+              consequence: { type: "money", target: "money", value: 0 },
+              abandonConsequence: { type: "money", target: "money", value: 0 },
               associatedNpcId: "", associatedLocation: "", tag: "",
             };
             const renderQuestEntries = (type) => {
@@ -426,7 +486,7 @@ export class App {
                 const list = this.root.querySelector('[data-quest-entry-list="' + type + '"]');
                 const entry = { ...addTemplates[type], id: addTemplates[type].id + "_" + (list.children.length + 1) };
                 const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderQuestEntryEditor(entry, list.children.length, type, { stages: readQuestOptions("stage"), objectives: readQuestOptions("objective") });
+                wrapper.innerHTML = renderQuestEntryEditor(entry, list.children.length, type, { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories?.characters ?? [], stages: readQuestOptions("stage"), objectives: readQuestOptions("objective") });
                 list.append(wrapper.firstElementChild);
                 renderQuestEntries(type);
                 refreshQuestReferences();
@@ -440,6 +500,61 @@ export class App {
                 renderQuestEntries(list.dataset.questEntryList);
                 refreshQuestReferences();
               });
+            });
+            const questEffectOptions = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories?.characters ?? [] };
+            this.root.addEventListener("click", (event) => {
+              const add = event.target.closest("[data-quest-condition-add]");
+              if (add) {
+                const fieldName = add.dataset.questConditionAdd;
+                const list = add.closest(".scene-block-list").querySelector('[data-quest-condition-list="' + fieldName + '"]');
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 5 }, list.children.length, "startingCondition");
+                const card = wrapper.firstElementChild.querySelector("[data-quest-condition]");
+                const article = document.createElement("article");
+                article.className = "scene-block-editor";
+                article.innerHTML = '<div class="scene-block-editor__heading"><strong>Condition ' + (list.children.length + 1) + '</strong><button type="button" class="button-secondary" data-quest-condition-remove>Remove</button></div>';
+                article.append(card);
+                list.append(article);
+                return;
+              }
+              const remove = event.target.closest("[data-quest-condition-remove]");
+              if (remove) {
+                const list = remove.closest("[data-quest-condition-list]");
+                remove.closest(".scene-block-editor").remove();
+                list?.querySelectorAll(":scope > .scene-block-editor").forEach((card, index) => {
+                  const heading = card.querySelector("strong");
+                  if (heading) heading.textContent = "Condition " + (index + 1);
+                });
+              }
+            });
+            this.root.addEventListener("change", (event) => {
+              const typeSelect = event.target.closest("[data-effect-type]");
+              if (!typeSelect || !typeSelect.closest("[data-quest-effect-list]")) return;
+              const list = typeSelect.closest("[data-quest-effect-list]");
+              const card = typeSelect.closest("[data-scene-effect]");
+              const index = [...list.querySelectorAll("[data-scene-effect]")].indexOf(card);
+              const wrapper = document.createElement("div");
+              wrapper.innerHTML = renderSceneEffectEditor({ type: typeSelect.value }, index, questEffectOptions);
+              card.replaceWith(wrapper.firstElementChild);
+            });
+            this.root.addEventListener("click", (event) => {
+              const add = event.target.closest("[data-quest-effect-add]");
+              if (add) {
+                const list = add.closest("[data-quest-entry]").querySelector("[data-quest-effect-list]");
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderSceneEffectEditor({ type: "money", target: "money", value: 0 }, list.querySelectorAll("[data-scene-effect]").length, questEffectOptions);
+                list.append(wrapper.firstElementChild);
+                return;
+              }
+              const remove = event.target.closest("[data-quest-effect-list] [data-effect-remove]");
+              if (remove) {
+                const list = remove.closest("[data-quest-effect-list]");
+                remove.closest("[data-scene-effect]")?.remove();
+                list.querySelectorAll("[data-scene-effect]").forEach((card, index) => {
+                  const heading = card.querySelector("strong");
+                  if (heading) heading.textContent = "Effect " + (index + 1);
+                });
+              }
             });
             const renderQuestStringEntries = (type) => {
               const list = this.root.querySelector('[data-quest-string-list="' + type + '"]');
@@ -993,6 +1108,14 @@ export class App {
                     const type = entryTypes[key];
                     const cards = [...form.querySelectorAll('[data-quest-entry-list="' + type + '"] [data-quest-entry]')];
                     definition[key] = cards.map((card, index) => {
+                      if (["startingCondition", "completionCondition", "failureCondition"].includes(type)) {
+                        return parseQuestConditionCard(card.querySelector("[data-quest-condition]"), index);
+                      }
+                      if (["reward", "consequence", "abandonConsequence"].includes(type)) {
+                        const effectCard = card.querySelector("[data-scene-effect]");
+                        if (!effectCard) throw new Error(type + " " + (index + 1) + " needs an effect.");
+                        return parseQuestEffectCard(effectCard, index);
+                      }
                       if (type !== "objective" && type !== "stage") {
                         const textarea = card.querySelector("[data-quest-entry-json]");
                         try { return JSON.parse(textarea.value); }
@@ -1015,6 +1138,23 @@ export class App {
                           entry[name] = input.value.trim();
                         }
                       });
+                      if (type === "stage") {
+                        entry.effects = [...card.querySelectorAll("[data-quest-effect-list] [data-scene-effect]")].map((effectCard, effectIndex) => parseQuestEffectCard(effectCard, effectIndex));
+                      }
+                      if (type === "objective") {
+                        if (entry.type === "condition") {
+                          const conditionCard = card.querySelector("[data-quest-condition]");
+                          if (!conditionCard) throw new Error("Objective " + (index + 1) + " needs a completion condition.");
+                          entry.condition = parseQuestConditionCard(conditionCard, index);
+                        } else {
+                          delete entry.condition;
+                        }
+                        for (const fieldName of ["conditions", "revealWhen"]) {
+                          const list = card.querySelector('[data-quest-condition-list="' + fieldName + '"]');
+                          entry[fieldName] = [...(list?.querySelectorAll(":scope > .scene-block-editor [data-quest-condition]") ?? [])].map((conditionCard, conditionIndex) => parseQuestConditionCard(conditionCard, conditionIndex));
+                          if (!entry[fieldName].length) delete entry[fieldName];
+                        }
+                      }
                       for (const input of card.querySelectorAll("textarea[data-quest-field]")) {
                         const name = input.dataset.questField;
                         if (name === "objectiveIds") continue;
