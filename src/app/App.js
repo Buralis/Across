@@ -671,7 +671,7 @@ export class App {
               const typeSelect = event.target.closest("[data-effect-type]");
               if (!typeSelect) return;
               const effectCard = typeSelect.closest("[data-scene-effect]");
-              const list = effectCard?.closest("[data-scene-effect-list]");
+              const list = effectCard?.closest("[data-scene-effect-list], [data-choice-effect-list]");
               if (!effectCard || !list) return;
               const index = [...list.querySelectorAll("[data-scene-effect]")].indexOf(effectCard);
               const options = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories.characters ?? [] };
@@ -692,12 +692,42 @@ export class App {
                 return;
               }
               if (button.hasAttribute("data-effect-remove")) {
-                const list = button.closest("[data-scene-effect-list]");
+                const list = button.closest("[data-scene-effect-list], [data-choice-effect-list]");
                 button.closest("[data-scene-effect]")?.remove();
                 list?.querySelectorAll("[data-scene-effect]").forEach((item,index)=>{item.querySelector("strong").textContent="Effect "+(index+1);});
                 return;
               }
               const choiceCard = button.closest("[data-scene-block]");
+              const responseCard = button.closest("[data-scene-choice-editor]");
+              if (button.hasAttribute("data-choice-effect-add") && responseCard) {
+                const list = responseCard.querySelector("[data-choice-effect-list]");
+                const wrapper = document.createElement("div");
+                const options = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories.characters ?? [] };
+                wrapper.innerHTML = renderSceneEffectEditor({ type: "money", target: "money", value: 0 }, list.querySelectorAll("[data-scene-effect]").length, options);
+                list.append(wrapper.firstElementChild);
+                return;
+              }
+              if (button.hasAttribute("data-choice-condition-add") && responseCard) {
+                const list = responseCard.querySelector("[data-choice-condition-list]");
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 5 }, list.children.length, "startingCondition");
+                const condition = wrapper.firstElementChild.querySelector("[data-quest-condition]");
+                const article = document.createElement("article");
+                article.className = "scene-block-editor";
+                article.innerHTML = '<div class="scene-block-editor__heading"><strong>Requirement ' + (list.children.length + 1) + '</strong><button type="button" class="button-secondary" data-choice-condition-remove>Remove</button></div>';
+                article.append(condition);
+                list.append(article);
+                return;
+              }
+              if (button.hasAttribute("data-choice-condition-remove") && responseCard) {
+                const list = responseCard.querySelector("[data-choice-condition-list]");
+                button.closest(".scene-block-editor").remove();
+                list.querySelectorAll(":scope > .scene-block-editor").forEach((item, index) => {
+                  const heading = item.querySelector("strong");
+                  if (heading) heading.textContent = "Requirement " + (index + 1);
+                });
+                return;
+              }
               if (button.hasAttribute("data-choice-add") && choiceCard) {
                 const list = choiceCard.querySelector(".scene-choice-editor");
                 const wrapper = document.createElement("div");
@@ -823,6 +853,13 @@ export class App {
                   if (type === "choice") {
                     const choices = [...card.querySelectorAll("[data-scene-choice-editor]")].map((entry, choiceIndex) => {
                       const choice = {};
+                      const requirements = [...entry.querySelectorAll("[data-choice-condition-list] > .scene-block-editor [data-quest-condition]")].map((condition, conditionIndex) => parseQuestConditionCard(condition, conditionIndex));
+                      if (requirements.length) choice.requirements = requirements;
+                      const choiceEffects = [...entry.querySelectorAll("[data-choice-effect-list] [data-scene-effect]")].map((effect, effectIndex) => parseQuestEffectCard(effect, effectIndex));
+                      if (choiceEffects.length) choice.effects = choiceEffects;
+                      const destinationSceneId = entry.querySelector('[data-choice-destination="sceneId"]')?.value.trim() ?? "";
+                      const destinationBlockId = entry.querySelector('[data-choice-destination="blockId"]')?.value.trim() ?? "";
+                      if (destinationBlockId) choice.destination = { ...(destinationSceneId ? { sceneId: destinationSceneId } : {}), blockId: destinationBlockId };
                       entry.querySelectorAll("[data-choice-field]").forEach((input) => {
                         const key = input.dataset.choiceField;
                         if (input.type === "checkbox") {
@@ -830,11 +867,8 @@ export class App {
                         } else if (input.tagName === "TEXTAREA") {
                           try {
                             if (!input.value.trim() && (key === "check" || key === "effectSource")) return;
-                            const value = JSON.parse(input.value || (key === "requirements" || key === "effects" ? "[]" : "{}"));
-                            if (!value || typeof value !== "object" || (key !== "requirements" && key !== "effects" && Array.isArray(value))) throw new Error("Expected JSON data.");
-                            if (key === "requirements" || key === "effects") {
-                              if (!Array.isArray(value)) throw new Error(key + " must be a JSON array.");
-                            }
+                            const value = JSON.parse(input.value || "{}");
+                            if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Expected a JSON object.");
                             choice[key] = value;
                           } catch (error) {
                             throw new Error("Invalid " + key + " JSON in response " + (choiceIndex + 1) + ": " + error.message);

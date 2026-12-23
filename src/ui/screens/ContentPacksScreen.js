@@ -233,7 +233,18 @@ export function renderSceneChoiceEditor(choice, index, options = {}) {
   const known = ["id", "text", "responseText", "requirements", "unavailableReason", "once", "effects", "effectSource", "destination", "check"];
   const extra = Object.fromEntries(Object.entries(choice).filter(([key]) => !known.includes(key)));
   const jsonField = (key, label, value) =>
-    '<label><span>' + label + '</span><textarea data-choice-field="' + key + '" rows="4" spellcheck="false">' + escapeHtml((value === undefined && key === "effectSource" ? "" : JSON.stringify(value ?? (key === "requirements" || key === "effects" ? [] : {}), null, 2))) + '</textarea></label>';
+    '<label><span>' + label + '</span><textarea data-choice-field="' + key + '" rows="4" spellcheck="false">' + escapeHtml((value === undefined && key === "effectSource" ? "" : JSON.stringify(value ?? {}, null, 2))) + '</textarea></label>';
+  const renderCondition = (condition = {}) => {
+    const roots = ["player","money","gameVariables","inventory","relationships","questProgress","storyFlags","activeEffects","location","time","scene"];
+    const parts = String(condition.path ?? "player.attributes.charisma").split(".");
+    const root = parts.shift() || "player";
+    const operator = condition.operator ?? "gte";
+    return '<div data-quest-condition class="quest-condition-editor"><div class="content-item-editor__grid">' +
+      '<label><span>State category</span><select data-condition-root>' + roots.map((item) => '<option value="' + item + '"' + (root === item ? ' selected' : '') + '>' + item + '</option>').join("") + '</select></label>' +
+      '<label><span>Property path</span><input data-condition-path value="' + escapeHtml(parts.join(".")) + '" placeholder="attributes.charisma" /></label>' +
+      '<label><span>Operator</span><select data-condition-operator>' + ["eq","ne","gt","gte","lt","lte","hasFlag","notHasFlag"].map((item) => '<option value="' + item + '"' + (operator === item ? ' selected' : '') + '>' + item + '</option>').join("") + '</select></label>' +
+      '<label><span>Comparison value (JSON)</span><input data-condition-value value="' + escapeHtml(condition.value === undefined ? "" : JSON.stringify(condition.value)) + '" placeholder="5, true, string" /></label></div></div>';
+  };
   const check = choice.check ?? {};
   const attributes = options.attributes ?? [];
   const checkEditor = '<section class="scene-choice-check"><label class="scene-block-checkbox"><input type="checkbox" data-choice-check-enabled' + (choice.check ? " checked" : "") + ' /> Use a D100 check</label>' +
@@ -254,9 +265,13 @@ export function renderSceneChoiceEditor(choice, index, options = {}) {
     '<label><span>Unavailable reason</span><input data-choice-field="unavailableReason" value="' + escapeHtml(choice.unavailableReason ?? "") + '" /></label>' +
     '<label class="scene-block-checkbox"><input data-choice-field="once" type="checkbox"' + (choice.once ? " checked" : "") + ' /> Can only be selected once</label>' +
     '</div><div class="scene-choice-editor__json">' +
-    jsonField("requirements", "Requirements (JSON array)", choice.requirements) +
-    jsonField("effects", "Effects (JSON array)", choice.effects) +
-    jsonField("destination", "Destination (JSON object)", choice.destination) +
+    '<section class="scene-block-list"><div class="scene-block-list__heading"><strong>Availability requirements</strong><button type="button" class="button-secondary" data-choice-condition-add>Add condition</button></div><div data-choice-condition-list>' +
+    (choice.requirements ?? []).map((condition, conditionIndex) => '<article class="scene-block-editor"><div class="scene-block-editor__heading"><strong>Requirement ' + (conditionIndex + 1) + '</strong><button type="button" class="button-secondary" data-choice-condition-remove>Remove</button></div>' + renderCondition(condition) + '</article>').join("") +
+    '</div></section>' +
+    '<section class="scene-block-list"><div class="scene-block-list__heading"><strong>Effects on selection</strong><button type="button" class="button-secondary" data-choice-effect-add>Add effect</button></div><div class="scene-effect-list" data-choice-effect-list>' +
+    (choice.effects ?? []).map((effect, effectIndex) => renderSceneEffectEditor(effect, effectIndex, options)).join("") +
+    '</div></section>' +
+    '<section class="scene-block-list"><h4>Destination</h4><div class="content-item-editor__grid"><label><span>Destination scene ID (optional)</span><input data-choice-destination="sceneId" value="' + escapeHtml(choice.destination?.sceneId ?? "") + '" /></label><label><span>Destination block ID</span><input data-choice-destination="blockId" value="' + escapeHtml(choice.destination?.blockId ?? "") + '" /></label></div></section>' +
     checkEditor +
     jsonField("effectSource", "Effect source (optional JSON object)", choice.effectSource) +
     '</div><details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-choice-extra rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(extra, null, 2)) + '</textarea></details></article>';
