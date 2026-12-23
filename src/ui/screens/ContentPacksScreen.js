@@ -73,7 +73,7 @@ export function renderNpcEditor(pack, npc = null) {
   delete definition.source;
   const advanced = { ...definition };
   for (const field of ["id", "firstName", "lastName", "age", "gender", "occupation", "description"]) delete advanced[field];
-  const field = (name, label, value, type = "text", required = false) => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '"' + (required ? " required" : "") + ' /></label>';
+  const field = (name, label, value, type = "text", required = false) => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '"' + (npc && name === "id" ? " readonly" : "") + (required ? " required" : "") + ' /></label>';
   return [
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to characters</button><div><span class="section-kicker">' + (npc ? "EDIT CHARACTER" : "NEW CHARACTER") + '</span><h1>' + (npc ? escapeHtml(npc.firstName + " " + npc.lastName) : "Create a character") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
@@ -97,7 +97,7 @@ export function renderLocationEditor(pack, location = null) {
   delete definition.source;
   const advanced = { ...definition };
   for (const field of ["id", "name", "description"]) delete advanced[field];
-  const field = (name, label, value, required = false) => '<label><span>' + label + '</span><input name="' + name + '" type="text" value="' + escapeHtml(value ?? "") + '"' + (required ? " required" : "") + ' /></label>';
+  const field = (name, label, value, required = false) => '<label><span>' + label + '</span><input name="' + name + '" type="text" value="' + escapeHtml(value ?? "") + '"' + (location && name === "id" ? " readonly" : "") + (required ? " required" : "") + ' /></label>';
   return [
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to locations</button><div><span class="section-kicker">' + (location ? "EDIT LOCATION" : "NEW LOCATION") + '</span><h1>' + (location ? escapeHtml(location.name) : "Create a location") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
@@ -195,7 +195,7 @@ export function renderSceneEditor(pack, scene = null) {
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to scenes</button><div><span class="section-kicker">'+(scene?"EDIT SCENE":"NEW SCENE")+'</span><h1>'+(scene?escapeHtml(scene.title||scene.id):"Create a scene")+'</h1><p>'+escapeHtml(pack.name)+'</p></div></header>',
     '<form class="content-item-editor"><div class="content-item-editor__grid">',
-    '<label><span>Scene ID</span><input name="id" type="text" value="'+escapeHtml(definition.id)+'" required /></label>',
+    '<label><span>Scene ID</span><input name="id" type="text" value="'+escapeHtml(definition.id)+'"'+(scene?' readonly':'')+' required /></label>',
     '<label><span>Title</span><input name="title" type="text" value="'+escapeHtml(definition.title)+'" required /></label>',
     '<label><span>Starting block ID</span><input name="startBlockId" type="text" value="'+escapeHtml(definition.startBlockId ?? blocks[0]?.id ?? "")+'" placeholder="Defaults to the first block" /></label>',
     '<label><span>Unavailable choices</span><select name="unavailableChoiceBehavior"><option value="hide"'+(definition.unavailableChoiceBehavior!=="disable"?" selected":"")+'>Hide</option><option value="disable"'+(definition.unavailableChoiceBehavior==="disable"?" selected":"")+'>Show disabled</option></select></label>',
@@ -230,7 +230,7 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
     '<form class="content-item-editor">',
     !activity ? '<label><span>Activity type</span><select name="contentType"><option value="mainActivity"' + (isMain ? " selected" : "") + '>Main activity</option><option value="subActivity"' + (!isMain ? " selected" : "") + '>Sub-activity</option></select></label>' : '<p class="content-pack-browser__hint">' + (isMain ? "Main activity" : "Sub-activity") + '</p>',
     '<div class="content-item-editor__grid">',
-    field("id", "Activity ID", definition.id),
+    '<label><span>Activity ID</span><input name="id" type="text" value="' + escapeHtml(definition.id) + '"' + (activity ? " readonly" : "") + ' required /></label>',
     field("name", "Name", definition.name),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description || "") + '</textarea></label>',
     isMain
@@ -260,8 +260,8 @@ export function renderQuestEditor(pack, quest = null) {
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to quests</button><div><span class="section-kicker">' + (quest ? "EDIT QUEST" : "NEW QUEST") + '</span><h1>' + (quest ? escapeHtml(quest.title || quest.id) : "Create a quest") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
     '<form class="content-item-editor"><div class="content-item-editor__grid">',
-    field("id","Quest ID",definition.id), field("title","Title",definition.title),
-    field("category","Category",definition.category), field("priority","Priority",definition.priority,"number"),
+    '<label><span>Quest ID</span><input name="id" type="text" value="' + escapeHtml(definition.id) + '"' + (quest ? " readonly" : "") + ' required /></label>', field("title","Title",definition.title),
+    '<label><span>Category</span><select name="category">' + [{id:"main_story",label:"Main Story"},{id:"investigation",label:"Investigation"},{id:"professional",label:"Professional"},{id:"personal",label:"Personal"},{id:"social",label:"Social"},{id:"optional",label:"Optional"},{id:"miscellaneous",label:"Miscellaneous"}].map((item) => '<option value="' + item.id + '"' + (definition.category === item.id ? " selected" : "") + '>' + item.label + '</option>').join("") + '</select></label>', field("priority","Priority",definition.priority,"number"),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description || "") + '</textarea></label>',
     '<div class="content-item-editor__grid">' + field("startStageId","Starting stage ID (optional)",definition.startStageId || "") + field("deadline","Deadline (JSON object, optional)",JSON.stringify(definition.deadline ?? {},null,2)) + '</div>',
     '<label class="scene-block-checkbox"><input name="allowAbandon" type="checkbox"' + (definition.allowAbandon !== false ? " checked" : "") + ' /> Player can abandon this quest</label>',
