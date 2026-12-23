@@ -133,7 +133,7 @@ presented to the player before the selected branch continues.
 
 ## D100 Rules
 
-`d100Rules.json` configures the clamped target range and critical thresholds.
+`src/config/d100Rules.json` configures the clamped target range and critical thresholds.
 Checks use:
 
 `Target = effective attribute + effective skill bonus + contextual modifiers - difficulty`
@@ -149,7 +149,7 @@ its random source can be injected for deterministic tests.
 `npcs/` contains one JSON file per NPC. Each file contains one static NPC definition, and its filename should match the NPC `id` (for example, `npc_maya_chen.json`). `ContentRegistry` discovers these files automatically. Each definition has identity and
 occupation data, a residence location, independent personality traits, optional
 initial attributes and skills, initial relationship values and statuses, and
-tags. `workplaceId` is optional. `relationshipRules.json` configures the
+tags. `workplaceId` is optional. `src/config/relationshipRules.json` configures the
 personality and relationship scales, the four independent relationship
 dimensions, and the available non-exclusive status IDs.
 
@@ -170,7 +170,7 @@ NPC definitions may include a `presence.locations` map. Each entry must
 reference a location and provide a `baseChance` from 0 to 100. Optional
 `periodModifiers`, `weekdayModifiers`, `personalityModifiers`,
 `relationshipModifiers`, and flag-based `conditions` adjust the chance.
-`presenceRules.json` configures the maximum contextual adjustment and the
+`src/config/presenceRules.json` configures the maximum contextual adjustment and the
 interaction availability statuses. Probabilities are independently rolled
 once when a main activity starts; presence is stable for that
 activity and is not simulated continuously. Entries without location presence
