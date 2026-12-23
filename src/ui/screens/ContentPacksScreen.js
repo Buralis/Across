@@ -353,11 +353,36 @@ export function renderQuestEntryEditor(entry, index, type) {
     consequence: "Completion consequence", abandonConsequence: "Abandonment consequence",
   };
   const label = labels[type] || "Entry";
+  const jsonField = (name, title, value, fallback) => '<label><span>' + title + '</span><textarea data-quest-field="' + name + '" rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(value ?? fallback, null, 2)) + '</textarea></label>';
+  if (type === "objective") {
+    const isEvent = (entry.type ?? (entry.eventType ? "event" : "condition")) === "event";
+    const known = ["id","title","description","stageId","type","eventType","match","condition","optional","hidden","requiredCount","progressPerEvent","conditions","revealWhen","recordDecision","setVariable"];
+    const extra = Object.fromEntries(Object.entries(entry).filter(([key]) => !known.includes(key)));
+    return '<article class="scene-block-editor" data-quest-entry="objective"><div class="scene-block-editor__heading"><strong>Objective ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-quest-entry-remove>Remove</button></div>' +
+      '<div class="content-item-editor__grid"><label><span>ID</span><input data-quest-field="id" value="' + escapeHtml(entry.id ?? "") + '" /></label><label><span>Title</span><input data-quest-field="title" value="' + escapeHtml(entry.title ?? "") + '" /></label><label><span>Stage ID</span><input data-quest-field="stageId" value="' + escapeHtml(entry.stageId ?? "") + '" /></label><label><span>Type</span><select data-quest-field="type"><option value="condition"' + (!isEvent ? " selected" : "") + '>Condition</option><option value="event"' + (isEvent ? " selected" : "") + '>Event</option></select></label></div>' +
+      '<label><span>Description</span><textarea data-quest-field="description" rows="2">' + escapeHtml(entry.description ?? "") + '</textarea></label>' +
+      '<div class="content-item-editor__grid"><label><span>Required count (optional)</span><input data-quest-field="requiredCount" type="number" min="1" step="1" value="' + escapeHtml(entry.requiredCount ?? "") + '" /></label><label><span>Progress per event (optional)</span><input data-quest-field="progressPerEvent" type="number" min="1" step="1" value="' + escapeHtml(entry.progressPerEvent ?? "") + '" /></label><label class="content-item-editor__checkbox"><input data-quest-field="optional" type="checkbox"' + (entry.optional ? " checked" : "") + ' /><span>Optional objective</span></label><label class="content-item-editor__checkbox"><input data-quest-field="hidden" type="checkbox"' + (entry.hidden ? " checked" : "") + ' /><span>Hidden until revealed</span></label></div>' +
+      '<details class="content-item-editor__advanced" open><summary>' + (isEvent ? "Event matching" : "Completion condition") + '</summary>' +
+      (isEvent ? '<div class="content-item-editor__grid"><label><span>Event type</span><input data-quest-field="eventType" value="' + escapeHtml(entry.eventType ?? "") + '" placeholder="scene.started" /></label></div>' + jsonField("match","Event match (JSON object)",entry.match,{}) : jsonField("condition","Condition (JSON object)",entry.condition,{})) +
+      jsonField("conditions","Additional conditions (JSON array)",entry.conditions,[]) +
+      (entry.hidden ? jsonField("revealWhen","Reveal conditions (JSON array)",entry.revealWhen,[]) : '') +
+      jsonField("recordDecision","Record decision (optional JSON object)",entry.recordDecision,{}) +
+      jsonField("setVariable","Set quest variable (optional JSON object)",entry.setVariable,{}) +
+      '</details><details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><textarea data-quest-extra rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(extra,null,2)) + '</textarea></details></article>';
+  }
+  if (type === "stage") {
+    const known = ["id","title","objectiveIds","objectiveMode","nextStageId","branches","triggers","effects","unlockQuestIds"];
+    const extra = Object.fromEntries(Object.entries(entry).filter(([key]) => !known.includes(key)));
+    return '<article class="scene-block-editor" data-quest-entry="stage"><div class="scene-block-editor__heading"><strong>Stage ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-quest-entry-remove>Remove</button></div>' +
+      '<div class="content-item-editor__grid"><label><span>ID</span><input data-quest-field="id" value="' + escapeHtml(entry.id ?? "") + '" /></label><label><span>Title</span><input data-quest-field="title" value="' + escapeHtml(entry.title ?? "") + '" /></label><label><span>Objective IDs (one per line)</span><textarea data-quest-field="objectiveIds" rows="3">' + escapeHtml((entry.objectiveIds ?? []).join("\n")) + '</textarea></label><label><span>Objective completion mode</span><select data-quest-field="objectiveMode"><option value="independent"' + (entry.objectiveMode !== "sequential" ? " selected" : "") + '>Independent</option><option value="sequential"' + (entry.objectiveMode === "sequential" ? " selected" : "") + '>Sequential</option></select></label><label><span>Next stage ID (optional)</span><input data-quest-field="nextStageId" value="' + escapeHtml(entry.nextStageId ?? "") + '" /></label></div>' +
+      jsonField("branches","Branches (JSON array)",entry.branches,[]) + jsonField("triggers","Triggers (JSON array)",entry.triggers,[]) + jsonField("effects","Stage effects (JSON array)",entry.effects,[]) + jsonField("unlockQuestIds","Unlock quest IDs (JSON array)",entry.unlockQuestIds,[]) +
+      '<details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><textarea data-quest-extra rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(extra,null,2)) + '</textarea></details></article>';
+  }
   return '<article class="scene-block-editor" data-quest-entry="' + type + '">' +
     '<div class="scene-block-editor__heading"><strong>' + label + ' ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-quest-entry-remove>Remove</button></div>' +
-    '<textarea data-quest-entry-json rows="6" spellcheck="false">' + escapeHtml(JSON.stringify(entry, null, 2)) + '</textarea>' +
-    '</article>';
+    '<textarea data-quest-entry-json rows="6" spellcheck="false">' + escapeHtml(JSON.stringify(entry, null, 2)) + '</textarea></article>';
 }
+
 
 export function renderQuestEditor(pack, quest = null) {
   const definition = quest ? { ...quest } : {

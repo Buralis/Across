@@ -803,12 +803,52 @@ export class App {
                   };
                   if (entryTypes[key]) {
                     const type = entryTypes[key];
-                    const cards = [...form.querySelectorAll('[data-quest-entry-list="' + type + '"] [data-quest-entry-json]')];
-                    definition[key] = cards.map((textarea, index) => {
-                      let entry;
-                      try { entry = JSON.parse(textarea.value); }
-                      catch (error) { throw new Error("Invalid " + type + " " + (index + 1) + " JSON: " + error.message); }
-                      if (entry === undefined) throw new Error(type + " " + (index + 1) + " cannot be undefined.");
+                    const cards = [...form.querySelectorAll('[data-quest-entry-list="' + type + '"] [data-quest-entry]')];
+                    definition[key] = cards.map((card, index) => {
+                      if (type !== "objective" && type !== "stage") {
+                        const textarea = card.querySelector("[data-quest-entry-json]");
+                        try { return JSON.parse(textarea.value); }
+                        catch (error) { throw new Error("Invalid " + type + " " + (index + 1) + " JSON: " + error.message); }
+                      }
+                      const entry = {};
+                      card.querySelectorAll("[data-quest-field]").forEach((input) => {
+                        const name = input.dataset.questField;
+                        if (input.type === "checkbox") {
+                          if (input.checked) entry[name] = true;
+                        } else if (input.type === "number") {
+                          if (input.value.trim()) {
+                            const value = Number(input.value);
+                            if (!Number.isInteger(value) || value < 1) throw new Error(type + " " + (index + 1) + " has an invalid " + name + ".");
+                            entry[name] = value;
+                          }
+                        } else if (name === "objectiveIds") {
+                          entry[name] = input.value.split("\n").map((value) => value.trim()).filter(Boolean);
+                        } else if (input.value.trim() !== "") {
+                          entry[name] = input.value.trim();
+                        }
+                      });
+                      card.querySelectorAll("[data-quest-field][tagName='TEXTAREA']");
+                      for (const input of card.querySelectorAll("textarea[data-quest-field]")) {
+                        const name = input.dataset.questField;
+                        if (name === "objectiveIds") continue;
+                        try {
+                          const value = JSON.parse(input.value || (name === "conditions" || name === "revealWhen" || name === "branches" || name === "triggers" || name === "effects" || name === "unlockQuestIds" ? "[]" : "{}"));
+                          const arrayFields = ["conditions","revealWhen","branches","triggers","effects","unlockQuestIds"];
+                          if (!value || typeof value !== "object" || (arrayFields.includes(name) ? !Array.isArray(value) : Array.isArray(value))) throw new Error("Invalid JSON type.");
+                          if (Object.keys(value).length || Array.isArray(value)) entry[name] = value;
+                        } catch (error) { throw new Error("Invalid " + name + " JSON in " + type + " " + (index + 1) + ": " + error.message); }
+                      }
+                      if (type === "objective" && entry.type === "event" && !entry.eventType) throw new Error("Event objective " + (index + 1) + " needs an event type.");
+                      if (type === "objective" && entry.type === "condition" && !entry.condition) throw new Error("Condition objective " + (index + 1) + " needs a condition.");
+                      if (!entry.id || !entry.title || (type === "objective" && (!entry.description || !entry.stageId)) || (type === "stage" && !entry.title)) throw new Error(type + " " + (index + 1) + " is missing required fields.");
+                      const extra = card.querySelector("[data-quest-extra]");
+                      if (extra) {
+                        try {
+                          const values = JSON.parse(extra.value || "{}");
+                          if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error("Additional properties must be an object.");
+                          Object.assign(entry, values);
+                        } catch (error) { throw new Error("Invalid additional properties in " + type + " " + (index + 1) + ": " + error.message); }
+                      }
                       return entry;
                     });
                     continue;
