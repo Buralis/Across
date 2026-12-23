@@ -186,6 +186,7 @@ export class Game {
     const additionalMainActivities = this.packManager.getMainActivities();
     const additionalSubActivities = this.packManager.getSubActivities();
     const additionalQuests = this.packManager.getQuests();
+    const baseOverrides = await this.packManager.storage.listBaseOverrides();
 
     await this.content.load({
       additionalLocations,
@@ -194,6 +195,7 @@ export class Game {
       additionalMainActivities,
       additionalSubActivities,
       additionalQuests,
+      baseOverrides,
     });
 
     for (const [collection, label] of [
@@ -307,7 +309,9 @@ export class Game {
       return { deferred: true };
     }
 
+    const baseOverrides = await this.packManager.storage.listBaseOverrides();
     await this.content.load({
+      baseOverrides,
       additionalLocations: this.packManager.getLocations(),
       additionalNpcs: this.packManager.getNpcs(),
       additionalScenes: this.packManager.getScenes(),
@@ -402,7 +406,21 @@ export class Game {
     return this.packManager.storage.getGameVersion();
   }
   getPackView() {
-    return this.packManager.getPacks().map((pack) => ({
+    const base = {
+      locations: this.content.getCollection("locations").filter((entry) => entry.source?.packId === "base_game"),
+      npcs: this.content.getCollection("npcs").filter((entry) => entry.source?.packId === "base_game"),
+      scenes: this.content.getCollection("scenes").filter((entry) => entry.source?.packId === "base_game"),
+      mainActivities: this.content.getCollection("activities").mainActivities.filter((entry) => entry.source?.packId === "base_game"),
+      subActivities: this.content.getCollection("activities").subActivities.filter((entry) => entry.source?.packId === "base_game"),
+      quests: this.content.getCollection("quests").filter((entry) => entry.source?.packId === "base_game"),
+    };
+    return [{
+      id: "base_game", directory: null, name: "Across — Base Game", author: "Across",
+      description: "Built-in content. Your edits are stored separately and never change the original game files.",
+      version: null, valid: true, errors: [], isBaseGame: true,
+      locationCount: base.locations.length, npcCount: base.npcs.length, sceneCount: base.scenes.length,
+      mainActivityCount: base.mainActivities.length, subActivityCount: base.subActivities.length, questCount: base.quests.length,
+    }, ...this.packManager.getPacks().map((pack) => ({
       id: pack.manifest?.id ?? pack.directory,
       directory: pack.directory,
       name: pack.manifest?.name ?? pack.directory,
@@ -435,16 +453,28 @@ export class Game {
         .getQuests()
         .filter((entry) => entry.source.packId === pack.manifest?.id)
         .length,
-    }));
+    }))];
   }
 
   async savePackContent(packId, contentType, definition) {
+    if (packId === "base_game") {
+      const current = this.getPackContentView("base_game");
+      if (!Object.values(current.categories).some((items) => items.some((item) => item.id === definition.id))) throw new Error("Only existing base-game content can be overridden.");
+      const result = await this.packManager.storage.saveBaseOverride(contentType, definition);
+      await this.refreshPackContent({ discoverPacks: false });
+      return result;
+    }
     const result = await this.packManager.saveContent(packId, contentType, definition);
     await this.refreshPackContent({ discoverPacks: false });
     return result;
   }
 
   async deletePackContent(packId, contentType, contentId) {
+    if (packId === "base_game") {
+      const result = await this.packManager.storage.deleteBaseOverride(contentType, contentId);
+      await this.refreshPackContent({ discoverPacks: false });
+      return result;
+    }
     const pack = this.packManager.getPacks().find(
       (entry) => (entry.manifest?.id ?? entry.directory) === packId,
     );
@@ -459,6 +489,32 @@ export class Game {
   }
 
   getPackContentView(packId) {
+    if (packId === "base_game") {
+      const mapItems = (entries, title, subtitle = () => "") => entries.filter((entry) => entry.source?.packId === "base_game").map((entry) => ({
+        id: entry.id, title: title(entry) || entry.id, subtitle: subtitle(entry), filename: entry.source.filename,
+        definition: { ...entry }, isOverridden: entry.source.isOverridden,
+      }));
+      const activities = this.content.getCollection("activities");
+      return {
+        id: "base_game", name: "Across — Base Game", description: "Built-in game content", isBaseGame: true,
+        categories: {
+          characters: mapItems(this.content.getCollection("npcs"), (entry) => [entry.firstName, entry.lastName].filter(Boolean).join(" "), (entry) => entry.occupation),
+          locations: mapItems(this.content.getCollection("locations"), (entry) => entry.name, (entry) => entry.description),
+          scenes: mapItems(this.content.getCollection("scenes"), (entry) => entry.title),
+          activities: [
+            ...mapItems(activities.mainActivities, (entry) => entry.name, () => "Main activity").map((item) => ({ ...item, contentType: "mainActivity" })),
+            ...mapItems(activities.subActivities, (entry) => entry.name, () => "Sub-activity").map((item) => ({ ...item, contentType: "subActivity" })),
+          ],
+          quests: mapItems(this.content.getCollection("quests"), (entry) => entry.title, (entry) => entry.description),
+        },
+        references: {
+          characters: this.content.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
+          locations: this.content.getCollection("locations").map((entry) => ({ id: entry.id, label: entry.name || entry.id })),
+          scenes: this.content.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id })),
+          activities: [...activities.mainActivities.map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "mainActivity" })), ...activities.subActivities.map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "subActivity" }))],
+        },
+      };
+    }
     const pack = this.packManager.getPacks().find(
       (entry) => (entry.manifest?.id ?? entry.directory) === packId,
     );
@@ -475,8 +531,10 @@ export class Game {
       }));
 
     const activities = this.content.getCollection("activities");
+    const allNpcs = [...this.content.getCollection("npcs"), ...this.packManager.getNpcs()];
+    const uniqueNpcs = [...new Map(allNpcs.map((entry) => [entry.id, entry])).values()];
     const references = {
-      characters: this.content.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
+      characters: uniqueNpcs.map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
       locations: this.content.getCollection("locations").map((entry) => ({ id: entry.id, label: entry.name || entry.id })),
       scenes: this.content.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id })),
       activities: [

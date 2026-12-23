@@ -19,6 +19,9 @@ export class ElectronPackStorage {
       typeof api.listMainActivities !== "function" ||
       typeof api.listSubActivities !== "function" ||
       typeof api.listQuests !== "function" ||
+      typeof api.listBaseOverrides !== "function" ||
+      typeof api.saveBaseOverride !== "function" ||
+      typeof api.deleteBaseOverride !== "function" ||
       typeof getVersion !== "function"
     ) {
       throw new Error("Electron pack storage is unavailable.");
@@ -83,6 +86,10 @@ export class ElectronPackStorage {
   async listQuests(packDirectory) {
     return this.api.listQuests(packDirectory);
   }
+
+  async listBaseOverrides() { return this.api.listBaseOverrides(); }
+  async saveBaseOverride(contentType, definition) { return this.api.saveBaseOverride(contentType, definition); }
+  async deleteBaseOverride(contentType, contentId) { return this.api.deleteBaseOverride(contentType, contentId); }
 
   async getGameVersion() {
     return this.getVersion();

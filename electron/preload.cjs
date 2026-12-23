@@ -38,6 +38,9 @@ contextBridge.exposeInMainWorld(
         ipcRenderer.invoke("packs:list-sub-activities", packDirectory),
       listQuests: (packDirectory) =>
         ipcRenderer.invoke("packs:list-quests", packDirectory),
+      listBaseOverrides: () => ipcRenderer.invoke("packs:list-base-overrides"),
+      saveBaseOverride: (contentType, definition) => ipcRenderer.invoke("packs:save-base-override", contentType, definition),
+      deleteBaseOverride: (contentType, contentId) => ipcRenderer.invoke("packs:delete-base-override", contentType, contentId),
     }),
     version: () => ipcRenderer.invoke("app:version"),
   })

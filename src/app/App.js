@@ -517,12 +517,15 @@ export class App {
             const deleteButton = document.createElement("button");
             deleteButton.type = "button";
             deleteButton.className = "button-secondary";
-            deleteButton.textContent = "Delete";
+            deleteButton.textContent = pack.isBaseGame ? "Reset to original" : "Delete";
             deleteButton.addEventListener("click", async () => {
               const itemName = definition?.title || definition?.name ||
                 [definition?.firstName, definition?.lastName].filter(Boolean).join(" ") ||
                 this.selectedPackItemId;
-              if (!globalThis.confirm(`Delete "${itemName}" from this content pack? This cannot be undone.`)) return;
+              const confirmation = pack.isBaseGame
+                ? `Restore "${itemName}" to its original base-game definition? Your override will be removed.`
+                : `Delete "${itemName}" from this content pack? This cannot be undone.`;
+              if (!globalThis.confirm(confirmation)) return;
 
               deleteButton.disabled = true;
               try {
@@ -533,7 +536,7 @@ export class App {
                 );
                 this.selectedPackItemId = null;
                 this.packEditorMode = null;
-                this.notify("Content deleted. Pack changes are now loaded.", "success");
+                this.notify(pack.isBaseGame ? "Base-game content restored to its original version." : "Content deleted. Pack changes are now loaded.", "success");
                 this.renderContentPacksScreen();
               } catch (error) {
                 this.notify(error.message || "Unable to delete content.", "error");
@@ -904,7 +907,7 @@ export class App {
               await this.game.savePackContent(this.selectedPackId, isActivity ? this.selectedPackContentType : contentType, definition);
               this.packEditorMode = null;
               this.selectedPackItemId = null;
-              this.notify((isNpc ? "Character" : isLocation ? "Location" : isScene ? "Scene" : isActivity ? "Activity" : "Quest") + " saved. Pack changes are now loaded.", "success");
+              this.notify((isNpc ? "Character" : isLocation ? "Location" : isScene ? "Scene" : isActivity ? "Activity" : "Quest") + (pack.isBaseGame ? " override saved." : " saved. Pack changes are now loaded."), "success");
               this.renderContentPacksScreen();
             } catch (error) {
               message.hidden = false;

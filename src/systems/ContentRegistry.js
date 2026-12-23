@@ -21,6 +21,18 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function applyBaseOverrides(definitions, overrides, contentType) {
+  const entries = new Map((overrides?.[contentType] ?? []).map((entry) => [entry.id, entry]));
+  return definitions.map((definition) => {
+    const override = entries.get(definition.id);
+    return {
+      ...definition,
+      ...(override ?? {}),
+      source: { packId: "base_game", packName: "Across (Base Game)", filename: definition.id + ".json", isBaseGame: true, isOverridden: Boolean(override) },
+    };
+  });
+}
+
 export class ContentRegistry {
   constructor() {
     this.collections = new Map();
@@ -374,6 +386,7 @@ export class ContentRegistry {
     additionalMainActivities = [],
     additionalSubActivities = [],
     additionalQuests = [],
+    baseOverrides = {},
   } = {}) {
     this.registerCollection("world", worldData);
     this.registerCollection("time", timeConfiguration);
@@ -414,7 +427,7 @@ export class ContentRegistry {
     };
 
     const locations = this.filterDuplicateContent(
-      [...locationDefinitions, ...additionalLocations],
+      [...applyBaseOverrides(locationDefinitions, baseOverrides, "location"), ...additionalLocations],
       "location",
       contentErrors.locations,
     ).filter((entry) => {
@@ -436,7 +449,7 @@ export class ContentRegistry {
 
     const npcValidation = this.validateNpcDefinitions(
       this.filterDuplicateContent(
-        [...npcDefinitions, ...additionalNpcs],
+        [...applyBaseOverrides(npcDefinitions, baseOverrides, "npc"), ...additionalNpcs],
         "NPC",
         contentErrors.npcs,
       ),
@@ -447,7 +460,7 @@ export class ContentRegistry {
     // Validate scenes individually first. A malformed scene is excluded before
     // other scenes' navigation references are checked against the survivors.
     const sceneCandidates = this.filterDuplicateContent(
-      [...sceneDefinitions, ...additionalScenes],
+      [...applyBaseOverrides(sceneDefinitions, baseOverrides, "scene"), ...additionalScenes],
       "scene",
       contentErrors.scenes,
     );
@@ -482,7 +495,7 @@ export class ContentRegistry {
 
     const questValidation = this.validateQuestDefinitions(
       this.filterDuplicateContent(
-        [...questDefinitions, ...additionalQuests],
+        [...applyBaseOverrides(questDefinitions, baseOverrides, "quest"), ...additionalQuests],
         "quest",
         contentErrors.quests,
       ),
@@ -493,12 +506,12 @@ export class ContentRegistry {
 
     const activityValidation = this.validateActivityReferences({
       mainActivities: this.filterDuplicateContent(
-        [...mainActivityDefinitions, ...additionalMainActivities],
+        [...applyBaseOverrides(mainActivityDefinitions, baseOverrides, "mainActivity"), ...additionalMainActivities],
         "main activity",
         contentErrors.mainActivities,
       ),
       subActivities: this.filterDuplicateContent(
-        [...subActivityDefinitions, ...additionalSubActivities],
+        [...applyBaseOverrides(subActivityDefinitions, baseOverrides, "subActivity"), ...additionalSubActivities],
         "sub-activity",
         contentErrors.subActivities,
       ),

@@ -90,6 +90,7 @@ async function initializeUserDataStorage() {
 const settingsPath = join(userDataPath, "settings.json");
 
 const packsPath = join(userDataPath, "packs");
+const baseOverridesPath = join(userDataPath, "content", "overrides");
 
 const packContentTypes = Object.freeze({
   location: { directory: "locations" },
@@ -163,6 +164,43 @@ async function createPack(manifest) {
     await rm(directoryPath, { recursive: true, force: true });
     throw error;
   }
+}
+
+async function listBaseOverrides() {
+  const result = {};
+  for (const [contentType, configuration] of Object.entries(packContentTypes)) {
+    const directoryPath = join(baseOverridesPath, configuration.directory);
+    let entries = [];
+    try { entries = await readdir(directoryPath, { withFileTypes: true }); }
+    catch (error) { if (error.code !== "ENOENT") throw error; }
+    result[contentType] = (await Promise.all(entries.filter((entry) => entry.isFile() && entry.name.endsWith(".json")).map(async (entry) => {
+      try {
+        const definition = JSON.parse(await readFile(join(directoryPath, entry.name), "utf-8"));
+        return definition && typeof definition === "object" && !Array.isArray(definition) && typeof definition.id === "string" ? definition : null;
+      } catch { return null; }
+    }))).filter(Boolean);
+  }
+  return result;
+}
+
+async function saveBaseOverride(contentType, definition) {
+  const configuration = packContentTypes[contentType];
+  if (!configuration) throw new Error("Unsupported base-game content type.");
+  if (!definition || typeof definition !== "object" || Array.isArray(definition) || typeof definition.id !== "string" || !/^[a-z][a-z0-9_]*$/.test(definition.id)) throw new Error("Invalid base-game content definition.");
+  const directoryPath = join(baseOverridesPath, configuration.directory);
+  await mkdir(directoryPath, { recursive: true });
+  const stored = { ...definition };
+  delete stored.source;
+  await writeJsonAtomically(join(directoryPath, stored.id + ".json"), stored);
+  return stored;
+}
+
+async function deleteBaseOverride(contentType, contentId) {
+  const configuration = packContentTypes[contentType];
+  if (!configuration) throw new Error("Unsupported base-game content type.");
+  if (typeof contentId !== "string" || !/^[a-z][a-z0-9_]*$/.test(contentId)) throw new Error("Invalid content ID.");
+  try { await unlink(join(baseOverridesPath, configuration.directory, contentId + ".json")); return true; }
+  catch (error) { if (error.code === "ENOENT") return false; throw error; }
 }
 
 async function savePackManifest(packDirectory, manifest) {
@@ -788,6 +826,9 @@ ipcMain.handle("packs:list-sub-activities", (_event, packDirectory) =>
 ipcMain.handle("packs:list-quests", (_event, packDirectory) =>
   listPackJsonFiles(packDirectory, "quests", "quest", "quest")
 );
+ipcMain.handle("packs:list-base-overrides", () => listBaseOverrides());
+ipcMain.handle("packs:save-base-override", (_event, contentType, definition) => saveBaseOverride(contentType, definition));
+ipcMain.handle("packs:delete-base-override", (_event, contentType, contentId) => deleteBaseOverride(contentType, contentId));
 
 ipcMain.handle("app:version", () => app.getVersion());
 
