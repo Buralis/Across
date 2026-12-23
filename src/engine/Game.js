@@ -336,6 +336,14 @@ export class Game {
     return this.packManager.saveContent(packId, contentType, definition);
   }
 
+  async deletePackContent(packId, contentType, contentId) {
+    const pack = this.packManager.getPacks().find(
+      (entry) => (entry.manifest?.id ?? entry.directory) === packId,
+    );
+    if (!pack) throw new Error(`Content pack "${packId}" was not found.`);
+    return this.packManager.deleteContent(pack.directory, contentType, contentId);
+  }
+
   getPackContentView(packId) {
     const pack = this.packManager.getPacks().find(
       (entry) => (entry.manifest?.id ?? entry.directory) === packId,

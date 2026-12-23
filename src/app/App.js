@@ -286,6 +286,36 @@ export class App {
           };
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
+          if (this.packEditorMode === "edit") {
+            const actions = this.root.querySelector(".content-item-editor__actions");
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "button-secondary";
+            deleteButton.textContent = "Delete";
+            deleteButton.addEventListener("click", async () => {
+              const itemName = definition?.title || definition?.name ||
+                [definition?.firstName, definition?.lastName].filter(Boolean).join(" ") ||
+                this.selectedPackItemId;
+              if (!globalThis.confirm(`Delete "${itemName}" from this content pack? This cannot be undone.`)) return;
+
+              deleteButton.disabled = true;
+              try {
+                await this.game.deletePackContent(
+                  this.selectedPackId,
+                  isActivity ? this.selectedPackContentType : contentType,
+                  this.selectedPackItemId,
+                );
+                this.selectedPackItemId = null;
+                this.packEditorMode = null;
+                this.notify("Content deleted. Restart Across before using the updated pack in a new game.", "success");
+                this.renderContentPacksScreen();
+              } catch (error) {
+                this.notify(error.message || "Unable to delete content.", "error");
+                deleteButton.disabled = false;
+              }
+            });
+            actions.appendChild(deleteButton);
+          }
           this.root.querySelector(".content-item-editor").addEventListener("submit", async (event) => {
             event.preventDefault();
             const form = event.currentTarget;
