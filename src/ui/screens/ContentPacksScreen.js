@@ -135,6 +135,14 @@ export function renderContentPackBrowser(pack, category = "characters") {
 }
 
 
+function renderQuestStringEntryEditor(value, index, type) {
+  const labels = { associatedNpcId: "Character ID", associatedLocation: "Location ID", tag: "Tag" };
+  return '<article class="scene-block-editor" data-quest-string-entry="' + type + '">' +
+    '<div class="scene-block-editor__heading"><strong>' + labels[type] + ' ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-quest-entry-remove>Remove</button></div>' +
+    '<input data-quest-entry-value type="text" value="' + escapeHtml(value ?? "") + '" placeholder="' + labels[type] + '" />' +
+    '</article>';
+}
+
 export function renderSceneChoiceEditor(choice, index) {
   const known = ["id", "text", "responseText", "requirements", "unavailableReason", "once", "effects", "effectSource", "destination", "check"];
   const extra = Object.fromEntries(Object.entries(choice).filter(([key]) => !known.includes(key)));
@@ -295,9 +303,9 @@ export function renderQuestEditor(pack, quest = null) {
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Rewards</strong><button type="button" class="button-secondary" data-quest-entry-add="reward">Add</button></div><div data-quest-entry-list="reward">' + (definition.rewards || []).map((entry,index) => renderQuestEntryEditor(entry,index,"reward")).join("") + '</div></div>',
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Completion consequences</strong><button type="button" class="button-secondary" data-quest-entry-add="consequence">Add</button></div><div data-quest-entry-list="consequence">' + (definition.consequences || []).map((entry,index) => renderQuestEntryEditor(entry,index,"consequence")).join("") + '</div></div>',
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Abandonment consequences</strong><button type="button" class="button-secondary" data-quest-entry-add="abandonConsequence">Add</button></div><div data-quest-entry-list="abandonConsequence">' + (definition.abandonConsequences || []).map((entry,index) => renderQuestEntryEditor(entry,index,"abandonConsequence")).join("") + '</div></div>',
-    json("associatedNpcIds","Associated NPC IDs (JSON array)",definition.associatedNpcIds,[],true),
-    json("associatedLocations","Associated location IDs (JSON array)",definition.associatedLocations,[],true),
-    json("tags","Tags (JSON array)",definition.tags,[],true),
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Associated characters</strong><button type="button" class="button-secondary" data-quest-string-add="associatedNpcId">Add</button></div><div data-quest-string-list="associatedNpcId">' + (definition.associatedNpcIds || []).map((entry,index) => renderQuestStringEntryEditor(entry,index,"associatedNpcId")).join("") + '</div></div>',
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Associated locations</strong><button type="button" class="button-secondary" data-quest-string-add="associatedLocation">Add</button></div><div data-quest-string-list="associatedLocation">' + (definition.associatedLocations || []).map((entry,index) => renderQuestStringEntryEditor(entry,index,"associatedLocation")).join("") + '</div></div>',
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Tags</strong><button type="button" class="button-secondary" data-quest-string-add="tag">Add</button></div><div data-quest-string-list="tag">' + (definition.tags || []).map((entry,index) => renderQuestStringEntryEditor(entry,index,"tag")).join("") + '</div></div>',
     '</details><details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><textarea name="advanced" rows="10" spellcheck="false">' + escapeHtml(JSON.stringify(advanced,null,2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (quest ? "Save changes" : "Create quest") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',

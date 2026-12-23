@@ -335,6 +335,7 @@ export class App {
               stage: { id: "stage_new", title: "New stage", objectiveIds: [], objectiveMode: "independent" },
               startingCondition: {}, startTrigger: {}, completionCondition: {}, failureCondition: {},
               reward: {}, consequence: {}, abandonConsequence: {},
+              associatedNpcId: "", associatedLocation: "", tag: "",
             };
             const renderQuestEntries = (type) => {
               const list = this.root.querySelector('[data-quest-entry-list="' + type + '"]');
@@ -360,6 +361,32 @@ export class App {
                 if (!button) return;
                 button.closest("[data-quest-entry]").remove();
                 renderQuestEntries(list.dataset.questEntryList);
+              });
+            });
+            const renderQuestStringEntries = (type) => {
+              const list = this.root.querySelector('[data-quest-string-list="' + type + '"]');
+              if (!list) return;
+              [...list.querySelectorAll("[data-quest-string-entry]")].forEach((card, index) => {
+                card.querySelector("strong").textContent =
+                  ({ associatedNpcId: "Character ID ", associatedLocation: "Location ID ", tag: "Tag " }[type]) + (index + 1);
+              });
+            };
+            this.root.querySelectorAll("[data-quest-string-add]").forEach((button) => {
+              button.addEventListener("click", () => {
+                const type = button.dataset.questStringAdd;
+                const list = this.root.querySelector('[data-quest-string-list="' + type + '"]');
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderQuestStringEntryEditor(addTemplates[type], list.children.length, type);
+                list.append(wrapper.firstElementChild);
+                renderQuestStringEntries(type);
+              });
+            });
+            this.root.querySelectorAll("[data-quest-string-list]").forEach((list) => {
+              list.addEventListener("click", (event) => {
+                const button = event.target.closest("[data-quest-entry-remove]");
+                if (!button) return;
+                button.closest("[data-quest-string-entry]").remove();
+                renderQuestStringEntries(list.dataset.questStringList);
               });
             });
           }
@@ -670,6 +697,15 @@ export class App {
                       if (entry === undefined) throw new Error(type + " " + (index + 1) + " cannot be undefined.");
                       return entry;
                     });
+                    continue;
+                  }
+                  const stringEntryTypes = {
+                    associatedNpcIds: "associatedNpcId", associatedLocations: "associatedLocation", tags: "tag",
+                  };
+                  if (stringEntryTypes[key]) {
+                    const type = stringEntryTypes[key];
+                    definition[key] = [...form.querySelectorAll('[data-quest-string-list="' + type + '"] [data-quest-entry-value]')]
+                      .map((input) => input.value.trim()).filter(Boolean);
                     continue;
                   }
                   let value;
