@@ -834,11 +834,6 @@ export class ContentRegistry {
     );
     const sceneIds = new Set(this.getCollection("scenes").map((scene) => scene.id));
     const evaluator = new ConditionEvaluator();
-    const questIds = new Set(
-      definitions
-        .map((definition) => definition?.id)
-        .filter((id) => typeof id === "string"),
-    );
     const seenQuestIds = new Set();
     const validDefinitions = [];
     const errors = [];
@@ -1223,21 +1218,30 @@ export class ContentRegistry {
       }
     }
 
-    const validQuestIds = new Set(validDefinitions.map((definition) => definition.id));
-    const questsWithValidLinks = [];
-    for (const definition of validDefinitions) {
-      const invalidUnlock = definition.stages
-        .flatMap((stage) => stage.unlockQuestIds ?? [])
-        .find((questId) => !validQuestIds.has(questId));
-      if (invalidUnlock) {
-        errors.push({
-          contentId: definition.id,
-          source: definition.source ?? null,
-          message: `Quest references unknown or invalid quest "${invalidUnlock}".`,
-        });
-      } else {
-        questsWithValidLinks.push(definition);
+    let questsWithValidLinks = validDefinitions;
+    let invalidLinksFound = true;
+    while (invalidLinksFound) {
+      invalidLinksFound = false;
+      const validQuestIds = new Set(
+        questsWithValidLinks.map((definition) => definition.id),
+      );
+      const survivors = [];
+      for (const definition of questsWithValidLinks) {
+        const invalidUnlock = definition.stages
+          .flatMap((stage) => stage.unlockQuestIds ?? [])
+          .find((questId) => !validQuestIds.has(questId));
+        if (invalidUnlock) {
+          errors.push({
+            contentId: definition.id,
+            source: definition.source ?? null,
+            message: `Quest references unknown or invalid quest "${invalidUnlock}".`,
+          });
+          invalidLinksFound = true;
+        } else {
+          survivors.push(definition);
+        }
       }
+      questsWithValidLinks = survivors;
     }
     return { definitions: questsWithValidLinks, errors };
   }
