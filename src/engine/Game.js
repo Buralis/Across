@@ -354,6 +354,21 @@ export class Game {
       this.state.restoreSnapshot(reconciledState);
     }
 
+    // Content packs can add or modify NPCs while an activity is already selected.
+    // Rebuild its presence so newly loaded characters are immediately eligible.
+    const activeActivityId = this.getSnapshot().activity?.mainActivityId;
+    const activeActivity = activeActivityId
+      ? this.activityManager?.getMainActivityById(activeActivityId)
+      : null;
+    if (activeActivity && activeActivity.type !== "pass_time") {
+      this.state.setActivityPresence(
+        this.npcPresenceManager.generateActivityPresence(
+          activeActivity,
+          this.time.getSnapshot(),
+        ),
+      );
+    }
+
     this.questManager?.assignEligibleQuests();
     this.events.emit("game:content-reloaded", this.getSnapshot());
     this.events.emit("game:state-changed", this.getSnapshot());

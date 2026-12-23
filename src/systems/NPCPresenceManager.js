@@ -241,17 +241,17 @@ export class NPCPresenceManager {
   }
 
   getPresentNpcIds() {
-    return (this.getPresenceEntries()?.npcs ?? []).map((entry) => entry.npcId);
+    return this.getPresenceEntries().map((entry) => entry.npcId);
   }
 
   getAvailableNpcIds() {
-    return (this.getPresenceEntries()?.npcs ?? [])
+    return this.getPresenceEntries()
       .filter((entry) => entry.interactionAvailability === "available")
       .map((entry) => entry.npcId);
   }
 
   getUnavailableNpcIds() {
-    return (this.getPresenceEntries()?.npcs ?? [])
+    return this.getPresenceEntries()
       .filter((entry) =>
         ["busy", "unavailable"].includes(entry.interactionAvailability),
       )
@@ -282,7 +282,7 @@ export class NPCPresenceManager {
 
   getNpcInteractionAvailability(npcId) {
     return (
-      this.getPresenceEntries()?.npcs.find((entry) => entry.npcId === npcId)
+      this.getPresenceEntries().find((entry) => entry.npcId === npcId)
         ?.interactionAvailability ?? null
     );
   }
