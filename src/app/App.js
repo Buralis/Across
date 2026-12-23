@@ -683,6 +683,10 @@ export class App {
               }
             });
             blockContainer.addEventListener("change", (event) => {
+              if (event.target.matches('[data-block-field="id"]')) {
+                renderBlocks();
+                return;
+              }
               const typeSelect = event.target.closest("[data-effect-type]");
               if (!typeSelect) return;
               const effectCard = typeSelect.closest("[data-scene-effect]");
