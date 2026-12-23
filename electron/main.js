@@ -11,6 +11,7 @@ import {
   mkdir,
   rename,
   unlink,
+  rm,
 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
@@ -87,6 +88,120 @@ async function initializeUserDataStorage() {
 const settingsPath = join(userDataPath, "settings.json");
 
 const packsPath = join(userDataPath, "packs");
+
+const packContentTypes = Object.freeze({
+  location: { directory: "locations" },
+  npc: { directory: "npcs" },
+  scene: { directory: "scenes" },
+  mainActivity: { directory: join("activities", "main") },
+  subActivity: { directory: join("activities", "sub") },
+  quest: { directory: "quests" },
+});
+
+function validatePackDirectory(packDirectory) {
+  if (typeof packDirectory !== "string" || !/^[a-zA-Z0-9_-]+$/.test(packDirectory)) {
+    throw new Error("Invalid pack directory.");
+  }
+  return join(packsPath, packDirectory);
+}
+
+function validatePackManifest(manifest) {
+  if (
+    !manifest || typeof manifest !== "object" || Array.isArray(manifest) ||
+    typeof manifest.id !== "string" || !/^[a-z][a-z0-9_]*$/.test(manifest.id) ||
+    !["name", "author", "version"].every((field) =>
+      typeof manifest[field] === "string" && manifest[field].trim()
+    ) ||
+    !/^\d+\.\d+\.\d+$/.test(manifest.version) ||
+    (manifest.minimumGameVersion !== undefined &&
+      (typeof manifest.minimumGameVersion !== "string" ||
+        !/^\d+\.\d+\.\d+$/.test(manifest.minimumGameVersion)))
+  ) {
+    throw new Error("Invalid pack manifest.");
+  }
+}
+
+async function getExistingPack(packDirectory) {
+  const directoryPath = validatePackDirectory(packDirectory);
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile(join(directoryPath, "manifest.json"), "utf-8"));
+  } catch {
+    throw new Error("Pack does not exist or has an invalid manifest.");
+  }
+  validatePackManifest(manifest);
+  return { directoryPath, manifest };
+}
+
+async function writeJsonAtomically(targetPath, value) {
+  const temporaryPath = join(dirname(targetPath), `.${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporaryPath, JSON.stringify(value, null, 2), "utf-8");
+    await rename(temporaryPath, targetPath);
+  } catch (error) {
+    try { await unlink(temporaryPath); } catch { /* Ignore cleanup errors. */ }
+    throw error;
+  }
+}
+
+async function createPack(manifest) {
+  validatePackManifest(manifest);
+  const directoryPath = validatePackDirectory(manifest.id);
+  await mkdir(directoryPath, { recursive: false });
+  try {
+    for (const relativeDirectory of [
+      "locations", "npcs", "scenes", join("activities", "main"),
+      join("activities", "sub"), "quests", "assets",
+    ]) {
+      await mkdir(join(directoryPath, relativeDirectory), { recursive: true });
+    }
+    await writeJsonAtomically(join(directoryPath, "manifest.json"), manifest);
+    return { directory: manifest.id, manifest };
+  } catch (error) {
+    await rm(directoryPath, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+async function savePackManifest(packDirectory, manifest) {
+  const { directoryPath, manifest: currentManifest } = await getExistingPack(packDirectory);
+  validatePackManifest(manifest);
+  if (manifest.id !== currentManifest.id) {
+    throw new Error("A pack ID cannot be changed after creation.");
+  }
+  await writeJsonAtomically(join(directoryPath, "manifest.json"), manifest);
+  return manifest;
+}
+
+async function savePackContent(packDirectory, contentType, definition) {
+  const { directoryPath } = await getExistingPack(packDirectory);
+  const typeConfiguration = packContentTypes[contentType];
+  if (!typeConfiguration) throw new Error("Unsupported pack content type.");
+  if (
+    !definition || typeof definition !== "object" || Array.isArray(definition) ||
+    typeof definition.id !== "string" || !/^[a-z][a-z0-9_]*$/.test(definition.id)
+  ) {
+    throw new Error("Invalid content definition.");
+  }
+  const contentDirectory = join(directoryPath, typeConfiguration.directory);
+  await mkdir(contentDirectory, { recursive: true });
+  const filename = `${definition.id}.json`;
+  const storedDefinition = { ...definition };
+  delete storedDefinition.source;
+  await writeJsonAtomically(join(contentDirectory, filename), storedDefinition);
+  return { filename, definition: storedDefinition };
+}
+
+async function deletePackContent(packDirectory, contentType, contentId) {
+  const { directoryPath } = await getExistingPack(packDirectory);
+  const typeConfiguration = packContentTypes[contentType];
+  if (!typeConfiguration) throw new Error("Unsupported pack content type.");
+  if (typeof contentId !== "string" || !/^[a-z][a-z0-9_]*$/.test(contentId)) {
+    throw new Error("Invalid content ID.");
+  }
+  await unlink(join(directoryPath, typeConfiguration.directory, `${contentId}.json`));
+  return true;
+}
 
 async function listPackJsonFiles(packDirectory, relativeDirectory, propertyName, label) {
   if (
@@ -268,6 +383,21 @@ ipcMain.handle("saves:delete", async (_event, filename) => {
 
   return true;
 });
+
+
+ipcMain.handle("packs:create", async (_event, manifest) => {
+  await initializeUserDataStorage();
+  return createPack(manifest);
+});
+ipcMain.handle("packs:save-manifest", async (_event, packDirectory, manifest) =>
+  savePackManifest(packDirectory, manifest)
+);
+ipcMain.handle("packs:save-content", async (_event, packDirectory, contentType, definition) =>
+  savePackContent(packDirectory, contentType, definition)
+);
+ipcMain.handle("packs:delete-content", async (_event, packDirectory, contentType, contentId) =>
+  deletePackContent(packDirectory, contentType, contentId)
+);
 
 ipcMain.handle("packs:list", async () => {
   const entries = await readdir(packsPath, { withFileTypes: true });

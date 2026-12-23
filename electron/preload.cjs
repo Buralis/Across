@@ -16,6 +16,13 @@ contextBridge.exposeInMainWorld(
     }),
     packs: Object.freeze({
       list: () => ipcRenderer.invoke("packs:list"),
+      create: (manifest) => ipcRenderer.invoke("packs:create", manifest),
+      saveManifest: (packDirectory, manifest) =>
+        ipcRenderer.invoke("packs:save-manifest", packDirectory, manifest),
+      saveContent: (packDirectory, contentType, definition) =>
+        ipcRenderer.invoke("packs:save-content", packDirectory, contentType, definition),
+      deleteContent: (packDirectory, contentType, contentId) =>
+        ipcRenderer.invoke("packs:delete-content", packDirectory, contentType, contentId),
       listLocations: (packDirectory) =>
         ipcRenderer.invoke("packs:list-locations", packDirectory),
       listNpcs: (packDirectory) =>

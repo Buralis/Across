@@ -6,6 +6,10 @@ export class ElectronPackStorage {
     if (
       !api ||
       typeof api.list !== "function" ||
+      typeof api.create !== "function" ||
+      typeof api.saveManifest !== "function" ||
+      typeof api.saveContent !== "function" ||
+      typeof api.deleteContent !== "function" ||
       typeof api.listLocations !== "function" ||
       typeof api.listNpcs !== "function" ||
       typeof api.listScenes !== "function" ||
@@ -23,6 +27,22 @@ export class ElectronPackStorage {
 
   async list() {
     return this.api.list();
+  }
+
+  async create(manifest) {
+    return this.api.create(manifest);
+  }
+
+  async saveManifest(packDirectory, manifest) {
+    return this.api.saveManifest(packDirectory, manifest);
+  }
+
+  async saveContent(packDirectory, contentType, definition) {
+    return this.api.saveContent(packDirectory, contentType, definition);
+  }
+
+  async deleteContent(packDirectory, contentType, contentId) {
+    return this.api.deleteContent(packDirectory, contentType, contentId);
   }
 
   async listLocations(packDirectory) {
