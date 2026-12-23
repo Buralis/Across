@@ -518,6 +518,7 @@ export class App {
             deleteButton.type = "button";
             deleteButton.className = "button-secondary";
             deleteButton.textContent = pack.isBaseGame ? "Reset to original" : "Delete";
+            deleteButton.disabled = pack.isBaseGame && definition?.source?.isOverridden !== true;
             deleteButton.addEventListener("click", async () => {
               const itemName = definition?.title || definition?.name ||
                 [definition?.firstName, definition?.lastName].filter(Boolean).join(" ") ||

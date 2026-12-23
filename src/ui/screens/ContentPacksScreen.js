@@ -188,7 +188,7 @@ export function renderContentPackBrowser(pack, category = "characters") {
   }).join("");
   const items = pack.categories[category] ?? [];
   const itemMarkup = items.length
-    ? items.map((item) => '<button type="button" class="content-pack-item content-pack-item--button" data-action="pack-edit-item" data-item-id="' + escapeHtml(item.id) + '" data-content-type="' + escapeHtml(item.contentType || "") + '"><div><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.subtitle || item.id) + '</p><small>' + escapeHtml(item.filename) + '</small></div><span class="content-pack-item__id">' + escapeHtml(item.id) + '</span></button>').join("")
+    ? items.map((item) => '<button type="button" class="content-pack-item content-pack-item--button" data-action="pack-edit-item" data-item-id="' + escapeHtml(item.id) + '" data-content-type="' + escapeHtml(item.contentType || "") + '"><div><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.subtitle || item.id) + '</p><small>' + escapeHtml(item.filename) + (item.isOverridden ? ' · Customized' : '') + '</small></div><span class="content-pack-item__id">' + escapeHtml(item.id) + '</span></button>').join("")
     : '<p class="content-pack-empty">No ' + escapeHtml(CATEGORY_LABELS[category].toLowerCase()) + ' in this pack yet.</p>';
 
   return [
