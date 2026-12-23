@@ -503,13 +503,28 @@ export class App {
                 card.querySelector("[data-block-remove]").dataset.blockRemove = String(index);
               });
             };
-            this.root.querySelector('[data-action="block-add"]').addEventListener("click", () => {
-              const type = this.root.querySelector("[data-block-new]").value;
-              const block = { ...blockTemplates[type], id: type + "_" + (blockContainer.children.length + 1) };
-              const wrapper = document.createElement("div");
-              wrapper.innerHTML = renderSceneBlockEditor(block, blockContainer.children.length, blockContainer.children.length + 1, pack.editorOptions ?? {});
-              blockContainer.append(wrapper.firstElementChild);
-              renderBlocks();
+            this.root.querySelector('[data-action="block-add"]')?.addEventListener("click", () => {
+              const type = this.root.querySelector("[data-block-new]")?.value;
+              const template = blockTemplates[type];
+              if (!blockContainer || !template) {
+                this.notify("Unable to add this scene block.", "error");
+                return;
+              }
+              try {
+                const index = blockContainer.querySelectorAll("[data-scene-block]").length;
+                const block = structuredClone(template);
+                block.id = type + "_" + (index + 1);
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderSceneBlockEditor(block, index, index + 1, pack.editorOptions ?? {});
+                const card = wrapper.firstElementChild;
+                if (!card) throw new Error("The block editor could not be created.");
+                blockContainer.append(card);
+                renderBlocks();
+                card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              } catch (error) {
+                console.error("Unable to add scene block:", error);
+                this.notify(error.message || "Unable to add this scene block.", "error");
+              }
             });
             blockContainer.addEventListener("click", (event) => {
               const button = event.target.closest("button");
