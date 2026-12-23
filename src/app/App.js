@@ -331,7 +331,7 @@ export class App {
                 if (requestedType !== contentType && this.packEditorMode === "edit") throw new Error("An activity type cannot be changed after creation.");
                 this.selectedPackContentType = requestedType;
               }
-              await this.game.savePackContent(this.selectedPackId, contentType, definition);
+              await this.game.savePackContent(this.selectedPackId, isActivity ? this.selectedPackContentType : contentType, definition);
               this.packEditorMode = null;
               this.selectedPackItemId = null;
               this.notify((isNpc ? "Character" : isLocation ? "Location" : isScene ? "Scene" : "Activity") + " saved. Restart Across before using updated pack content in a new game.", "success");
