@@ -187,29 +187,29 @@ export function renderSceneEditor(pack, scene = null) {
   delete definition.source;
   const blocks = Array.isArray(definition.blocks) ? definition.blocks : [];
   const advanced = { ...definition };
-  delete advanced.id;
-  delete advanced.title;
-  delete advanced.blocks;
-  const blockCards = blocks.map((block, index) =>
-    renderSceneBlockEditor(block, index, blocks.length)
-  ).join("");
+  for (const key of ["id","title","blocks","startBlockId","unavailableChoiceBehavior","interaction"]) delete advanced[key];
+  const interaction = definition.interaction ?? {};
+  const blockCards = blocks.map((block,index)=>renderSceneBlockEditor(block,index,blocks.length)).join("");
+  const jsonField = (name,label,value,fallback) => '<label><span>'+label+'</span><textarea name="'+name+'" rows="5" spellcheck="false">'+escapeHtml(JSON.stringify(value ?? fallback,null,2))+'</textarea></label>';
   return [
     '<main class="content-packs-screen">',
-    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to scenes</button><div><span class="section-kicker">' + (scene ? "EDIT SCENE" : "NEW SCENE") + '</span><h1>' + (scene ? escapeHtml(scene.title || scene.id) : "Create a scene") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
+    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to scenes</button><div><span class="section-kicker">'+(scene?"EDIT SCENE":"NEW SCENE")+'</span><h1>'+(scene?escapeHtml(scene.title||scene.id):"Create a scene")+'</h1><p>'+escapeHtml(pack.name)+'</p></div></header>',
     '<form class="content-item-editor"><div class="content-item-editor__grid">',
-    '<label><span>Scene ID</span><input name="id" type="text" value="' + escapeHtml(definition.id) + '" required /></label>',
-    '<label><span>Title</span><input name="title" type="text" value="' + escapeHtml(definition.title) + '" required /></label>',
+    '<label><span>Scene ID</span><input name="id" type="text" value="'+escapeHtml(definition.id)+'" required /></label>',
+    '<label><span>Title</span><input name="title" type="text" value="'+escapeHtml(definition.title)+'" required /></label>',
+    '<label><span>Starting block ID</span><input name="startBlockId" type="text" value="'+escapeHtml(definition.startBlockId ?? blocks[0]?.id ?? "")+'" placeholder="Defaults to the first block" /></label>',
+    '<label><span>Unavailable choices</span><select name="unavailableChoiceBehavior"><option value="hide"'+(definition.unavailableChoiceBehavior!=="disable"?" selected":"")+'>Hide</option><option value="disable"'+(definition.unavailableChoiceBehavior==="disable"?" selected":"")+'>Show disabled</option></select></label>',
     '</div>',
-    '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h2>Scene blocks</h2><p>Text and media blocks have simple fields. Other block types retain their JSON editor; all blocks can be reordered.</p></div>' +
-      '<label><span>New block</span><select data-block-new><option value="text">Text</option><option value="media">Media</option><option value="choice">Choice</option><option value="condition">Condition</option><option value="check">Check</option><option value="effect">Effect</option><option value="jump">Jump</option><option value="end">End</option></select></label>' +
-      '<button type="button" data-action="block-add">Add block</button></div>' +
-      '<div data-scene-blocks>' + blockCards + '</div></section>',
-    '<details class="content-item-editor__advanced"><summary>Other scene settings (JSON)</summary><p>Interaction metadata, start block, and other scene-level options.</p><textarea name="advanced" rows="16" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
-    '<div class="content-item-editor__actions"><button type="submit">' + (scene ? "Save changes" : "Create scene") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
-    '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
+    '<section class="scene-interaction-editor"><div class="scene-block-list__heading"><div><h2>NPC interaction</h2><p>Turn this scene into an interaction available from an NPC profile.</p></div><label class="scene-block-checkbox"><input type="checkbox" name="hasInteraction"'+(definition.interaction?" checked":"")+' /> Enable interaction</label></div>',
+    '<div class="content-item-editor__grid"><label><span>NPC ID (* for any NPC)</span><input name="interactionNpcId" type="text" value="'+escapeHtml(interaction.npcId ?? "")+'" /></label><label><span>Interaction title</span><input name="interactionTitle" type="text" value="'+escapeHtml(interaction.title ?? "")+'" /></label><label class="scene-block-checkbox"><input type="checkbox" name="interactionRepeatable"'+(interaction.repeatable===false?"":" checked")+' /> Repeatable</label></div>',
+    jsonField("interactionAvailableWhen","Availability conditions (JSON array)",interaction.availableWhen,[]),
+    jsonField("interactionInitialVariables","Initial scene variables (JSON object)",interaction.initialVariables,{}),
+    '</section>',
+    '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h2>Scene blocks</h2><p>Build the scene from text, media, choices and logic blocks. Reorder blocks as needed.</p></div><label><span>New block</span><select data-block-new><option value="text">Text</option><option value="media">Media</option><option value="choice">Choice</option><option value="condition">Condition</option><option value="check">Check</option><option value="effect">Effect</option><option value="jump">Jump</option><option value="end">End</option></select></label><button type="button" data-action="block-add">Add block</button></div><div data-scene-blocks>'+blockCards+'</div></section>',
+    '<details class="content-item-editor__advanced"><summary>Other scene settings (JSON)</summary><textarea name="advanced" rows="12" spellcheck="false">'+escapeHtml(JSON.stringify(advanced,null,2))+'</textarea></details>',
+    '<div class="content-item-editor__actions"><button type="submit">'+(scene?"Save changes":"Create scene")+'</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div><p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>'
   ].join("");
 }
-
 
 export function renderActivityEditor(pack, activity = null, contentType = "mainActivity") {
   const isMain = contentType === "mainActivity";
