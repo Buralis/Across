@@ -6,6 +6,7 @@ export class ElectronPackStorage {
     if (
       !api ||
       typeof api.list !== "function" ||
+      typeof api.listLocations !== "function" ||
       typeof api.listNpcs !== "function" ||
       typeof api.listScenes !== "function" ||
       typeof api.listMainActivities !== "function" ||
@@ -22,6 +23,10 @@ export class ElectronPackStorage {
 
   async list() {
     return this.api.list();
+  }
+
+  async listLocations(packDirectory) {
+    return this.api.listLocations(packDirectory);
   }
 
   async listNpcs(packDirectory) {

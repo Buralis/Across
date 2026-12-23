@@ -167,6 +167,7 @@ export class Game {
   async initialize() {
     await this.packManager.discoverPacks();
 
+    const additionalLocations = this.packManager.getLocations();
     const additionalNpcs = this.packManager.getNpcs();
     const additionalScenes = this.packManager.getScenes();
     const additionalMainActivities = this.packManager.getMainActivities();
@@ -174,6 +175,7 @@ export class Game {
     const additionalQuests = this.packManager.getQuests();
 
     await this.content.load({
+      additionalLocations,
       additionalNpcs,
       additionalScenes,
       additionalMainActivities,
@@ -288,6 +290,10 @@ export class Game {
       version: pack.manifest?.version ?? null,
       valid: pack.valid,
       errors: [...pack.errors],
+      locationCount: this.packManager
+        .getLocations()
+        .filter((location) => location.source.packId === pack.manifest?.id)
+        .length,
       npcCount: this.packManager
         .getNpcs()
         .filter((npc) => npc.source.packId === pack.manifest?.id)

@@ -1,6 +1,5 @@
 import worldData from "../data/world.json" with { type: "json" };
 import timeConfiguration from "../data/time.json" with { type: "json" };
-import locations from "../data/locations.json" with { type: "json" };
 import d100Rules from "../data/d100Rules.json" with { type: "json" };
 import relationshipRules from "../data/relationshipRules.json" with { type: "json" };
 import presenceRules from "../data/presenceRules.json" with { type: "json" };
@@ -8,6 +7,7 @@ import questCategories from "../data/questCategories.json" with { type: "json" }
 import influenceDefinitions from "../data/influences.json" with { type: "json" };
 import portraitDefinitions from "../data/portraits.json" with { type: "json" };
 
+const locationDefinitions = Object.values(import.meta.glob("../data/locations/*.json", { eager: true, import: "default" }));
 const npcDefinitions = Object.values(import.meta.glob("../data/npcs/*.json", { eager: true, import: "default" }));
 const sceneDefinitions = Object.values(import.meta.glob("../data/scenes/*.json", { eager: true, import: "default" }));
 const mainActivityDefinitions = Object.values(import.meta.glob("../data/activities/main/*.json", { eager: true, import: "default" }));
@@ -366,6 +366,7 @@ export class ContentRegistry {
   }
 
   async load({
+    additionalLocations = [],
     additionalNpcs = [],
     additionalScenes = [],
     additionalMainActivities = [],
@@ -374,7 +375,7 @@ export class ContentRegistry {
   } = {}) {
     this.registerCollection("world", worldData);
     this.registerCollection("time", timeConfiguration);
-    this.registerCollection("locations", locations);
+    this.registerCollection("locations", [...locationDefinitions, ...additionalLocations]);
     this.registerCollection("activities", {
       mainActivities: [...mainActivityDefinitions, ...additionalMainActivities],
       subActivities: [...subActivityDefinitions, ...additionalSubActivities],

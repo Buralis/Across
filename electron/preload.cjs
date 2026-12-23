@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld(
     }),
     packs: Object.freeze({
       list: () => ipcRenderer.invoke("packs:list"),
+      listLocations: (packDirectory) =>
+        ipcRenderer.invoke("packs:list-locations", packDirectory),
       listNpcs: (packDirectory) =>
         ipcRenderer.invoke("packs:list-npcs", packDirectory),
       listScenes: (packDirectory) =>

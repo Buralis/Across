@@ -305,6 +305,10 @@ ipcMain.handle("packs:list", async () => {
   );
 });
 
+ipcMain.handle("packs:list-locations", (_event, packDirectory) =>
+  listPackJsonFiles(packDirectory, "locations", "location", "location")
+);
+
 ipcMain.handle("packs:list-npcs", async (_event, packDirectory) => {
   if (
     typeof packDirectory !== "string" ||

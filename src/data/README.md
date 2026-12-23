@@ -15,9 +15,7 @@ influence; it does not restore a gameplay energy resource.
 
 ## Locations
 
-`locations.json` is an array of locations. Each entry has a stable English
-`id`, player-facing `name`, and `description`. Game state stores the location
-ID; the UI resolves its display text through the registry.
+`locations/` contains one JSON file per location. Each file has a stable English `id`, player-facing `name`, and `description`; its filename should match the ID. Game state stores the location ID, and the UI resolves its display text through the registry. Content packs can add locations using the same folder and file structure.
 
 ## Activities
 

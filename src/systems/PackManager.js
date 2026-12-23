@@ -29,6 +29,8 @@ export class PackManager {
 
     this.storage = storage;
     this.packs = [];
+    this.locations = [];
+    this.locations = [];
     this.npcs = [];
     this.scenes = [];
     this.mainActivities = [];
@@ -112,6 +114,7 @@ export class PackManager {
     this.npcs = [];
     this.scenes = [];
 
+    const locationEntries = [];
     const npcEntries = [];
     const sceneEntries = [];
     const mainActivityEntries = [];
@@ -120,6 +123,19 @@ export class PackManager {
 
     await Promise.all(
       this.packs.filter((pack) => pack.valid).map(async (pack) => {
+        try {
+          const files = await this.storage.listLocations(pack.directory);
+          for (const file of files) {
+            const location = file.location;
+            if (file.error || !location || typeof location !== "object" || Array.isArray(location) || typeof location.id !== "string" || !/^[a-z][a-z0-9_]*$/.test(location.id) || typeof location.name !== "string" || !location.name.trim() || typeof location.description !== "string" || !location.description.trim()) {
+              pack.errors.push(`Location file "${file.filename}": Invalid location definition.`);
+              continue;
+            }
+            locationEntries.push({ location, pack, filename: file.filename });
+          }
+        } catch (error) {
+          pack.errors.push(`Unable to load location files: ${error.message}`);
+        }
         try {
           pack.npcFiles = await this.storage.listNpcs(pack.directory);
 
@@ -237,6 +253,15 @@ export class PackManager {
       })
     );
 
+    this.locations = this.removeDuplicateEntries(
+      locationEntries,
+      (entry) => entry.location.id,
+      "location"
+    ).map(({ location, pack, filename }) => ({
+      ...location,
+      source: { packId: pack.manifest.id, packName: pack.manifest.name, filename },
+    }));
+
     this.npcs = this.removeDuplicateEntries(
       npcEntries,
       (entry) => entry.npc.id,
@@ -350,6 +375,10 @@ export class PackManager {
       ...pack,
       errors: [...pack.errors],
     }));
+  }
+
+  getLocations() {
+    return this.locations.map((location) => ({ ...location, source: { ...location.source } }));
   }
 
   getNpcs() {
