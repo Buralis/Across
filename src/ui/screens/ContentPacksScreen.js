@@ -289,8 +289,8 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
   const requirements = definition.requirements ?? {};
   const renderRequirements = () => '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h3>Requirements</h3><p>All configured requirements must be met.</p></div></div>' +
     '<div class="content-item-editor__grid"><label><span>Minimum money (optional)</span><input name="requirementMinimumMoney" type="number" min="0" step="1" value="' + escapeHtml(requirements.minimumMoney ?? "") + '" /></label></div>' +
-    '<label><span>Required story flags (one per line)</span><textarea name="requirementFlags" rows="3" spellcheck="false">' + escapeHtml((requirements.requiredFlags ?? []).join("\\n")) + '</textarea></label>' +
-    '<label><span>Required inventory items (one per line)</span><textarea name="requirementItems" rows="3" spellcheck="false">' + escapeHtml((requirements.requiredItems ?? []).join("\\n")) + '</textarea></label></section>';
+    '<label><span>Required story flags (one per line)</span><textarea name="requirementFlags" rows="3" spellcheck="false">' + escapeHtml((requirements.requiredFlags ?? []).join("\n")) + '</textarea></label>' +
+    '<label><span>Required inventory items (one per line)</span><textarea name="requirementItems" rows="3" spellcheck="false">' + escapeHtml((requirements.requiredItems ?? []).join("\n")) + '</textarea></label></section>';
   const renderAvailability = () => {
     const availability = definition.availability ?? {};
     const days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];

@@ -746,8 +746,8 @@ export class App {
                 definition = { ...advanced, id, name: String(data.get("name") || "").trim(), description: String(data.get("description") || "").trim() };
                 if (!definition.name || !definition.description) throw new Error("Name and description are required.");
                 const requirementMinimumMoney = String(data.get("requirementMinimumMoney") || "").trim();
-                const requiredFlags = String(data.get("requirementFlags") || "").split("\\n").map((value) => value.trim()).filter(Boolean);
-                const requiredItems = String(data.get("requirementItems") || "").split("\\n").map((value) => value.trim()).filter(Boolean);
+                const requiredFlags = String(data.get("requirementFlags") || "").split("\n").map((value) => value.trim()).filter(Boolean);
+                const requiredItems = String(data.get("requirementItems") || "").split("\n").map((value) => value.trim()).filter(Boolean);
                 definition.requirements = {};
                 if (requirementMinimumMoney) {
                   const minimumMoney = Number(requirementMinimumMoney);
