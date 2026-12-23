@@ -28,7 +28,11 @@
 @media (max-width: 760px) { .content-packs-screen__layout { grid-template-columns: 1fr; } .content-packs-screen__header { flex-direction: column; } .content-packs-screen__header > div { margin-left: 0; } }
 .content-pack-card__description { margin: .35rem 0 .7rem; color: #748184; font-size: .76rem; line-height: 1.5; }
 
-.content-pack-open { width: 100%; margin-top: .9rem; }
+.content-pack-card__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+.content-pack-card__actions button { flex: 1 1 auto; }
+.content-pack-open { margin-top: 0; }
+.content-pack-delete { border: 1px solid #e8d4d0; border-radius: 7px; padding: .55rem .8rem; color: #8a4941; background: #fff; font: inherit; font-size: .75rem; cursor: pointer; }
+.content-pack-delete:hover { border-color: #d7aaa3; background: #fcf5f3; }
 .content-pack-browser { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1.25rem; max-width: 1120px; margin: 0 auto; align-items: start; }
 .content-pack-categories { display: grid; gap: .4rem; border: 1px solid #e7e8e1; border-radius: 12px; padding: .6rem; background: #fff; }
 .content-pack-category { display: flex; align-items: center; justify-content: space-between; gap: .75rem; border: 0; border-radius: 7px; padding: .7rem .75rem; color: #53645f; background: transparent; text-align: left; font: inherit; font-size: .78rem; cursor: pointer; }

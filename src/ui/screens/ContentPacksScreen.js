@@ -28,7 +28,7 @@ export function renderContentPacksScreen(packs, message = null) {
           pack.description ? '<p class="content-pack-card__description">' + escapeHtml(pack.description) + "</p>" : "",
           '<div class="content-pack-card__counts">' + counts.map((count) => "<span>" + count + "</span>").join("") + "</div>",
           pack.errors.length ? '<details class="content-pack-errors"><summary>' + pack.errors.length + " issue(s)</summary><ul>" + pack.errors.map((error) => "<li>" + escapeHtml(error) + "</li>").join("") + "</ul></details>" : "",
-          '<div class="content-pack-card__actions"><button type="button" class="button-secondary" data-action="pack-edit" data-pack-id="' + escapeHtml(pack.id) + '">Edit details</button><button type="button" class="content-pack-open" data-action="pack-open" data-pack-id="' + escapeHtml(pack.id) + '">Open pack</button></div>',
+          '<div class="content-pack-card__actions"><button type="button" class="button-secondary" data-action="pack-edit" data-pack-id="' + escapeHtml(pack.id) + '">Edit details</button><button type="button" class="content-pack-open" data-action="pack-open" data-pack-id="' + escapeHtml(pack.id) + '">Open pack</button><button type="button" class="content-pack-delete" data-action="pack-delete" data-pack-id="' + escapeHtml(pack.id) + '">Delete pack</button></div>',
           "</article>",
         ].join("");
       }).join("")

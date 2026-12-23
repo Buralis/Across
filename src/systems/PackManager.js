@@ -43,6 +43,12 @@ export class PackManager {
     return result;
   }
 
+  async deletePack(packDirectory) {
+    const result = await this.storage.deletePack(packDirectory);
+    await this.discoverPacks();
+    return result;
+  }
+
   async savePackManifest(packDirectory, manifest) {
     const result = await this.storage.saveManifest(packDirectory, manifest);
     await this.discoverPacks();

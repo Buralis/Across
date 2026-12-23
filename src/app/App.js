@@ -473,6 +473,24 @@ export class App {
       });
     });
 
+    this.root.querySelectorAll('[data-action="pack-delete"]').forEach((button) => {
+      button.addEventListener("click", async () => {
+        const pack = this.game.getPackView().find((entry) => entry.id === button.dataset.packId);
+        if (!pack) return;
+        const packName = pack.name || pack.id;
+        if (!globalThis.confirm(`Delete the entire pack "${packName}"? All characters, locations, scenes, activities, quests and assets in this pack will be permanently deleted.`)) return;
+
+        button.disabled = true;
+        try {
+          await this.game.deleteContentPack(pack.id);
+          this.packManagerMessage = { success: true, text: `Pack "${packName}" deleted.` };
+        } catch (error) {
+          this.packManagerMessage = { success: false, text: error.message || "Unable to delete the content pack." };
+        }
+        this.renderContentPacksScreen();
+      });
+    });
+
     this.root.querySelectorAll('[data-action="pack-open"]').forEach((button) => {
       button.addEventListener("click", () => {
         this.selectedPackId = button.dataset.packId;

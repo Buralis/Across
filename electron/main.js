@@ -12,6 +12,7 @@ import {
   rename,
   unlink,
   rm,
+  lstat,
 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
@@ -190,6 +191,22 @@ async function savePackContent(packDirectory, contentType, definition) {
   delete storedDefinition.source;
   await writeJsonAtomically(join(contentDirectory, filename), storedDefinition);
   return { filename, definition: storedDefinition };
+}
+
+async function deletePack(packDirectory) {
+  const directoryPath = validatePackDirectory(packDirectory);
+  let stats;
+  try {
+    stats = await lstat(directoryPath);
+  } catch (error) {
+    if (error.code === "ENOENT") throw new Error("Content pack does not exist.");
+    throw error;
+  }
+  if (!stats.isDirectory() || stats.isSymbolicLink()) {
+    throw new Error("Invalid content pack directory.");
+  }
+  await rm(directoryPath, { recursive: true, force: false });
+  return true;
 }
 
 async function deletePackContent(packDirectory, contentType, contentId) {
@@ -397,6 +414,9 @@ ipcMain.handle("packs:save-content", async (_event, packDirectory, contentType, 
 );
 ipcMain.handle("packs:delete-content", async (_event, packDirectory, contentType, contentId) =>
   deletePackContent(packDirectory, contentType, contentId)
+);
+ipcMain.handle("packs:delete", async (_event, packDirectory) =>
+  deletePack(packDirectory)
 );
 
 ipcMain.handle("packs:list", async () => {
