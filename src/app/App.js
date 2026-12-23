@@ -582,7 +582,7 @@ export class App {
                 for (const type of ["tags", "initialStatuses"]) {
                   const values = [...form.querySelectorAll('[data-npc-string-list="' + type + '"] [data-npc-string-value]')].map((input) => input.value.trim()).filter(Boolean);
                   if (new Set(values).size !== values.length) throw new Error(type + " cannot contain duplicate entries.");
-                  if (values.length) advanced[type] = values;
+                  if (type === "tags" || values.length) advanced[type] = values;
                   else delete advanced[type];
                 }
                 advanced.initiallyKnown = data.get("initiallyKnown") === "on";
