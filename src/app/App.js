@@ -5,7 +5,7 @@ import {
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderQuestEntryEditor, renderQuestStringEntryEditor } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderQuestEntryEditor, renderQuestStringEntryEditor } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -526,9 +526,36 @@ export class App {
                 this.notify(error.message || "Unable to add this scene block.", "error");
               }
             });
+            blockContainer.addEventListener("change", (event) => {
+              const typeSelect = event.target.closest("[data-effect-type]");
+              if (!typeSelect) return;
+              const effectCard = typeSelect.closest("[data-scene-effect]");
+              const list = effectCard?.closest("[data-scene-effect-list]");
+              if (!effectCard || !list) return;
+              const index = [...list.querySelectorAll("[data-scene-effect]")].indexOf(effectCard);
+              const options = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories.characters ?? [] };
+              const wrapper = document.createElement("div");
+              wrapper.innerHTML = renderSceneEffectEditor({ type: typeSelect.value }, index, options);
+              effectCard.replaceWith(wrapper.firstElementChild);
+            });
             blockContainer.addEventListener("click", (event) => {
               const button = event.target.closest("button");
               if (!button) return;
+              const effectCard = button.closest("[data-scene-block]");
+              if (button.hasAttribute("data-effect-add") && effectCard) {
+                const list = effectCard.querySelector("[data-scene-effect-list]");
+                const wrapper = document.createElement("div");
+                const options = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories.characters ?? [] };
+                wrapper.innerHTML = renderSceneEffectEditor({ type: "money", target: "money", value: 0 }, list.querySelectorAll("[data-scene-effect]").length, options);
+                list.append(wrapper.firstElementChild);
+                return;
+              }
+              if (button.hasAttribute("data-effect-remove")) {
+                const list = button.closest("[data-scene-effect-list]");
+                button.closest("[data-scene-effect]")?.remove();
+                list?.querySelectorAll("[data-scene-effect]").forEach((item,index)=>{item.querySelector("strong").textContent="Effect "+(index+1);});
+                return;
+              }
               const choiceCard = button.closest("[data-scene-block]");
               if (button.hasAttribute("data-choice-add") && choiceCard) {
                 const list = choiceCard.querySelector(".scene-choice-editor");
@@ -721,7 +748,39 @@ export class App {
                     try {
                       if(type==="condition"){const root=card.querySelector('[data-block-field="conditionRoot"]').value;const suffix=card.querySelector('[data-block-field="conditionPathSuffix"]').value.trim().split(".").filter(Boolean).join(".");const path=[root,suffix].filter(Boolean).join(".");const operator=card.querySelector('[data-block-field="conditionOperator"]').value;const raw=card.querySelector('[data-block-field="conditionValue"]').value.trim();if(["storyFlags"].includes(root)&&!suffix)throw new Error("A flag ID is required for story flag conditions.");if(!path)throw new Error("Condition path is required.");const condition={path,operator};if(!["hasFlag","notHasFlag"].includes(operator)){if(!raw)throw new Error("A comparison value is required.");condition.value=JSON.parse(raw);}block.condition=condition;block.trueNext=destination("true");block.falseNext=destination("false");if(!block.trueNext||!block.falseNext)throw new Error("Both condition destinations need a block ID.");}
                       else if(type==="check"){const attributeId=card.querySelector('[data-block-field="attributeId"]').value.trim();const skillId=card.querySelector('[data-block-field="skillId"]').value.trim();const difficulty=Number(card.querySelector('[data-block-field="difficulty"]').value);if(!(pack.editorOptions?.attributes ?? []).some((item)=>item.id===attributeId)||!Number.isFinite(difficulty))throw new Error("A check needs a configured attribute and a numeric difficulty.");const check={attributeId,difficulty,modifiers:readJson("checkModifiers",[],true),successNext:destination("success"),failureNext:destination("failure")};if(skillId)check.skillId=skillId;const context=card.querySelector('[data-block-field="context"]').value.trim();if(context)check.context=context;if(!check.successNext||!check.failureNext)throw new Error("Both check destinations need a block ID.");block.check=check;}
-                      else if(type==="effect"){block.effects=readJson("effects",[],true);const source=card.querySelector('[data-block-json="effectSource"]');if(source?.value.trim())block.effectSource=readJson("effectSource",{});}
+                      else if(type==="effect"){
+                        block.effects=[...card.querySelectorAll("[data-scene-effect]")].map((effectCard,effectIndex)=>{
+                          const effectType=effectCard.querySelector("[data-effect-type]").value;
+                          const value=(name)=>effectCard.querySelector('[data-effect-field="'+name+'"]')?.value ?? "";
+                          const number=(name)=>{const parsed=Number(value(name));if(!Number.isFinite(parsed))throw new Error("Effect "+(effectIndex+1)+" needs a numeric "+name+".");return parsed;};
+                          const effect={type:effectType};
+                          if(["relationship","relationship_modifier"].includes(effectType)){
+                            const characterId=value("characterId").trim(),metric=value("metric").trim();
+                            if(!characterId||!metric)throw new Error("Relationship effects need a character and metric.");
+                            effect.target={characterId,metric};
+                          } else if(effectType!=="money" && effectType!=="unknown") {
+                            effect.target=value("target").trim();
+                            if(!effect.target)throw new Error("Effect "+(effectIndex+1)+" needs a target.");
+                          } else if(effectType==="money") effect.target="money";
+                          if(effectType==="story_flag") effect.value=value("booleanValue")==="true";
+                          else if(!["remove_story_flag"].includes(effectType)) effect.value=number("value");
+                          if(["influence","game_variable"].includes(effectType)) effect.operation=value("operation")||"add";
+                          if(EFFECT_MODIFIER_TYPES_FOR_EDITOR.has(effectType)){
+                            effect.duration={type:value("durationType")||"permanent"};
+                            if(effect.duration.type==="temporary") effect.duration.days=number("durationDays");
+                            effect.stacking=value("stacking")||"stack";
+                            const key=value("stackingKey").trim();if(key)effect.stackingKey=key;
+                          } else if(effectType==="influence"){
+                            const durationType=value("durationType")||"permanent";
+                            effect.duration={type:durationType};
+                            if(durationType==="temporary")effect.duration.days=number("durationDays");
+                          }
+                          const extra=effectCard.querySelector("[data-effect-extra]");
+                          if(extra){const additional=JSON.parse(extra.value||"{}");if(!additional||typeof additional!=="object"||Array.isArray(additional))throw new Error("Effect additional properties must be an object.");Object.assign(effect,additional);}
+                          return effect;
+                        });
+                        const source=card.querySelector('[data-block-json="effectSource"]');if(source?.value.trim())block.effectSource=readJson("effectSource",{});
+                      }
                       else if(type==="jump"){block.destination=destination("destination");if(!block.destination)throw new Error("A jump destination block ID is required.");}
                       else if(type==="end"){const message=card.querySelector('[data-block-field="message"]').value.trim();if(message)block.message=message;}
                       const extra=card.querySelector("[data-block-extra]");if(extra){const values=JSON.parse(extra.value||"{}");if(!values||typeof values!=="object"||Array.isArray(values))throw new Error("Additional properties must be a JSON object.");Object.assign(block,values);}return block;

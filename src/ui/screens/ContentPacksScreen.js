@@ -262,6 +262,49 @@ export function renderSceneChoiceEditor(choice, index, options = {}) {
     '</div><details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-choice-extra rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(extra, null, 2)) + '</textarea></details></article>';
 }
 
+const EFFECT_TYPE_OPTIONS = [
+  ["influence","Influence"],["stat","Stat"],["stat_modifier","Stat modifier"],["money","Money"],
+  ["item","Inventory item"],["attribute","Attribute"],["attribute_modifier","Attribute modifier"],
+  ["skill","Skill"],["skill_modifier","Skill modifier"],["story_flag","Set story flag"],
+  ["remove_story_flag","Remove story flag"],["game_variable","Game variable"],
+  ["relationship","Relationship"],["relationship_modifier","Relationship modifier"],
+];
+const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
+function renderSceneEffectEditor(effect = {}, index = 0, options = {}) {
+  const type = effect.type || "money";
+  const known = ["type","target","value","operation","duration","stacking","stackingKey"];
+  if (type === "relationship" || type === "relationship_modifier") known.push("target");
+  const extra = Object.fromEntries(Object.entries(effect).filter(([key]) => !known.includes(key)));
+  const field = (name,label,value,inputType="text",step="") => '<label><span>'+label+'</span><input data-effect-field="'+name+'" type="'+inputType+'" value="'+escapeHtml(value ?? "")+'"'+(step?' step="'+step+'"':'')+' /></label>';
+  const select = (name,label,items,value) => '<label><span>'+label+'</span><select data-effect-field="'+name+'">'+(value && !items.some((item)=>item.id===value)?'<option value="'+escapeHtml(value)+'" selected>Missing reference: '+escapeHtml(value)+'</option>':'')+items.map((item)=>'<option value="'+escapeHtml(item.id)+'"'+(item.id===value?' selected':'')+'>'+escapeHtml(item.label || item.id)+'</option>').join("")+'</select></label>';
+  const optionsFor = (values) => values.map((id)=>({id,label:id.replaceAll("_"," ")}));
+  const stats = options.stats ?? optionsFor(["mood","hygiene"]);
+  const attributes = options.attributes ?? [];
+  const metrics = options.relationshipMetrics ?? [];
+  const influences = options.influences ?? [];
+  const characters = options.characters ?? [];
+  let fields = "";
+  if (type === "money") fields = '<p class="content-pack-browser__hint">Changes the player money. Use a negative value to spend money.</p>'+field("value","Amount",effect.value ?? 0,"number","any");
+  else if (type === "influence") fields = select("target","Influence",influences,effect.target)+ '<label><span>Operation</span><select data-effect-field="operation"><option value="add"'+((effect.operation??"add")==="add"?' selected':'')+'>Add / remove intensity</option><option value="set"'+(effect.operation==="set"?' selected':'')+'>Set intensity</option></select></label>'+field("value","Intensity",effect.value ?? 1,"number","any")+durationFields(effect);
+  else if (type === "stat" || type === "stat_modifier") fields = select("target","Stat",stats,effect.target || "mood")+field("value","Value",effect.value ?? 0,"number","any")+(type==="stat_modifier"?modifierFields(effect):"");
+  else if (type === "attribute" || type === "attribute_modifier") fields = select("target","Attribute",attributes,effect.target || attributes[0]?.id)+field("value","Value",effect.value ?? 0,"number","any")+(type==="attribute_modifier"?modifierFields(effect):"");
+  else if (type === "skill" || type === "skill_modifier") fields = field("target","Skill ID",effect.target ?? "")+field("value","Value",effect.value ?? 0,"number","any")+(type==="skill_modifier"?modifierFields(effect):"");
+  else if (type === "item") fields = field("target","Item ID",effect.target ?? "")+field("value","Quantity (whole number)",effect.value ?? 1,"number","1");
+  else if (type === "story_flag") fields = field("target","Flag ID",effect.target ?? "")+'<label><span>Flag value</span><select data-effect-field="booleanValue"><option value="true"'+(effect.value!==false?' selected':'')+'>True</option><option value="false"'+(effect.value===false?' selected':'')+'>False</option></select></label>';
+  else if (type === "remove_story_flag") fields = field("target","Flag ID",effect.target ?? "");
+  else if (type === "game_variable") fields = field("target","Variable ID",effect.target ?? "")+'<label><span>Operation</span><select data-effect-field="operation"><option value="add"'+((effect.operation??"add")==="add"?' selected':'')+'>Add</option><option value="set"'+(effect.operation==="set"?' selected':'')+'>Set</option></select></label>'+field("value","Value",effect.value ?? 0,"number","any");
+  else if (type === "relationship" || type === "relationship_modifier") fields = select("characterId","Character",characters,effect.target?.characterId)+select("metric","Relationship metric",metrics,effect.target?.metric || metrics[0]?.id)+field("value","Value",effect.value ?? 0,"number","any")+(type==="relationship_modifier"?modifierFields(effect):"");
+  else fields = '<p class="content-pack-browser__hint">Unsupported effect type. Its data is preserved in the additional properties JSON.</p>';
+  return '<article class="scene-effect-editor" data-scene-effect><div class="scene-effect-editor__heading"><strong>Effect '+(index+1)+'</strong><button type="button" class="button-secondary" data-effect-remove>Remove effect</button></div><label><span>Effect type</span><select data-effect-type>'+EFFECT_TYPE_OPTIONS.map(([id,label])=>'<option value="'+id+'"'+(id===type?' selected':'')+'>'+label+'</option>').join("")+(EFFECT_TYPE_OPTIONS.some(([id])=>id===type)?"":'<option value="'+escapeHtml(type)+'" selected>Unsupported: '+escapeHtml(type)+'</option>')+'</select></label><div class="scene-effect-editor__fields">'+fields+'</div><details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-effect-extra rows="4" spellcheck="false">'+escapeHtml(JSON.stringify(extra,null,2))+'</textarea></details></article>';
+}
+function durationFields(effect) {
+  const duration = effect.duration ?? { type: "permanent" };
+  return '<div class="scene-effect-editor__duration"><label><span>Duration</span><select data-effect-field="durationType"><option value="instant"'+(duration.type==="instant"?' selected':'')+'>Instant</option><option value="temporary"'+(duration.type==="temporary"?' selected':'')+'>Temporary</option><option value="permanent"'+(duration.type!=="instant"&&duration.type!=="temporary"?' selected':'')+'>Permanent</option></select></label><label><span>Days (temporary only)</span><input data-effect-field="durationDays" type="number" min="1" step="1" value="'+escapeHtml(duration.days ?? 1)+'" /></label></div>';
+}
+function modifierFields(effect) {
+  return durationFields(effect)+'<div class="scene-effect-editor__modifier"><label><span>Stacking</span><select data-effect-field="stacking">'+["stack","refresh","replace","ignore"].map((id)=>'<option value="'+id+'"'+((effect.stacking??"stack")===id?' selected':'')+'>'+id+'</option>').join("")+'</select></label><label><span>Stacking key (optional)</span><input data-effect-field="stackingKey" value="'+escapeHtml(effect.stackingKey ?? "")+'" /></label></div>';
+}
+
 export function renderSceneBlockEditor(block, index = 0, count = 1, options = {}) {
   const type = block.type || "unknown";
   const known = {
@@ -280,7 +323,7 @@ export function renderSceneBlockEditor(block, index = 0, count = 1, options = {}
   else if(type==="choice"){const choices=Array.isArray(block.choices)?block.choices:[];editor='<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Responses</strong><button type="button" class="button-secondary" data-choice-add>Add response</button></div>'+choices.map((choice,i)=>renderSceneChoiceEditor(choice,i,options)).join("")+'</div>';}
   else if(type==="condition"){const c=block.condition ?? {};const roots=["player","money","gameVariables","inventory","relationships","questProgress","storyFlags","activeEffects","location","time","scene","dialogue"];const parts=String(c.path ?? "").split(".");const root=parts.shift() || "player";editor='<div class="scene-block-fields"><label><span>State category</span><select data-block-field="conditionRoot">'+roots.map(item=>'<option value="'+item+'"'+(root===item?' selected':'')+'>'+item+'</option>').join("")+'</select></label>'+field("conditionPathSuffix","Property path (after category)",parts.join("."))+'<p class="content-pack-browser__hint">Use a property path such as attributes.charisma, game variable ID, or flag ID. For story flags, enter only the flag ID.</p><label><span>Operator</span><select data-block-field="conditionOperator">'+["eq","ne","gt","gte","lt","lte","hasFlag","notHasFlag"].map(op=>'<option value="'+op+'"'+(c.operator===op?' selected':'')+'>'+op+'</option>').join("")+'</select></label>'+field("conditionValue","Comparison value (JSON)",c.value===undefined?"":JSON.stringify(c.value))+'</div><h4>If true</h4>'+destinationFields("true",block.trueNext)+'<h4>If false</h4>'+destinationFields("false",block.falseNext);}
   else if(type==="check"){const c=block.check ?? {};const attrs=options.attributes ?? [];editor='<div class="scene-block-fields"><label><span>Attribute</span><select data-block-field="attributeId">'+(c.attributeId&&!attrs.some((item)=>item.id===c.attributeId)?'<option value="'+escapeHtml(c.attributeId)+'" selected>Unknown: '+escapeHtml(c.attributeId)+'</option>':'')+attrs.map((item)=>'<option value="'+escapeHtml(item.id)+'"'+(c.attributeId===item.id?' selected':'')+'>'+escapeHtml(item.label)+'</option>').join('')+'</select></label>'+field("skillId","Skill ID (optional)",c.skillId ?? "")+field("difficulty","Difficulty",c.difficulty ?? 0,"number")+field("context","Context ID (optional)",c.context ?? "")+'</div>'+jsonField("checkModifiers","Additional modifiers (JSON array)",c.modifiers,[])+'<h4>On success</h4>'+destinationFields("success",c.successNext)+'<h4>On failure</h4>'+destinationFields("failure",c.failureNext);}
-  else if(type==="effect") editor=jsonField("effects","Effects (JSON array)",block.effects,[])+jsonField("effectSource","Effect source (optional JSON object)",block.effectSource,{});
+  else if(type==="effect"){const effects=Array.isArray(block.effects)?block.effects:[];editor='<div class="scene-effect-list" data-scene-effect-list>'+effects.map((effect,i)=>renderSceneEffectEditor(effect,i,options)).join("")+'</div><button type="button" class="button-secondary" data-effect-add>Add effect</button>'+jsonField("effectSource","Effect source (optional JSON object)",block.effectSource,{});}
   else if(type==="jump") editor=destinationFields("destination",block.destination);
   else if(type==="end") editor=field("message","Ending message (optional)",block.message ?? "");
   else editor='<textarea name="sceneBlock" rows="9" spellcheck="false" aria-label="Block JSON">'+escapeHtml(JSON.stringify(block,null,2))+'</textarea>';

@@ -508,6 +508,9 @@ export class Game {
     const labels = { strength: "Strength", endurance: "Endurance", intelligence: "Intelligence", perception: "Perception", charisma: "Charisma", self_control: "Self-control" };
     return {
       attributes: CORE_ATTRIBUTE_IDS.map((id) => ({ id, label: labels[id] })),
+      stats: ["mood", "hygiene"].map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
+      influences: this.content.getCollection("influences").map(({ id, name }) => ({ id, label: name || id })),
+      characters: this.content.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
       personalityTraits: relationshipRules.personalityTraits.map((id) => ({ id, label: id.replaceAll("_", " ") })),
       relationshipMetrics: relationshipRules.metrics.map(({ id, label }) => ({ id, label })),
       relationshipStatuses: relationshipRules.statuses.map(({ id, label }) => ({ id, label })),
