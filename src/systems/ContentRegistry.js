@@ -1341,8 +1341,9 @@ export class ContentRegistry {
     }
     if (
       !isRecord(definition.availability ?? {}) ||
-      !Array.isArray(definition.tags) ||
-      definition.tags.some((tag) => typeof tag !== "string" || !tag.trim()) ||
+      (definition.tags !== undefined &&
+        (!Array.isArray(definition.tags) ||
+          definition.tags.some((tag) => typeof tag !== "string" || !tag.trim()))) ||
       (definition.initialEmploymentStatus !== undefined &&
         (typeof definition.initialEmploymentStatus !== "string" ||
           !definition.initialEmploymentStatus.trim())) ||
