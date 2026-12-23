@@ -80,3 +80,11 @@
 .scene-block-extra { border-top: 1px solid #edf0ea; padding-top: .5rem; color: #53645f; font-size: .72rem; }
 .scene-block-extra textarea { margin-top: .5rem; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 @media (max-width: 600px) { .scene-block-fields { grid-template-columns: 1fr; } }
+
+.scene-choice-editor { display: grid; gap: .65rem; }
+.scene-choice-editor__heading { display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
+.scene-choice-editor__item { display: grid; gap: .65rem; border: 1px solid #e4e9e2; border-radius: 8px; padding: .75rem; background: #fff; }
+.scene-choice-editor__json { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.scene-choice-editor__json label { display: grid; gap: .3rem; color: #53645f; font-size: .7rem; }
+.scene-choice-editor__json textarea { width: 100%; min-width: 0; border: 1px solid #dfe5df; border-radius: 7px; padding: .55rem; font: .7rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; }
+@media (max-width: 600px) { .scene-choice-editor__json { grid-template-columns: 1fr; } }

@@ -334,12 +334,19 @@ export class App {
             const blockTemplates = {
               text: { id: "text_new", type: "text", content: "" },
               media: { id: "media_new", type: "media", media: null },
-              choice: { id: "choice_new", type: "choice", choices: [] },
+              choice: { id: "choice_new", type: "choice", choices: [{ id: "response_1", text: "" }] },
               condition: { id: "condition_new", type: "condition", condition: {}, trueNext: null, falseNext: null },
               check: { id: "check_new", type: "check", check: {}, successNext: null, failureNext: null },
               effect: { id: "effect_new", type: "effect", effects: [] },
               jump: { id: "jump_new", type: "jump", destination: { blockId: "" } },
               end: { id: "end_new", type: "end" },
+            };
+            const renderChoiceEditors = (card) => {
+              const list = card.querySelector(".scene-choice-editor");
+              if (!list) return;
+              [...list.querySelectorAll("[data-scene-choice-editor]")].forEach((entry, index) => {
+                entry.querySelector("strong").textContent = "Response " + (index + 1);
+              });
             };
             const renderBlocks = () => {
               const editors = [...blockContainer.querySelectorAll("[data-scene-block]")];
@@ -365,6 +372,20 @@ export class App {
             blockContainer.addEventListener("click", (event) => {
               const button = event.target.closest("button");
               if (!button) return;
+              const choiceCard = button.closest("[data-scene-block]");
+              if (button.hasAttribute("data-choice-add") && choiceCard) {
+                const list = choiceCard.querySelector(".scene-choice-editor");
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderSceneChoiceEditor({ id: "response_" + (list.querySelectorAll("[data-scene-choice-editor]").length + 1), text: "" }, list.querySelectorAll("[data-scene-choice-editor]").length);
+                list.append(wrapper.firstElementChild);
+                renderChoiceEditors(choiceCard);
+                return;
+              }
+              if (button.hasAttribute("data-choice-remove") && choiceCard) {
+                button.closest("[data-scene-choice-editor]").remove();
+                renderChoiceEditors(choiceCard);
+                return;
+              }
               const index = Number(button.dataset.blockRemove ?? button.dataset.blockUp ?? button.dataset.blockDown);
               const cards = [...blockContainer.children];
               if (button.hasAttribute("data-block-remove")) {
@@ -420,6 +441,36 @@ export class App {
               if (isScene) {
                 advanced.blocks = [...form.querySelectorAll("[data-scene-block]")].map((card, index) => {
                   const type = card.dataset.blockType;
+                  if (type === "choice") {
+                    const choices = [...card.querySelectorAll("[data-scene-choice-editor]")].map((entry, choiceIndex) => {
+                      const choice = {};
+                      entry.querySelectorAll("[data-choice-field]").forEach((input) => {
+                        const key = input.dataset.choiceField;
+                        if (input.type === "checkbox") {
+                          if (input.checked) choice[key] = true;
+                        } else if (input.tagName === "TEXTAREA") {
+                          try {
+                            const value = JSON.parse(input.value || (key === "requirements" || key === "effects" ? "[]" : "{}"));
+                            if (!value || typeof value !== "object") throw new Error("Expected JSON data.");
+                            choice[key] = value;
+                          } catch (error) {
+                            throw new Error("Invalid " + key + " JSON in response " + (choiceIndex + 1) + ": " + error.message);
+                          }
+                        } else if (input.value.trim() !== "") choice[key] = input.value.trim();
+                      });
+                      try {
+                        const values = JSON.parse(entry.querySelector("[data-choice-extra]").value || "{}");
+                        if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error("Additional properties must be a JSON object.");
+                        Object.assign(choice, values);
+                      } catch (error) {
+                        throw new Error("Invalid additional properties in response " + (choiceIndex + 1) + ": " + error.message);
+                      }
+                      if (!choice.id || !choice.text) throw new Error("Response " + (choiceIndex + 1) + " needs an ID and button text.");
+                      return choice;
+                    });
+                    if (new Set(choices.map((choice) => choice.id)).size !== choices.length) throw new Error("Choice IDs must be unique within a choice block.");
+                    return { id: card.querySelector('[data-block-field="id"]').value.trim(), type, choices };
+                  }
                   if (type !== "text" && type !== "media") {
                     const textarea = card.querySelector('textarea[name="sceneBlock"]');
                     try {

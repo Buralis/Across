@@ -135,6 +135,28 @@ export function renderContentPackBrowser(pack, category = "characters") {
 }
 
 
+function renderSceneChoiceEditor(choice, index) {
+  const known = ["id", "text", "responseText", "requirements", "unavailableReason", "once", "effects", "effectSource", "destination", "check"];
+  const extra = Object.fromEntries(Object.entries(choice).filter(([key]) => !known.includes(key)));
+  const jsonField = (key, label, value) =>
+    '<label><span>' + label + '</span><textarea data-choice-field="' + key + '" rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(value ?? (key === "requirements" || key === "effects" ? [] : {}), null, 2)) + '</textarea></label>';
+  return '<article class="scene-choice-editor__item" data-scene-choice-editor>' +
+    '<div class="scene-block-editor__heading"><strong>Response ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-choice-remove>Remove response</button></div>' +
+    '<div class="scene-block-fields">' +
+    '<label><span>Choice ID</span><input data-choice-field="id" value="' + escapeHtml(choice.id ?? "") + '" /></label>' +
+    '<label><span>Button text</span><input data-choice-field="text" value="' + escapeHtml(choice.text ?? "") + '" /></label>' +
+    '<label><span>Response text (optional)</span><input data-choice-field="responseText" value="' + escapeHtml(choice.responseText ?? "") + '" /></label>' +
+    '<label><span>Unavailable reason</span><input data-choice-field="unavailableReason" value="' + escapeHtml(choice.unavailableReason ?? "") + '" /></label>' +
+    '<label class="scene-block-checkbox"><input data-choice-field="once" type="checkbox"' + (choice.once ? " checked" : "") + ' /> Can only be selected once</label>' +
+    '</div><div class="scene-choice-editor__json">' +
+    jsonField("requirements", "Requirements (JSON array)", choice.requirements) +
+    jsonField("effects", "Effects (JSON array)", choice.effects) +
+    jsonField("destination", "Destination (JSON object)", choice.destination) +
+    jsonField("check", "Optional D100 check (JSON object)", choice.check) +
+    jsonField("effectSource", "Effect source (optional JSON object)", choice.effectSource) +
+    '</div><details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-choice-extra rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(extra, null, 2)) + '</textarea></details></article>';
+}
+
 export function renderSceneBlockEditor(block, index = 0, count = 1) {
   const type = block.type || "unknown";
   const known = type === "text"
@@ -159,6 +181,11 @@ export function renderSceneBlockEditor(block, index = 0, count = 1) {
       '<label><span>Action</span><select data-block-field="action"><option value=""' + (!block.action ? " selected" : "") + '>Show media</option><option value="hide"' + (block.action === "hide" ? " selected" : "") + '>Hide media</option></select></label>' +
       '<label class="scene-block-checkbox"><input data-block-field="controls" type="checkbox"' + (block.controls ? " checked" : "") + ' /> Show video controls</label>' +
       '<label class="scene-block-checkbox"><input data-block-field="autoplay" type="checkbox"' + (block.autoplay ? " checked" : "") + ' /> Autoplay</label>' +
+      '</div>';
+  } else if (type === "choice") {
+    const choices = Array.isArray(block.choices) ? block.choices : [];
+    editor = '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Responses</strong><button type="button" class="button-secondary" data-choice-add>Add response</button></div>' +
+      choices.map((choice, choiceIndex) => renderSceneChoiceEditor(choice, choiceIndex)).join("") +
       '</div>';
   } else {
     editor = '<textarea name="sceneBlock" rows="9" spellcheck="false" aria-label="Block JSON">' + escapeHtml(JSON.stringify(block, null, 2)) + '</textarea>';
