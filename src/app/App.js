@@ -1020,6 +1020,49 @@ export class App {
                   }
                   return block;
                 });
+
+                const blockIds = new Set();
+                for (const [index, block] of definition.blocks.entries()) {
+                  if (!/^[a-z][a-z0-9_]*$/.test(block.id ?? "")) {
+                    throw new Error("Scene block " + (index + 1) + " needs a valid ID (lowercase letters, numbers and underscores).");
+                  }
+                  if (blockIds.has(block.id)) {
+                    throw new Error('Duplicate scene block ID "' + block.id + '".');
+                  }
+                  blockIds.add(block.id);
+                }
+
+                const validateLocalDestination = (destination, label) => {
+                  if (!destination?.blockId) return;
+                  if (destination.sceneId && destination.sceneId !== definition.id) return;
+                  if (!blockIds.has(destination.blockId)) {
+                    throw new Error(label + ' points to missing block "' + destination.blockId + '".');
+                  }
+                };
+
+                if (definition.startBlockId && !blockIds.has(definition.startBlockId)) {
+                  throw new Error("The starting block must reference a block in this scene.");
+                }
+
+                for (const [index, block] of definition.blocks.entries()) {
+                  const label = "Scene block " + (index + 1);
+                  if (block.type === "condition") {
+                    validateLocalDestination(block.trueNext, label + " true destination");
+                    validateLocalDestination(block.falseNext, label + " false destination");
+                  } else if (block.type === "check") {
+                    validateLocalDestination(block.check?.successNext, label + " success destination");
+                    validateLocalDestination(block.check?.failureNext, label + " failure destination");
+                  } else if (block.type === "jump") {
+                    validateLocalDestination(block.destination, label + " jump destination");
+                  } else if (block.type === "choice") {
+                    for (const [choiceIndex, choice] of (block.choices ?? []).entries()) {
+                      const choiceLabel = label + " response " + (choiceIndex + 1);
+                      validateLocalDestination(choice.destination, choiceLabel + " destination");
+                      validateLocalDestination(choice.check?.successNext, choiceLabel + " success destination");
+                      validateLocalDestination(choice.check?.failureNext, choiceLabel + " failure destination");
+                    }
+                  }
+                }
               }
               const id = String(data.get("id") || "").trim();
               if (!/^[a-z][a-z0-9_]*$/.test(id)) throw new Error("ID must start with a lowercase letter and contain only lowercase letters, numbers or underscores.");
