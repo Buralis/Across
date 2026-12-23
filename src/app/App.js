@@ -298,6 +298,7 @@ export class App {
                 description: String(data.get("description") || "").trim(),
               };
               if (!/^[a-z][a-z0-9_]*$/.test(definition.id)) throw new Error("ID must start with a lowercase letter and contain only lowercase letters, numbers or underscores.");
+              if (this.packEditorMode === "edit" && definition.id !== this.selectedPackItemId) throw new Error("A character ID cannot be changed after creation.");
               if (!Number.isInteger(definition.age) || definition.age < 1) throw new Error("Age must be a positive whole number.");
               for (const field of ["firstName", "lastName", "gender", "occupation", "description"]) if (!definition[field]) throw new Error(field + " is required.");
               await this.game.savePackContent(this.selectedPackId, "npc", definition);
