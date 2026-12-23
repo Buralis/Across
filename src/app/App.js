@@ -5,7 +5,7 @@ import {
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderQuestEntryEditor } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderQuestEntryEditor, renderQuestStringEntryEditor } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -424,7 +424,12 @@ export class App {
                 const type = button.dataset.questStringAdd;
                 const list = this.root.querySelector('[data-quest-string-list="' + type + '"]');
                 const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderQuestStringEntryEditor(addTemplates[type], list.children.length, type);
+                const items = type === "associatedNpcId"
+                  ? (pack.categories.characters ?? []).map((item) => ({ id: item.id, label: item.title || item.id }))
+                  : type === "associatedLocation"
+                    ? (pack.categories.locations ?? []).map((item) => ({ id: item.id, label: item.title || item.id }))
+                    : [];
+                wrapper.innerHTML = renderQuestStringEntryEditor(addTemplates[type], list.children.length, type, items);
                 list.append(wrapper.firstElementChild);
                 renderQuestStringEntries(type);
               });
@@ -827,7 +832,6 @@ export class App {
                           entry[name] = input.value.trim();
                         }
                       });
-                      card.querySelectorAll("[data-quest-field][tagName='TEXTAREA']");
                       for (const input of card.querySelectorAll("textarea[data-quest-field]")) {
                         const name = input.dataset.questField;
                         if (name === "objectiveIds") continue;

@@ -204,11 +204,14 @@ export function renderContentPackBrowser(pack, category = "characters") {
 }
 
 
-function renderQuestStringEntryEditor(value, index, type) {
+export function renderQuestStringEntryEditor(value, index, type, items = []) {
   const labels = { associatedNpcId: "Character ID", associatedLocation: "Location ID", tag: "Tag" };
+  const control = type === "associatedNpcId" || type === "associatedLocation"
+    ? renderReferenceSelect("questReference", labels[type], items, value).replace('name="questReference"', 'data-quest-entry-value')
+    : '<input data-quest-entry-value type="text" value="' + escapeHtml(value ?? "") + '" placeholder="' + labels[type] + '" />';
   return '<article class="scene-block-editor" data-quest-string-entry="' + type + '">' +
     '<div class="scene-block-editor__heading"><strong>' + labels[type] + ' ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-quest-entry-remove>Remove</button></div>' +
-    '<input data-quest-entry-value type="text" value="' + escapeHtml(value ?? "") + '" placeholder="' + labels[type] + '" />' +
+    control +
     '</article>';
 }
 
@@ -365,7 +368,7 @@ export function renderQuestEntryEditor(entry, index, type) {
       '<details class="content-item-editor__advanced" open><summary>' + (isEvent ? "Event matching" : "Completion condition") + '</summary>' +
       (isEvent ? '<div class="content-item-editor__grid"><label><span>Event type</span><input data-quest-field="eventType" value="' + escapeHtml(entry.eventType ?? "") + '" placeholder="scene.started" /></label></div>' + jsonField("match","Event match (JSON object)",entry.match,{}) : jsonField("condition","Condition (JSON object)",entry.condition,{})) +
       jsonField("conditions","Additional conditions (JSON array)",entry.conditions,[]) +
-      (entry.hidden ? jsonField("revealWhen","Reveal conditions (JSON array)",entry.revealWhen,[]) : '') +
+      jsonField("revealWhen","Reveal conditions (JSON array, used when hidden)",entry.revealWhen,[]) +
       jsonField("recordDecision","Record decision (optional JSON object)",entry.recordDecision,{}) +
       jsonField("setVariable","Set quest variable (optional JSON object)",entry.setVariable,{}) +
       '</details><details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><textarea data-quest-extra rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(extra,null,2)) + '</textarea></details></article>';
@@ -423,8 +426,8 @@ export function renderQuestEditor(pack, quest = null) {
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Rewards</strong><button type="button" class="button-secondary" data-quest-entry-add="reward">Add</button></div><div data-quest-entry-list="reward">' + (definition.rewards || []).map((entry,index) => renderQuestEntryEditor(entry,index,"reward")).join("") + '</div></div>',
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Completion consequences</strong><button type="button" class="button-secondary" data-quest-entry-add="consequence">Add</button></div><div data-quest-entry-list="consequence">' + (definition.consequences || []).map((entry,index) => renderQuestEntryEditor(entry,index,"consequence")).join("") + '</div></div>',
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Abandonment consequences</strong><button type="button" class="button-secondary" data-quest-entry-add="abandonConsequence">Add</button></div><div data-quest-entry-list="abandonConsequence">' + (definition.abandonConsequences || []).map((entry,index) => renderQuestEntryEditor(entry,index,"abandonConsequence")).join("") + '</div></div>',
-    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Associated characters</strong><button type="button" class="button-secondary" data-quest-string-add="associatedNpcId">Add</button></div><div data-quest-string-list="associatedNpcId">' + (definition.associatedNpcIds || []).map((entry,index) => renderQuestStringEntryEditor(entry,index,"associatedNpcId")).join("") + '</div></div>',
-    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Associated locations</strong><button type="button" class="button-secondary" data-quest-string-add="associatedLocation">Add</button></div><div data-quest-string-list="associatedLocation">' + (definition.associatedLocations || []).map((entry,index) => renderQuestStringEntryEditor(entry,index,"associatedLocation")).join("") + '</div></div>',
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Associated characters</strong><button type="button" class="button-secondary" data-quest-string-add="associatedNpcId">Add</button></div><div data-quest-string-list="associatedNpcId">' + (definition.associatedNpcIds || []).map((entry,index) => renderQuestStringEntryEditor(entry,index,"associatedNpcId",getReferenceItems(pack,"characters"))).join("") + '</div></div>',
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Associated locations</strong><button type="button" class="button-secondary" data-quest-string-add="associatedLocation">Add</button></div><div data-quest-string-list="associatedLocation">' + (definition.associatedLocations || []).map((entry,index) => renderQuestStringEntryEditor(entry,index,"associatedLocation",getReferenceItems(pack,"locations"))).join("") + '</div></div>',
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Tags</strong><button type="button" class="button-secondary" data-quest-string-add="tag">Add</button></div><div data-quest-string-list="tag">' + (definition.tags || []).map((entry,index) => renderQuestStringEntryEditor(entry,index,"tag")).join("") + '</div></div>',
     '</details><details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><textarea name="advanced" rows="10" spellcheck="false">' + escapeHtml(JSON.stringify(advanced,null,2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (quest ? "Save changes" : "Create quest") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
