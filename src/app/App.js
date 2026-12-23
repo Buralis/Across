@@ -698,6 +698,22 @@ export class App {
                 return;
               }
               const choiceCard = button.closest("[data-scene-block]");
+              const checkCard = button.closest('[data-block-type="check"]');
+              if (button.hasAttribute("data-check-modifier-add") && checkCard) {
+                const list = checkCard.querySelector("[data-check-modifier-list]");
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderCheckModifierEditor({ id: "", value: 0 }, list.children.length);
+                list.append(wrapper.firstElementChild);
+                return;
+              }
+              if (button.hasAttribute("data-check-modifier-remove") && checkCard) {
+                const list = checkCard.querySelector("[data-check-modifier-list]");
+                button.closest("[data-check-modifier]").remove();
+                list.querySelectorAll("[data-check-modifier]").forEach((item, index) => {
+                  item.querySelector("strong").textContent = "Modifier " + (index + 1);
+                });
+                return;
+              }
               const responseCard = button.closest("[data-scene-choice-editor]");
               if (button.hasAttribute("data-choice-effect-add") && responseCard) {
                 const list = responseCard.querySelector("[data-choice-effect-list]");
@@ -922,7 +938,7 @@ export class App {
                     const readJson=(name,fallback,array=false)=>{const input=card.querySelector('[data-block-json="'+name+'"]');if(!input)return fallback;const value=JSON.parse(input.value||JSON.stringify(fallback));if(!value||typeof value!=="object"||(array?!Array.isArray(value):Array.isArray(value)))throw new Error(name+" has an invalid JSON type.");return value;};
                     try {
                       if(type==="condition"){const root=card.querySelector('[data-block-field="conditionRoot"]').value;const suffix=card.querySelector('[data-block-field="conditionPathSuffix"]').value.trim().split(".").filter(Boolean).join(".");const path=[root,suffix].filter(Boolean).join(".");const operator=card.querySelector('[data-block-field="conditionOperator"]').value;const raw=card.querySelector('[data-block-field="conditionValue"]').value.trim();if(["storyFlags"].includes(root)&&!suffix)throw new Error("A flag ID is required for story flag conditions.");if(!path)throw new Error("Condition path is required.");const condition={path,operator};if(!["hasFlag","notHasFlag"].includes(operator)){if(!raw)throw new Error("A comparison value is required.");condition.value=JSON.parse(raw);}block.condition=condition;block.trueNext=destination("true");block.falseNext=destination("false");if(!block.trueNext||!block.falseNext)throw new Error("Both condition destinations need a block ID.");}
-                      else if(type==="check"){const attributeId=card.querySelector('[data-block-field="attributeId"]').value.trim();const skillId=card.querySelector('[data-block-field="skillId"]').value.trim();const difficulty=Number(card.querySelector('[data-block-field="difficulty"]').value);if(!(pack.editorOptions?.attributes ?? []).some((item)=>item.id===attributeId)||!Number.isFinite(difficulty))throw new Error("A check needs a configured attribute and a numeric difficulty.");const check={attributeId,difficulty,modifiers:readJson("checkModifiers",[],true),successNext:destination("success"),failureNext:destination("failure")};if(skillId)check.skillId=skillId;const context=card.querySelector('[data-block-field="context"]').value.trim();if(context)check.context=context;if(!check.successNext||!check.failureNext)throw new Error("Both check destinations need a block ID.");block.check=check;}
+                      else if(type==="check"){const attributeId=card.querySelector('[data-block-field="attributeId"]').value.trim();const skillId=card.querySelector('[data-block-field="skillId"]').value.trim();const difficulty=Number(card.querySelector('[data-block-field="difficulty"]').value);if(!(pack.editorOptions?.attributes ?? []).some((item)=>item.id===attributeId)||!Number.isFinite(difficulty))throw new Error("A check needs a configured attribute and a numeric difficulty.");const modifiers=[...card.querySelectorAll("[data-check-modifier]")].map((modifier,index)=>{const id=modifier.querySelector('[data-check-modifier-field="id"]').value.trim();const raw=modifier.querySelector('[data-check-modifier-field="value"]').value;const value=Number(raw);if(!id||raw===""||!Number.isFinite(value))throw new Error("Modifier "+(index+1)+" needs an ID and a numeric value.");return {id,value};});const check={attributeId,difficulty,modifiers,successNext:destination("success"),failureNext:destination("failure")};if(skillId)check.skillId=skillId;const context=card.querySelector('[data-block-field="context"]').value.trim();if(context)check.context=context;if(!check.successNext||!check.failureNext)throw new Error("Both check destinations need a block ID.");block.check=check;}
                       else if(type==="effect"){
                         block.effects=[...card.querySelectorAll("[data-scene-effect]")].map((effectCard,effectIndex)=>{
                           const effectType=effectCard.querySelector("[data-effect-type]").value;
