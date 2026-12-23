@@ -30,7 +30,6 @@ export class PackManager {
     this.storage = storage;
     this.packs = [];
     this.locations = [];
-    this.locations = [];
     this.npcs = [];
     this.scenes = [];
     this.mainActivities = [];
@@ -111,8 +110,12 @@ export class PackManager {
       }
     }
 
+    this.locations = [];
     this.npcs = [];
     this.scenes = [];
+    this.mainActivities = [];
+    this.subActivities = [];
+    this.quests = [];
 
     const locationEntries = [];
     const npcEntries = [];
