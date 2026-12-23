@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -31,6 +31,8 @@ export class App {
     this.settingsStorage = settingsStorage;
     this.screen = "main-menu";
     this.packManagerMessage = null;
+    this.selectedPackId = null;
+    this.selectedPackCategory = "characters";
     this.characterDraft = null;
     this.gameSection = "home";
     this.notificationSequence = 0;
@@ -260,6 +262,25 @@ export class App {
   }
 
   renderContentPacksScreen() {
+    if (this.selectedPackId) {
+      const pack = this.game.getPackContentView(this.selectedPackId);
+      if (pack) {
+        this.root.innerHTML = renderContentPackBrowser(pack, this.selectedPackCategory);
+        this.root.querySelector('[data-action="browser-back"]').addEventListener("click", () => {
+          this.selectedPackId = null;
+          this.renderContentPacksScreen();
+        });
+        this.root.querySelectorAll('[data-action="pack-category"]').forEach((button) => {
+          button.addEventListener("click", () => {
+            this.selectedPackCategory = button.dataset.category;
+            this.renderContentPacksScreen();
+          });
+        });
+        return;
+      }
+      this.selectedPackId = null;
+    }
+
     this.root.innerHTML = renderContentPacksScreen(
       this.game.getPackView(),
       this.packManagerMessage,
@@ -268,6 +289,14 @@ export class App {
     this.root.querySelector('[data-action="packs-back"]').addEventListener("click", () => {
       this.packManagerMessage = null;
       this.navigate("main-menu");
+    });
+
+    this.root.querySelectorAll('[data-action="pack-open"]').forEach((button) => {
+      button.addEventListener("click", () => {
+        this.selectedPackId = button.dataset.packId;
+        this.selectedPackCategory = "characters";
+        this.renderContentPacksScreen();
+      });
     });
 
     this.root.querySelector(".content-pack-create").addEventListener("submit", async (event) => {

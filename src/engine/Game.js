@@ -298,6 +298,7 @@ export class Game {
   getPackView() {
     return this.packManager.getPacks().map((pack) => ({
       id: pack.manifest?.id ?? pack.directory,
+      directory: pack.directory,
       name: pack.manifest?.name ?? pack.directory,
       author: pack.manifest?.author ?? "Unknown",
       description: pack.manifest?.description ?? "",
@@ -329,6 +330,38 @@ export class Game {
         .filter((entry) => entry.source.packId === pack.manifest?.id)
         .length,
     }));
+  }
+
+  getPackContentView(packId) {
+    const pack = this.packManager.getPacks().find(
+      (entry) => (entry.manifest?.id ?? entry.directory) === packId,
+    );
+    if (!pack) return null;
+
+    const belongsToPack = (entry) => entry.source?.packId === packId;
+    const mapItems = (entries, getTitle, getSubtitle = () => "") =>
+      entries.filter(belongsToPack).map((entry) => ({
+        id: entry.id,
+        title: getTitle(entry) || entry.id,
+        subtitle: getSubtitle(entry),
+        filename: entry.source?.filename ?? entry.id + ".json",
+      }));
+
+    return {
+      id: packId,
+      name: pack.manifest?.name ?? pack.directory,
+      description: pack.manifest?.description ?? "",
+      categories: {
+        characters: mapItems(this.packManager.getNpcs(), (entry) => entry.firstName + " " + entry.lastName, (entry) => entry.occupation),
+        locations: mapItems(this.packManager.getLocations(), (entry) => entry.name, (entry) => entry.description),
+        scenes: mapItems(this.packManager.getScenes(), (entry) => entry.title),
+        activities: [
+          ...mapItems(this.packManager.getMainActivities(), (entry) => entry.name, () => "Main activity"),
+          ...mapItems(this.packManager.getSubActivities(), (entry) => entry.name, () => "Sub-activity"),
+        ],
+        quests: mapItems(this.packManager.getQuests(), (entry) => entry.title),
+      },
+    };
   }
 
   getPortraitView() {
