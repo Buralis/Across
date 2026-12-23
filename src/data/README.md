@@ -21,7 +21,7 @@ ID; the UI resolves its display text through the registry.
 
 ## Activities
 
-`activities.json` contains `mainActivities` and `subActivities` arrays.
+`activities/main/` contains one JSON file per main activity, and `activities/sub/` contains one JSON file per sub-activity. Each file contains one activity object. The filename should match its stable `id` (for example, `activity_stay_home.json`). `ContentRegistry` discovers these files automatically; adding an activity does not require editing the registry.
 
 A main activity has an `id`, `name`, `description`, `locationId`,
 `subActivityIds`, optional `requirements`, and optional `availability`.
@@ -108,7 +108,7 @@ check choice in a scene and returns to the activity after either branch.
 
 ## Scenes
 
-`scenes.json` is an array of scenes. Each scene has a unique `id`, a non-empty
+`scenes/` contains one JSON file per scene. Each file contains one scene object, and its filename should match the scene `id` (for example, `scene_shower_routine.json`). `ContentRegistry` discovers these files automatically. Each scene has a unique `id`, a non-empty
 `blocks` array, an optional `title`, an optional `startBlockId`, and an optional
 `unavailableChoiceBehavior` (`disable` by default, or `hide`).
 
@@ -116,9 +116,7 @@ Every block has a unique `id` within its scene and a `type`:
 
 - `text`: required `content`, optional `speaker` and `presentationStyle`
   (`dialogue` or `thought`).
-- `image`: required local `src` under `public/assets/scenes/`, optional `alt`.
-- `video`: required local `src` under `public/assets/scenes/`, optional boolean
-  `autoplay` and `controls`. The player always provides a Continue control.
+- `media`: use `mediaType: "image"` or `"video"` with a required local `src` under `public/assets/scenes/`. Images may define `alt`; videos may define boolean `autoplay` and `controls`. A media block with `action: "hide"` clears the current media. Media remains visible across subsequent text and choice blocks until another media block changes or hides it.
 - `choice`: non-empty `choices`. Each choice has a unique `id`, `text`, and
   `destination`; optional `requirements`, `effects`, and `unavailableReason`.
 - `condition`: a `condition`, `trueNext`, and `falseNext` destination.
@@ -159,7 +157,7 @@ its random source can be injected for deterministic tests.
 
 ## NPCs and relationships
 
-`npcs.json` contains static NPC definitions. Each entry has identity and
+`npcs/` contains one JSON file per NPC. Each file contains one static NPC definition, and its filename should match the NPC `id` (for example, `npc_maya_chen.json`). `ContentRegistry` discovers these files automatically. Each definition has identity and
 occupation data, a residence location, independent personality traits, optional
 initial attributes and skills, initial relationship values and statuses, and
 tags. `workplaceId` is optional. `relationshipRules.json` configures the
