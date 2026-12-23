@@ -387,7 +387,7 @@ export class App {
           }
           if (isQuest) {
             const addTemplates = {
-              objective: { id: "objective_new", title: "New objective", description: "Describe what the player must do.", stageId: "stage_1", type: "condition", condition: {} },
+              objective: { id: "objective_new", title: "New objective", description: "Describe what the player must do.", stageId: "", type: "condition", condition: {} },
               stage: { id: "stage_new", title: "New stage", objectiveIds: [], objectiveMode: "independent" },
               startingCondition: {}, startTrigger: {}, completionCondition: {}, failureCondition: {},
               reward: {}, consequence: {}, abandonConsequence: {},
@@ -400,15 +400,34 @@ export class App {
                 card.querySelector("strong").textContent = (type === "objective" ? "Objective " : "Stage ") + (index + 1);
               });
             };
+            const readQuestOptions = (type) => [...this.root.querySelectorAll('[data-quest-entry-list="' + type + '"] [data-quest-entry]')].map((card) => ({
+              id: card.querySelector('[data-quest-field="id"]')?.value.trim(),
+              label: card.querySelector('[data-quest-field="title"]')?.value.trim() || card.querySelector('[data-quest-field="id"]')?.value.trim(),
+            })).filter((item) => item.id);
+            const refreshQuestReferences = () => {
+              const stageItems = readQuestOptions("stage"), objectiveItems = readQuestOptions("objective");
+              const refresh = (select, items, optional = false) => {
+                const selected = select.multiple ? [...select.selectedOptions].map((option) => option.value) : [select.value];
+                select.innerHTML = (optional ? '<option value="">None</option>' : '') +
+                  selected.filter((id) => id && !items.some((item) => item.id === id)).map((id) => '<option value="' + escapeHtml(id) + '" selected>Missing reference: ' + escapeHtml(id) + '</option>').join("") +
+                  items.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (selected.includes(item.id) ? ' selected' : '') + '>' + escapeHtml(item.label || item.id) + '</option>').join("");
+              };
+              this.root.querySelectorAll('[data-quest-field="stageId"],[data-quest-field="nextStageId"],[name="startStageId"]').forEach((select) => refresh(select, stageItems, select.dataset.questField === "nextStageId" || select.name === "startStageId"));
+              this.root.querySelectorAll('[data-quest-field="objectiveIds"]').forEach((select) => refresh(select, objectiveItems));
+            };
+            this.root.addEventListener("input", (event) => {
+              if (event.target.matches('[data-quest-field="id"],[data-quest-field="title"]')) refreshQuestReferences();
+            });
             this.root.querySelectorAll("[data-quest-entry-add]").forEach((button) => {
               button.addEventListener("click", () => {
                 const type = button.dataset.questEntryAdd;
                 const list = this.root.querySelector('[data-quest-entry-list="' + type + '"]');
                 const entry = { ...addTemplates[type], id: addTemplates[type].id + "_" + (list.children.length + 1) };
                 const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderQuestEntryEditor(entry, list.children.length, type);
+                wrapper.innerHTML = renderQuestEntryEditor(entry, list.children.length, type, { stages: readQuestOptions("stage"), objectives: readQuestOptions("objective") });
                 list.append(wrapper.firstElementChild);
                 renderQuestEntries(type);
+                refreshQuestReferences();
               });
             });
             this.root.querySelectorAll("[data-quest-entry-list]").forEach((list) => {
@@ -417,6 +436,7 @@ export class App {
                 if (!button) return;
                 button.closest("[data-quest-entry]").remove();
                 renderQuestEntries(list.dataset.questEntryList);
+                refreshQuestReferences();
               });
             });
             const renderQuestStringEntries = (type) => {
@@ -876,8 +896,8 @@ export class App {
                             if (!Number.isInteger(value) || value < 1) throw new Error(type + " " + (index + 1) + " has an invalid " + name + ".");
                             entry[name] = value;
                           }
-                        } else if (name === "objectiveIds") {
-                          entry[name] = input.value.split("\n").map((value) => value.trim()).filter(Boolean);
+                        } else if (name === "objectiveIds" && input.multiple) {
+                          entry[name] = [...input.selectedOptions].map((option) => option.value).filter(Boolean);
                         } else if (input.value.trim() !== "") {
                           entry[name] = input.value.trim();
                         }
@@ -928,8 +948,20 @@ export class App {
                 definition.category = category;
                 definition.priority = priority;
                 definition.allowAbandon = data.get("allowAbandon") === "on";
+                const stageIds = new Set((definition.stages ?? []).map((entry) => entry.id));
+                const objectiveIds = new Set((definition.objectives ?? []).map((entry) => entry.id));
+                if (stageIds.size !== (definition.stages ?? []).length) throw new Error("Stage IDs must be unique.");
+                if (objectiveIds.size !== (definition.objectives ?? []).length) throw new Error("Objective IDs must be unique.");
                 const startStageId = String(data.get("startStageId") || "").trim();
+                if (startStageId && !stageIds.has(startStageId)) throw new Error("The starting stage must reference a stage defined in this quest.");
                 if (startStageId) definition.startStageId = startStageId; else delete definition.startStageId;
+                for (const [index, objective] of (definition.objectives ?? []).entries()) {
+                  if (!stageIds.has(objective.stageId)) throw new Error("Objective " + (index + 1) + " must reference a stage defined in this quest.");
+                }
+                for (const [index, stage] of (definition.stages ?? []).entries()) {
+                  if (stage.nextStageId && !stageIds.has(stage.nextStageId)) throw new Error("Stage " + (index + 1) + " references an unknown next stage.");
+                  if ((stage.objectiveIds ?? []).some((id) => !objectiveIds.has(id))) throw new Error("Stage " + (index + 1) + " references an unknown objective.");
+                }
                 const deadlineMode = String(data.get("deadlineMode") || "");
                 if (deadlineMode === "duration") {
                   const durationPeriods = Number(data.get("deadlineDurationPeriods"));
