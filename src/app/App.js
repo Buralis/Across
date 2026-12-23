@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderQuestEntryEditor } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -329,6 +329,38 @@ export class App {
           };
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
+          if (isQuest) {
+            const addTemplates = {
+              objective: { id: "objective_new", title: "New objective", description: "Describe what the player must do.", stageId: "stage_1", type: "condition", condition: {} },
+              stage: { id: "stage_new", title: "New stage", objectiveIds: [], objectiveMode: "independent" },
+            };
+            const renderQuestEntries = (type) => {
+              const list = this.root.querySelector('[data-quest-entry-list="' + type + '"]');
+              if (!list) return;
+              [...list.querySelectorAll("[data-quest-entry]")].forEach((card, index) => {
+                card.querySelector("strong").textContent = (type === "objective" ? "Objective " : "Stage ") + (index + 1);
+              });
+            };
+            this.root.querySelectorAll("[data-quest-entry-add]").forEach((button) => {
+              button.addEventListener("click", () => {
+                const type = button.dataset.questEntryAdd;
+                const list = this.root.querySelector('[data-quest-entry-list="' + type + '"]');
+                const entry = { ...addTemplates[type], id: addTemplates[type].id + "_" + (list.children.length + 1) };
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderQuestEntryEditor(entry, list.children.length, type);
+                list.append(wrapper.firstElementChild);
+                renderQuestEntries(type);
+              });
+            });
+            this.root.querySelectorAll("[data-quest-entry-list]").forEach((list) => {
+              list.addEventListener("click", (event) => {
+                const button = event.target.closest("[data-quest-entry-remove]");
+                if (!button) return;
+                button.closest("[data-quest-entry]").remove();
+                renderQuestEntries(list.dataset.questEntryList);
+              });
+            });
+          }
           if (isScene) {
             const blockContainer = this.root.querySelector("[data-scene-blocks]");
             const blockTemplates = {
@@ -620,6 +652,18 @@ export class App {
                 if (!definition.title || !definition.description) throw new Error("Title and description are required.");
                 const questArrays = ["objectives","stages","startingConditions","startTriggers","completionConditions","failureConditions","rewards","consequences","abandonConsequences","associatedNpcIds","associatedLocations","tags"];
                 for (const key of questArrays) {
+                  if (key === "objectives" || key === "stages") {
+                    const type = key === "objectives" ? "objective" : "stage";
+                    const cards = [...form.querySelectorAll('[data-quest-entry-list="' + type + '"] [data-quest-entry-json]')];
+                    definition[key] = cards.map((textarea, index) => {
+                      let entry;
+                      try { entry = JSON.parse(textarea.value); }
+                      catch (error) { throw new Error("Invalid " + type + " " + (index + 1) + " JSON: " + error.message); }
+                      if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error(type + " " + (index + 1) + " must be a JSON object.");
+                      return entry;
+                    });
+                    continue;
+                  }
                   let value;
                   try { value = JSON.parse(String(data.get(key) || "[]")); }
                   catch (error) { throw new Error("Invalid " + key + " JSON: " + error.message); }

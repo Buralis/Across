@@ -242,6 +242,14 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
   ].join("");
 }
 
+export function renderQuestEntryEditor(entry, index, type) {
+  const label = type === "objective" ? "Objective" : "Stage";
+  return '<article class="scene-block-editor" data-quest-entry="' + type + '">' +
+    '<div class="scene-block-editor__heading"><strong>' + label + ' ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-quest-entry-remove>Remove</button></div>' +
+    '<textarea data-quest-entry-json rows="10" spellcheck="false">' + escapeHtml(JSON.stringify(entry, null, 2)) + '</textarea>' +
+    '</article>';
+}
+
 export function renderQuestEditor(pack, quest = null) {
   const definition = quest ? { ...quest } : {
     id: "", title: "", description: "", category: "personal", priority: 1,
@@ -271,8 +279,8 @@ export function renderQuestEditor(pack, quest = null) {
     '<label class="scene-block-checkbox"><input name="deadlinePauseWhileSuspended" type="checkbox"' + (definition.deadline?.pauseWhileSuspended ? " checked" : "") + ' /> Pause deadline while quest is suspended</label></details>',
     '<label class="scene-block-checkbox"><input name="allowAbandon" type="checkbox"' + (definition.allowAbandon !== false ? " checked" : "") + ' /> Player can abandon this quest</label>',
     '<details class="content-item-editor__advanced" open><summary>Quest progression</summary><p>Objectives and stages define the quest progression. Each field accepts its corresponding JSON array.</p>',
-    json("objectives","Objectives (JSON array)",definition.objectives,[],true),
-    json("stages","Stages (JSON array)",definition.stages,[],true),
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Objectives</strong><button type="button" class="button-secondary" data-quest-entry-add="objective">Add objective</button></div><div data-quest-entry-list="objective">' + definition.objectives.map((entry,index) => renderQuestEntryEditor(entry,index,"objective")).join("") + '</div></div>',
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Stages</strong><button type="button" class="button-secondary" data-quest-entry-add="stage">Add stage</button></div><div data-quest-entry-list="stage">' + definition.stages.map((entry,index) => renderQuestEntryEditor(entry,index,"stage")).join("") + '</div></div>',
     json("startingConditions","Starting conditions (JSON array)",definition.startingConditions,[],true),
     json("startTriggers","Start triggers (JSON array)",definition.startTriggers,[],true),
     json("completionConditions","Completion conditions (JSON array)",definition.completionConditions,[],true),
