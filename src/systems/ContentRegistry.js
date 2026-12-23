@@ -26,10 +26,10 @@ export class ContentRegistry {
     this.collections = new Map();
   }
 
-  validateScenes(sceneEntries) {
+  validateScenes(sceneEntries, knownScenes = sceneEntries) {
     this.validateIdCollection("scenes", sceneEntries);
     const sceneById = new Map(
-      sceneEntries.map((scene) => [scene.id, scene]),
+      knownScenes.map((scene) => [scene.id, scene]),
     );
     const conditionEvaluator = new ConditionEvaluator();
     const supportedBlockTypes = new Set([
@@ -375,12 +375,6 @@ export class ContentRegistry {
   } = {}) {
     this.registerCollection("world", worldData);
     this.registerCollection("time", timeConfiguration);
-    this.registerCollection("locations", [...locationDefinitions, ...additionalLocations]);
-    this.registerCollection("activities", {
-      mainActivities: [...mainActivityDefinitions, ...additionalMainActivities],
-      subActivities: [...subActivityDefinitions, ...additionalSubActivities],
-    });
-    this.registerCollection("scenes", [...sceneDefinitions, ...additionalScenes]);
     this.registerCollection("d100Rules", d100Rules);
     this.registerCollection("relationshipRules", relationshipRules);
     this.registerCollection("presenceRules", presenceRules);
@@ -388,15 +382,8 @@ export class ContentRegistry {
     this.registerCollection("influences", influenceDefinitions);
     this.registerCollection("portraits", portraitDefinitions);
 
-    this.validateIdCollection("locations", this.getCollection("locations"));
-    this.validateIdCollection(
-      "main activities",
-      this.getCollection("activities").mainActivities,
-    );
-    this.validateIdCollection(
-      "sub-activities",
-      this.getCollection("activities").subActivities,
-    );
+    // Core configuration is shipped with the game: an error here is a game
+    // defect, not a community-pack issue, so it should remain fatal.
     this.validateTimeConfiguration(this.getCollection("time"));
     this.validateD100Rules(this.getCollection("d100Rules"));
     this.validateRelationshipRules(this.getCollection("relationshipRules"));
@@ -414,42 +401,144 @@ export class ContentRegistry {
     ) {
       throw new Error("Quest categories contain an invalid label or ID.");
     }
-    const npcValidation = this.validateNpcDefinitions([
-      ...npcDefinitions,
-      ...additionalNpcs,
-    ]);
-    this.registerCollection("npcs", npcValidation.definitions);
-    this.registerCollection("npcContentErrors", npcValidation.errors);
-    const allScenes = [
-      ...this.getCollection("scenes"),
-      ...additionalScenes,
-    ];
 
-    const sceneErrors = [];
+    const contentErrors = {
+      locations: [],
+      npcs: [],
+      scenes: [],
+      mainActivities: [],
+      subActivities: [],
+      quests: [],
+    };
 
-    try {
-      this.validateScenes(allScenes);
-    } catch (error) {
-      sceneErrors.push({
-        sceneId: null,
-        message: error.message,
-      });
-    }
+    const locations = this.filterDuplicateContent(
+      [...locationDefinitions, ...additionalLocations],
+      "location",
+      contentErrors.locations,
+    ).filter((entry) => {
+      if (
+        !isRecord(entry) ||
+        typeof entry.id !== "string" ||
+        !/^[a-z][a-z0-9_]*$/.test(entry.id) ||
+        typeof entry.name !== "string" ||
+        !entry.name.trim() ||
+        typeof entry.description !== "string" ||
+        !entry.description.trim()
+      ) {
+        this.recordContentError(contentErrors.locations, entry, "Invalid location definition.");
+        return false;
+      }
+      return true;
+    });
+    this.registerCollection("locations", locations);
 
-    this.registerCollection("scenes", allScenes);
-    this.registerCollection("sceneContentErrors", sceneErrors);
-
-    this.registerCollection(
-      "quests",
-      this.validateQuestDefinitions(
-        [...questDefinitions, ...additionalQuests],
-        npcValidation.definitions,
+    const npcValidation = this.validateNpcDefinitions(
+      this.filterDuplicateContent(
+        [...npcDefinitions, ...additionalNpcs],
+        "NPC",
+        contentErrors.npcs,
       ),
     );
+    this.registerCollection("npcs", npcValidation.definitions);
+    contentErrors.npcs.push(...npcValidation.errors);
 
-    this.validateActivityReferences(this.getCollection("activities"));
+    // Validate scenes individually first. A malformed scene is excluded before
+    // other scenes' navigation references are checked against the survivors.
+    const sceneCandidates = this.filterDuplicateContent(
+      [...sceneDefinitions, ...additionalScenes],
+      "scene",
+      contentErrors.scenes,
+    );
+    let validScenes = [];
+    for (const scene of sceneCandidates) {
+      try {
+        this.validateScenes([scene], sceneCandidates);
+        validScenes.push(scene);
+      } catch (error) {
+        this.recordContentError(contentErrors.scenes, scene, error.message);
+      }
+    }
+
+    // Recheck navigation against only valid scenes. Repeat because excluding a
+    // target can invalidate another scene that points to it.
+    let scenesChanged = true;
+    while (scenesChanged) {
+      scenesChanged = false;
+      const survivors = [];
+      for (const scene of validScenes) {
+        try {
+          this.validateScenes([scene], validScenes);
+          survivors.push(scene);
+        } catch (error) {
+          this.recordContentError(contentErrors.scenes, scene, error.message);
+          scenesChanged = true;
+        }
+      }
+      validScenes = survivors;
+    }
+    this.registerCollection("scenes", validScenes);
+
+    const questValidation = this.validateQuestDefinitions(
+      this.filterDuplicateContent(
+        [...questDefinitions, ...additionalQuests],
+        "quest",
+        contentErrors.quests,
+      ),
+      this.getCollection("npcs"),
+    );
+    this.registerCollection("quests", questValidation.definitions);
+    contentErrors.quests.push(...questValidation.errors);
+
+    const activityValidation = this.validateActivityReferences({
+      mainActivities: this.filterDuplicateContent(
+        [...mainActivityDefinitions, ...additionalMainActivities],
+        "main activity",
+        contentErrors.mainActivities,
+      ),
+      subActivities: this.filterDuplicateContent(
+        [...subActivityDefinitions, ...additionalSubActivities],
+        "sub-activity",
+        contentErrors.subActivities,
+      ),
+    });
+    this.registerCollection("activities", activityValidation.activities);
+    contentErrors.mainActivities.push(...activityValidation.mainActivityErrors);
+    contentErrors.subActivities.push(...activityValidation.subActivityErrors);
+
+    this.registerCollection("locationContentErrors", contentErrors.locations);
+    this.registerCollection("npcContentErrors", contentErrors.npcs);
+    this.registerCollection("sceneContentErrors", contentErrors.scenes);
+    this.registerCollection("mainActivityContentErrors", contentErrors.mainActivities);
+    this.registerCollection("subActivityContentErrors", contentErrors.subActivities);
+    this.registerCollection("questContentErrors", contentErrors.quests);
   }
 
+  filterDuplicateContent(entries, label, errors) {
+    const seen = new Set();
+    const valid = [];
+    for (const entry of entries) {
+      const id = entry?.id;
+      if (typeof id !== "string" || !id.trim()) {
+        this.recordContentError(errors, entry, "Missing or invalid content ID.");
+        continue;
+      }
+      if (seen.has(id)) {
+        this.recordContentError(errors, entry, `Duplicate ${label} ID "${id}".`);
+        continue;
+      }
+      seen.add(id);
+      valid.push(entry);
+    }
+    return valid;
+  }
+
+  recordContentError(errors, definition, message) {
+    errors.push({
+      contentId: typeof definition?.id === "string" ? definition.id : null,
+      source: definition?.source ?? null,
+      message,
+    });
+  }
   validateInfluences(definitions) {
     this.validateIdCollection("influences", definitions);
     const attributeIds = new Set([
@@ -721,6 +810,7 @@ export class ContentRegistry {
       } catch (error) {
         errors.push({
           npcId,
+          source: definition?.source ?? null,
           message: error.message,
         });
       }
@@ -742,8 +832,14 @@ export class ContentRegistry {
     );
     const sceneIds = new Set(this.getCollection("scenes").map((scene) => scene.id));
     const evaluator = new ConditionEvaluator();
-    const questIds = new Set();
+    const questIds = new Set(
+      definitions
+        .map((definition) => definition?.id)
+        .filter((id) => typeof id === "string"),
+    );
+    const seenQuestIds = new Set();
     const validDefinitions = [];
+    const errors = [];
     const validateConditions = (conditions, label, allowEmpty = true) => {
       if (
         !Array.isArray(conditions) ||
@@ -812,9 +908,11 @@ export class ContentRegistry {
 
     for (const definition of definitions) {
       const questId = typeof definition?.id === "string" ? definition.id : null;
-      if (questId && questIds.has(questId)) {
+      try {
+      if (questId && seenQuestIds.has(questId)) {
         throw new Error(`Quest content contains duplicate ID "${questId}".`);
       }
+      if (questId) seenQuestIds.add(questId);
       if (!isRecord(definition)) {
         throw new Error("Quest content contains an invalid definition.");
       }
@@ -842,8 +940,6 @@ export class ContentRegistry {
       ) {
         throw new Error(`Quest "${questId}" has invalid trigger or tag lists.`);
       }
-      questIds.add(questId);
-
       validateConditions(
         definition.startingConditions ?? [],
         `Quest "${questId}" starting conditions`,
@@ -1116,21 +1212,32 @@ export class ContentRegistry {
         `Quest "${questId}" abandonment consequences`,
       );
       validDefinitions.push(definition);
-    }
-    for (const definition of validDefinitions) {
-      for (const stage of definition.stages) {
-        if (
-          (stage.unlockQuestIds ?? []).some(
-            (questId) => !questIds.has(questId),
-          )
-        ) {
-          throw new Error(
-            `Stage "${stage.id}" unlocks an unknown quest.`,
-          );
-        }
+      } catch (error) {
+        errors.push({
+          contentId: questId,
+          source: definition?.source ?? null,
+          message: error.message,
+        });
       }
     }
-    return validDefinitions;
+
+    const validQuestIds = new Set(validDefinitions.map((definition) => definition.id));
+    const questsWithValidLinks = [];
+    for (const definition of validDefinitions) {
+      const invalidUnlock = definition.stages
+        .flatMap((stage) => stage.unlockQuestIds ?? [])
+        .find((questId) => !validQuestIds.has(questId));
+      if (invalidUnlock) {
+        errors.push({
+          contentId: definition.id,
+          source: definition.source ?? null,
+          message: `Quest references unknown or invalid quest "${invalidUnlock}".`,
+        });
+      } else {
+        questsWithValidLinks.push(definition);
+      }
+    }
+    return { definitions: questsWithValidLinks, errors };
   }
 
   validateNpcDefinition(definition, context) {
@@ -1426,95 +1533,116 @@ export class ContentRegistry {
     const locationIds = new Set(
       this.getCollection("locations").map((location) => location.id),
     );
-    const subActivityIds = new Set(
-      activities.subActivities.map((subActivity) => subActivity.id),
-    );
     const sceneIds = new Set(
       this.getCollection("scenes").map((scene) => scene.id),
     );
-
-    for (const activity of activities.mainActivities) {
-      if (
-        typeof activity.name !== "string" ||
-        typeof activity.description !== "string" ||
-        (activity.locationId !== null && !locationIds.has(activity.locationId)) ||
-        !Array.isArray(activity.subActivityIds)
-      ) {
-        throw new Error(`Main activity "${activity.id}" has invalid content.`);
-      }
-      if (
-        activity.type === "pass_time" &&
-        (activity.locationId !== null || activity.subActivityIds.length > 0)
-      ) {
-        throw new Error(
-          `Pass Time activity "${activity.id}" cannot have a location or sub-activities.`,
-        );
-      }
-
-      this.validateAvailability(activity.availability, activity.id);
-
-      for (const subActivityId of activity.subActivityIds) {
-        if (!subActivityIds.has(subActivityId)) {
-          throw new Error(
-            `Main activity "${activity.id}" references unknown sub-activity "${subActivityId}".`,
-          );
-        }
-      }
-
-      this.validateRequirements(activity.requirements ?? {}, activity.id);
-    }
+    const allSubActivityIds = new Set(
+      activities.subActivities.map((entry) => entry.id),
+    );
+    const validSubActivities = [];
+    const subActivityErrors = [];
 
     for (const subActivity of activities.subActivities) {
-      if (
-        typeof subActivity.name !== "string" ||
-        typeof subActivity.description !== "string" ||
-        (subActivity.durationMinutes !== undefined &&
-          (!Number.isInteger(subActivity.durationMinutes) ||
-            subActivity.durationMinutes < 0))
-      ) {
-        throw new Error(
-          `Sub-activity "${subActivity.id}" has invalid content.`,
-        );
-      }
-
-      this.validateAvailability(subActivity.availability, subActivity.id);
-
-      for (const field of [
-        "moneyCost",
-        "moneyReward",
-      ]) {
+      try {
         if (
-          subActivity[field] !== undefined &&
-          (!Number.isFinite(subActivity[field]) || subActivity[field] < 0)
+          typeof subActivity.name !== "string" ||
+          typeof subActivity.description !== "string" ||
+          (subActivity.durationMinutes !== undefined &&
+            (!Number.isInteger(subActivity.durationMinutes) ||
+              subActivity.durationMinutes < 0))
+        ) {
+          throw new Error(`Sub-activity "${subActivity.id}" has invalid content.`);
+        }
+
+        this.validateAvailability(subActivity.availability, subActivity.id);
+        for (const field of ["moneyCost", "moneyReward"]) {
+          if (
+            subActivity[field] !== undefined &&
+            (!Number.isFinite(subActivity[field]) || subActivity[field] < 0)
+          ) {
+            throw new Error(`Sub-activity "${subActivity.id}" has an invalid ${field}.`);
+          }
+        }
+        this.validateRequirements(subActivity.requirements ?? {}, subActivity.id);
+        if (
+          subActivity.sceneId !== undefined &&
+          !sceneIds.has(subActivity.sceneId)
         ) {
           throw new Error(
-            `Sub-activity "${subActivity.id}" has an invalid ${field}.`,
+            `Sub-activity "${subActivity.id}" references unknown scene "${subActivity.sceneId}".`,
           );
         }
-      }
-
-      this.validateRequirements(subActivity.requirements ?? {}, subActivity.id);
-      if (
-        subActivity.sceneId !== undefined &&
-        !sceneIds.has(subActivity.sceneId)
-      ) {
-        throw new Error(
-          `Sub-activity "${subActivity.id}" references unknown scene "${subActivity.sceneId}".`,
-        );
-      }
-      if (!Array.isArray(subActivity.effects)) {
-        throw new Error(
-          `Sub-activity "${subActivity.id}" effects must be an array.`,
-        );
-      }
-      for (const effect of subActivity.effects) {
-        EffectManager.validateDefinition(
-          effect,
-          this.getRelationshipMetricIds(),
-          this.getCollection("influences"),
-        );
+        if (!Array.isArray(subActivity.effects)) {
+          throw new Error(`Sub-activity "${subActivity.id}" effects must be an array.`);
+        }
+        for (const effect of subActivity.effects) {
+          EffectManager.validateDefinition(
+            effect,
+            this.getRelationshipMetricIds(),
+            this.getCollection("influences"),
+          );
+        }
+        validSubActivities.push(subActivity);
+      } catch (error) {
+        subActivityErrors.push({
+          contentId: subActivity?.id ?? null,
+          source: subActivity?.source ?? null,
+          message: error.message,
+        });
       }
     }
+
+    const validSubActivityIds = new Set(
+      validSubActivities.map((entry) => entry.id),
+    );
+    const mainActivityErrors = [];
+    const validMainActivities = [];
+
+    for (const activity of activities.mainActivities) {
+      try {
+        if (
+          typeof activity.name !== "string" ||
+          typeof activity.description !== "string" ||
+          (activity.locationId !== null && !locationIds.has(activity.locationId)) ||
+          !Array.isArray(activity.subActivityIds)
+        ) {
+          throw new Error(`Main activity "${activity.id}" has invalid content.`);
+        }
+        if (
+          activity.type === "pass_time" &&
+          (activity.locationId !== null || activity.subActivityIds.length > 0)
+        ) {
+          throw new Error(
+            `Pass Time activity "${activity.id}" cannot have a location or sub-activities.`,
+          );
+        }
+        this.validateAvailability(activity.availability, activity.id);
+        for (const subActivityId of activity.subActivityIds) {
+          if (!validSubActivityIds.has(subActivityId)) {
+            throw new Error(
+              `Main activity "${activity.id}" references unknown or invalid sub-activity "${subActivityId}".`,
+            );
+          }
+        }
+        this.validateRequirements(activity.requirements ?? {}, activity.id);
+        validMainActivities.push(activity);
+      } catch (error) {
+        mainActivityErrors.push({
+          contentId: activity?.id ?? null,
+          source: activity?.source ?? null,
+          message: error.message,
+        });
+      }
+    }
+
+    return {
+      activities: {
+        mainActivities: validMainActivities,
+        subActivities: validSubActivities,
+      },
+      mainActivityErrors,
+      subActivityErrors,
+    };
   }
 
   validateAvailability(availability, ownerId) {
