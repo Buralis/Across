@@ -474,11 +474,11 @@ export class Game {
         definition: { ...entry },
       }));
 
-    const activities = this.contentRegistry.getCollection("activities");
+    const activities = this.content.getCollection("activities");
     const references = {
-      characters: this.contentRegistry.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
-      locations: this.contentRegistry.getCollection("locations").map((entry) => ({ id: entry.id, label: entry.name || entry.id })),
-      scenes: this.contentRegistry.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id })),
+      characters: this.content.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
+      locations: this.content.getCollection("locations").map((entry) => ({ id: entry.id, label: entry.name || entry.id })),
+      scenes: this.content.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id })),
       activities: [
         ...(activities?.mainActivities ?? []).map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "mainActivity" })),
         ...(activities?.subActivities ?? []).map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "subActivity" })),
