@@ -350,7 +350,7 @@ export class App {
                 );
                 this.selectedPackItemId = null;
                 this.packEditorMode = null;
-                this.notify("Content deleted. Restart Across before using the updated pack in a new game.", "success");
+                this.notify("Content deleted. Pack changes are now loaded.", "success");
                 this.renderContentPacksScreen();
               } catch (error) {
                 this.notify(error.message || "Unable to delete content.", "error");
@@ -412,7 +412,7 @@ export class App {
               await this.game.savePackContent(this.selectedPackId, isActivity ? this.selectedPackContentType : contentType, definition);
               this.packEditorMode = null;
               this.selectedPackItemId = null;
-              this.notify((isNpc ? "Character" : isLocation ? "Location" : isScene ? "Scene" : isActivity ? "Activity" : "Quest") + " saved. Restart Across before using updated pack content in a new game.", "success");
+              this.notify((isNpc ? "Character" : isLocation ? "Location" : isScene ? "Scene" : isActivity ? "Activity" : "Quest") + " saved. Pack changes are now loaded.", "success");
               this.renderContentPacksScreen();
             } catch (error) {
               message.hidden = false;

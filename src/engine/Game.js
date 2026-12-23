@@ -152,12 +152,25 @@ export class Game {
         source: source ?? null,
       });
     });
+    this.pendingContentReload = false;
     this.events.subscribe("scene:completed", (result) => {
       this.completePendingSubActivity(result);
       this.emitDomainEvent("scene.completed", result);
       if (!this.passTimeInProgress) {
         this.processPendingQuestTriggers();
       }
+    });
+    this.events.subscribe("scene:completed", () => {
+      if (!this.pendingContentReload) return;
+      this.pendingContentReload = false;
+      Promise.resolve()
+        .then(() => this.refreshPackContent({ discoverPacks: false }))
+        .catch((error) => {
+          this.events.emit("game:notification", {
+            success: false,
+            message: error.message || "Unable to reload updated content.",
+          });
+        });
     });
     this.events.subscribe("quest:trigger-requested", (trigger) =>
       this.scheduleQuestTrigger(trigger),
@@ -284,6 +297,65 @@ export class Game {
     this.events.emit("game:initialized", this.getSnapshot());
   }
 
+  async refreshPackContent({ discoverPacks = true } = {}) {
+    if (discoverPacks) {
+      await this.packManager.discoverPacks();
+    }
+
+    if (this.getSnapshot().scene.active) {
+      this.pendingContentReload = true;
+      return { deferred: true };
+    }
+
+    await this.content.load({
+      additionalLocations: this.packManager.getLocations(),
+      additionalNpcs: this.packManager.getNpcs(),
+      additionalScenes: this.packManager.getScenes(),
+      additionalMainActivities: this.packManager.getMainActivities(),
+      additionalSubActivities: this.packManager.getSubActivities(),
+      additionalQuests: this.packManager.getQuests(),
+    });
+
+    for (const [collection, label] of [
+      ["locationContentErrors", "Location"],
+      ["npcContentErrors", "NPC"],
+      ["sceneContentErrors", "Scene"],
+      ["mainActivityContentErrors", "Main activity"],
+      ["subActivityContentErrors", "Sub-activity"],
+      ["questContentErrors", "Quest"],
+    ]) {
+      this.packManager.addContentValidationErrors(
+        this.content.getCollection(collection),
+        label,
+      );
+    }
+
+    const relationshipRules = this.content.getCollection("relationshipRules");
+    this.effectManager.setRelationshipScale(relationshipRules.relationshipScale);
+    this.effectManager.setRelationshipMetrics(
+      relationshipRules.metrics.map((metric) => metric.id),
+    );
+
+    this.diceManager = new DiceManager({
+      getGameState: () => this.getSnapshot(),
+      random: this.random,
+      rules: this.content.getCollection("d100Rules"),
+      events: this.events,
+      getInfluenceDefinitions: () => this.content.getCollection("influences"),
+    });
+
+    if (this.npcManager) {
+      const reconciledState = this.npcManager.reconcileSnapshot(this.getSnapshot());
+      this.effectManager.recalculateEffectiveValues(reconciledState);
+      this.state.restoreSnapshot(reconciledState);
+    }
+
+    this.questManager?.assignEligibleQuests();
+    this.events.emit("game:content-reloaded", this.getSnapshot());
+    this.events.emit("game:state-changed", this.getSnapshot());
+    return { deferred: false };
+  }
+
   getSnapshot() {
     return this.state.getSnapshot();
   }
@@ -301,7 +373,11 @@ export class Game {
   }
 
   async importContentPack() {
-    return this.packManager.importPack();
+    const result = await this.packManager.importPack();
+    if (!result.canceled) {
+      await this.refreshPackContent({ discoverPacks: false });
+    }
+    return result;
   }
 
   async deleteContentPack(packId) {
@@ -309,7 +385,9 @@ export class Game {
       (entry) => (entry.manifest?.id ?? entry.directory) === packId,
     );
     if (!pack) throw new Error(`Content pack "${packId}" was not found.`);
-    return this.packManager.deletePack(pack.directory);
+    const result = await this.packManager.deletePack(pack.directory);
+    await this.refreshPackContent({ discoverPacks: false });
+    return result;
   }
 
   async savePackManifest(packId, manifest) {
@@ -361,7 +439,9 @@ export class Game {
   }
 
   async savePackContent(packId, contentType, definition) {
-    return this.packManager.saveContent(packId, contentType, definition);
+    const result = await this.packManager.saveContent(packId, contentType, definition);
+    await this.refreshPackContent({ discoverPacks: false });
+    return result;
   }
 
   async deletePackContent(packId, contentType, contentId) {
@@ -369,7 +449,13 @@ export class Game {
       (entry) => (entry.manifest?.id ?? entry.directory) === packId,
     );
     if (!pack) throw new Error(`Content pack "${packId}" was not found.`);
-    return this.packManager.deleteContent(pack.directory, contentType, contentId);
+    const result = await this.packManager.deleteContent(
+      pack.directory,
+      contentType,
+      contentId,
+    );
+    await this.refreshPackContent({ discoverPacks: false });
+    return result;
   }
 
   getPackContentView(packId) {
