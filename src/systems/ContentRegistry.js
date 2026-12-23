@@ -148,7 +148,9 @@ export class ContentRegistry {
 
           if (
             !["image", "video"].includes(block.mediaType) ||
-            !this.isLocalSceneAssetPath(block.src)
+            !this.isLocalSceneAssetPath(block.src) ||
+            (block.mediaType === "image" && !/\.(svg|png|jpe?g|webp)$/i.test(block.src)) ||
+            (block.mediaType === "video" && !/\.(mp4|webm)$/i.test(block.src))
           ) {
             throw new Error(
               `Media block "${block.id}" in scene "${scene.id}" has an invalid media definition.`,

@@ -503,7 +503,24 @@ export class Game {
     return result;
   }
 
+  getContentEditorOptions() {
+    const relationshipRules = this.content.getCollection("relationshipRules");
+    const labels = { strength: "Strength", endurance: "Endurance", intelligence: "Intelligence", perception: "Perception", charisma: "Charisma", self_control: "Self-control" };
+    return {
+      attributes: CORE_ATTRIBUTE_IDS.map((id) => ({ id, label: labels[id] })),
+      personalityTraits: relationshipRules.personalityTraits.map((id) => ({ id, label: id.replaceAll("_", " ") })),
+      relationshipMetrics: relationshipRules.metrics.map(({ id, label }) => ({ id, label })),
+      relationshipStatuses: relationshipRules.statuses.map(({ id, label }) => ({ id, label })),
+      interactionStatuses: this.content.getCollection("presenceRules").interactionStatuses.map((id) => ({ id, label: id.replaceAll("_", " ") })),
+      weekdays: TimeManager.WEEKDAYS.map((id) => ({ id, label: id })),
+      periods: TimeManager.PERIODS.map((id) => ({ id, label: id })),
+      seasons: TimeManager.SEASONS.map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
+      questCategories: this.content.getCollection("questCategories").map(({ id, label }) => ({ id, label })),
+    };
+  }
+
   getPackContentView(packId) {
+    const editorOptions = this.getContentEditorOptions();
     if (packId === "base_game") {
       const mapItems = (entries, title, subtitle = () => "") => entries.filter((entry) => entry.source?.packId === "base_game").map((entry) => ({
         id: entry.id, title: title(entry) || entry.id, subtitle: subtitle(entry), filename: entry.source.filename,
@@ -522,6 +539,7 @@ export class Game {
           ],
           quests: mapItems(this.content.getCollection("quests"), (entry) => entry.title, (entry) => entry.description),
         },
+        editorOptions,
         references: {
           characters: this.content.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
           locations: this.content.getCollection("locations").map((entry) => ({ id: entry.id, label: entry.name || entry.id })),
@@ -574,6 +592,7 @@ export class Game {
         quests: mapItems(this.packManager.getQuests(), (entry) => entry.title, (entry) => entry.description),
       },
       references,
+      editorOptions,
     };
   }
 

@@ -336,7 +336,7 @@ export class App {
                 '<article class="scene-block-editor" data-npc-presence-entry><div class="scene-block-fields">' +
                 '<label><span>Location</span><select data-presence-location required><option value="">Select a location</option>' + (pack.references?.locations ?? pack.categories.locations ?? []).map((item) => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.label || item.title || item.id) + ' · ' + escapeHtml(item.id) + '</option>').join("") + '</select></label>' +
                 '<label><span>Presence chance (%)</span><input data-presence-chance type="number" min="0" max="100" step="1" value="50" /></label>' +
-                '<label><span>Interaction availability</span><select data-presence-availability><option value="available">Available</option><option value="busy">Busy</option><option value="unavailable">Unavailable</option><option value="unknown">Unknown</option></select></label>' +
+                '<label><span>Interaction availability</span><select data-presence-availability>' + (pack.editorOptions?.interactionStatuses ?? []).map((item) => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.label) + '</option>').join("") + '</select></label>' +
                 '<label><span>Activity label (optional)</span><input data-presence-label /></label>' +
                 '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-guaranteed /><span>Always present</span></label>' +
                 '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-forbidden /><span>Never present</span></label>' +
@@ -350,7 +350,11 @@ export class App {
             this.root.querySelectorAll("[data-npc-string-add]").forEach((button) => {
               button.addEventListener("click", () => {
                 const list = this.root.querySelector('[data-npc-string-list="' + button.dataset.npcStringAdd + '"] .scene-block-list__entries');
-                list.insertAdjacentHTML("beforeend", '<article class="scene-block-editor" data-npc-string-entry><div class="scene-block-fields"><label><span>Value</span><input data-npc-string-value /></label></div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-npc-string-remove>Remove</button></div></article>');
+                const options = button.dataset.npcStringAdd === "initialStatuses" ? (pack.editorOptions?.relationshipStatuses ?? []) : [];
+                const valueControl = options.length
+                  ? '<label><span>Relationship status</span><select data-npc-string-value>' + options.map((item) => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.label) + '</option>').join("") + '</select></label>'
+                  : '<label><span>Tag</span><input data-npc-string-value /></label>';
+                list.insertAdjacentHTML("beforeend", '<article class="scene-block-editor" data-npc-string-entry><div class="scene-block-fields">' + valueControl + '</div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-npc-string-remove>Remove</button></div></article>');
               });
             });
             this.root.querySelectorAll("[data-npc-string-list]").forEach((list) => {
@@ -363,9 +367,13 @@ export class App {
               button.addEventListener("click", () => {
                 const type = button.dataset.npcMapAdd;
                 const list = this.root.querySelector('[data-npc-map-list="' + type + '"]');
+                const mapOptions = type === "personality" ? (pack.editorOptions?.personalityTraits ?? []) : type === "initialAttributes" ? (pack.editorOptions?.attributes ?? []) : type === "initialRelationships" ? (pack.editorOptions?.relationshipMetrics ?? []) : [];
+                const keyControl = mapOptions.length
+                  ? '<label><span>Property</span><select data-npc-map-key>' + mapOptions.map((item) => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.label) + '</option>').join("") + '</select></label>'
+                  : '<label><span>Property ID</span><input data-npc-map-key placeholder="property_id" /></label>';
                 list.insertAdjacentHTML("beforeend",
                   '<article class="scene-block-editor" data-npc-map-entry><div class="scene-block-fields">' +
-                  '<label><span>Property ID</span><input data-npc-map-key placeholder="property_id" /></label>' +
+                  keyControl +
                   '<label><span>Value (0–100)</span><input data-npc-map-value type="number" min="0" max="100" step="1" value="50" /></label>' +
                   '</div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-npc-map-remove>Remove</button></div></article>');
               });
@@ -479,7 +487,7 @@ export class App {
               const type = this.root.querySelector("[data-block-new]").value;
               const block = { ...blockTemplates[type], id: type + "_" + (blockContainer.children.length + 1) };
               const wrapper = document.createElement("div");
-              wrapper.innerHTML = renderSceneBlockEditor(block, blockContainer.children.length, blockContainer.children.length + 1);
+              wrapper.innerHTML = renderSceneBlockEditor(block, blockContainer.children.length, blockContainer.children.length + 1, pack.editorOptions ?? {});
               blockContainer.append(wrapper.firstElementChild);
               renderBlocks();
             });
@@ -568,6 +576,7 @@ export class App {
                   if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("Advanced presence rules must be a JSON object.");
                   config.baseChance = Number(rawChance);
                   config.interactionAvailability = entry.querySelector("[data-presence-availability]").value;
+                  if (!(pack.editorOptions?.interactionStatuses ?? []).some((item) => item.id === config.interactionAvailability)) throw new Error("Presence entry " + (index + 1) + " uses an unknown interaction status.");
                   const label = entry.querySelector("[data-presence-label]").value.trim();
                   if (label) config.activityLabel = label; else delete config.activityLabel;
                   const guaranteed = entry.querySelector("[data-presence-guaranteed]").checked;
@@ -582,6 +591,7 @@ export class App {
                 for (const type of ["tags", "initialStatuses"]) {
                   const values = [...form.querySelectorAll('[data-npc-string-list="' + type + '"] [data-npc-string-value]')].map((input) => input.value.trim()).filter(Boolean);
                   if (new Set(values).size !== values.length) throw new Error(type + " cannot contain duplicate entries.");
+                  if (type === "initialStatuses" && values.some((value) => !(pack.editorOptions?.relationshipStatuses ?? []).some((item) => item.id === value))) throw new Error("Initial relationship statuses must use a configured status.");
                   if (type === "tags" || values.length) advanced[type] = values;
                   else delete advanced[type];
                 }
@@ -594,7 +604,8 @@ export class App {
                   for (const [index, entry] of [...form.querySelectorAll('[data-npc-map="' + type + '"] [data-npc-map-entry]')].entries()) {
                     const key = entry.querySelector("[data-npc-map-key]").value.trim();
                     const rawValue = entry.querySelector("[data-npc-map-value]").value;
-                    if (!/^[a-z][a-z0-9_]*$/.test(key)) throw new Error(type + " entry " + (index + 1) + " needs a valid property ID.");
+                    const allowedOptions = type === "personality" ? pack.editorOptions?.personalityTraits : type === "initialAttributes" ? pack.editorOptions?.attributes : type === "initialRelationships" ? pack.editorOptions?.relationshipMetrics : null;
+                    if (allowedOptions?.length ? !allowedOptions.some((item) => item.id === key) : !/^[a-z][a-z0-9_]*$/.test(key)) throw new Error(type + " entry " + (index + 1) + " uses an unknown property.");
                     if (rawValue === "" || !Number.isFinite(Number(rawValue)) || Number(rawValue) < 0 || Number(rawValue) > 100) throw new Error(type + " values must be between 0 and 100.");
                     if (Object.hasOwn(values, key)) throw new Error(type + ' contains duplicate property "' + key + '".');
                     values[key] = Number(rawValue);
@@ -647,7 +658,7 @@ export class App {
                     const readJson=(name,fallback,array=false)=>{const input=card.querySelector('[data-block-json="'+name+'"]');if(!input)return fallback;const value=JSON.parse(input.value||JSON.stringify(fallback));if(!value||typeof value!=="object"||(array?!Array.isArray(value):Array.isArray(value)))throw new Error(name+" has an invalid JSON type.");return value;};
                     try {
                       if(type==="condition"){const path=card.querySelector('[data-block-field="conditionPath"]').value.trim();const operator=card.querySelector('[data-block-field="conditionOperator"]').value;const raw=card.querySelector('[data-block-field="conditionValue"]').value.trim();if(!path)throw new Error("Condition path is required.");const condition={path,operator};if(!["hasFlag","notHasFlag"].includes(operator)){if(!raw)throw new Error("A comparison value is required.");condition.value=JSON.parse(raw);}block.condition=condition;block.trueNext=destination("true");block.falseNext=destination("false");if(!block.trueNext||!block.falseNext)throw new Error("Both condition destinations need a block ID.");}
-                      else if(type==="check"){const attributeId=card.querySelector('[data-block-field="attributeId"]').value.trim();const skillId=card.querySelector('[data-block-field="skillId"]').value.trim();const difficulty=Number(card.querySelector('[data-block-field="difficulty"]').value);if(!attributeId||!Number.isFinite(difficulty))throw new Error("A check needs an attribute and a numeric difficulty.");const check={attributeId,difficulty,modifiers:readJson("checkModifiers",[],true),successNext:destination("success"),failureNext:destination("failure")};if(skillId)check.skillId=skillId;const context=card.querySelector('[data-block-field="context"]').value.trim();if(context)check.context=context;if(!check.successNext||!check.failureNext)throw new Error("Both check destinations need a block ID.");block.check=check;}
+                      else if(type==="check"){const attributeId=card.querySelector('[data-block-field="attributeId"]').value.trim();const skillId=card.querySelector('[data-block-field="skillId"]').value.trim();const difficulty=Number(card.querySelector('[data-block-field="difficulty"]').value);if(!(pack.editorOptions?.attributes ?? []).some((item)=>item.id===attributeId)||!Number.isFinite(difficulty))throw new Error("A check needs a configured attribute and a numeric difficulty.");const check={attributeId,difficulty,modifiers:readJson("checkModifiers",[],true),successNext:destination("success"),failureNext:destination("failure")};if(skillId)check.skillId=skillId;const context=card.querySelector('[data-block-field="context"]').value.trim();if(context)check.context=context;if(!check.successNext||!check.failureNext)throw new Error("Both check destinations need a block ID.");block.check=check;}
                       else if(type==="effect"){block.effects=readJson("effects",[],true);const source=card.querySelector('[data-block-json="effectSource"]');if(source?.value.trim())block.effectSource=readJson("effectSource",{});}
                       else if(type==="jump"){block.destination=destination("destination");if(!block.destination)throw new Error("A jump destination block ID is required.");}
                       else if(type==="end"){const message=card.querySelector('[data-block-field="message"]').value.trim();if(message)block.message=message;}
@@ -682,6 +693,14 @@ export class App {
                       Object.assign(block, values);
                     } catch (error) {
                       throw new Error("Invalid additional properties in scene block " + (index + 1) + ": " + error.message);
+                    }
+                  }
+                  if (type === "media" && block.action !== "hide") {
+                    const path = String(block.src ?? "");
+                    const isImage = /^assets\/scenes\/.+\.(svg|png|jpe?g|webp)$/i.test(path);
+                    const isVideo = /^assets\/scenes\/.+\.(mp4|webm)$/i.test(path);
+                    if ((block.mediaType === "image" && !isImage) || (block.mediaType === "video" && !isVideo)) {
+                      throw new Error("Media must use an assets/scenes/ path and a file extension matching its type.");
                     }
                   }
                   return block;
@@ -878,7 +897,7 @@ export class App {
                 }
                 const category = String(data.get("category") || "").trim();
                 const priority = Number(data.get("priority"));
-                if (!category || !Number.isFinite(priority)) throw new Error("A quest category and numeric priority are required.");
+                if (!(pack.editorOptions?.questCategories ?? []).some((item) => item.id === category) || !Number.isFinite(priority)) throw new Error("Select a configured quest category and enter a numeric priority.");
                 definition.category = category;
                 definition.priority = priority;
                 definition.allowAbandon = data.get("allowAbandon") === "on";
@@ -896,7 +915,7 @@ export class App {
                     dayOfSeason: Number(data.get("deadlineDayOfSeason")),
                   };
                   const periodIndex = Number(data.get("deadlinePeriodIndex"));
-                  if (!Number.isInteger(date.year) || date.year < 1 || !["spring","summer","autumn","winter"].includes(date.season) || !Number.isInteger(date.dayOfSeason) || date.dayOfSeason < 1 || date.dayOfSeason > 28 || !Number.isInteger(periodIndex) || periodIndex < 0 || periodIndex > 3) {
+                  if (!Number.isInteger(date.year) || date.year < 1 || !(pack.editorOptions?.seasons ?? []).some((item) => item.id === date.season) || !Number.isInteger(date.dayOfSeason) || date.dayOfSeason < 1 || date.dayOfSeason > 28 || !Number.isInteger(periodIndex) || periodIndex < 0 || periodIndex >= (pack.editorOptions?.periods ?? []).length) {
                     throw new Error("The fixed deadline date is invalid.");
                   }
                   definition.deadline = { date, periodIndex, pauseWhileSuspended: data.get("deadlinePauseWhileSuspended") === "on" };

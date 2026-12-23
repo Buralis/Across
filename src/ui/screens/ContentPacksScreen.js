@@ -82,10 +82,16 @@ export function renderPackEditor(pack) {
   ].join("");
 }
 
-function renderNpcNumericMapEditor(type, title, values = {}) {
+function renderNpcNumericMapEditor(type, title, values = {}, options = []) {
+  const renderKey = (key) => options.length
+    ? '<label><span>Property</span><select data-npc-map-key>' +
+      (key && !options.some((item) => item.id === key) ? '<option value="' + escapeHtml(key) + '" selected>Unknown: ' + escapeHtml(key) + '</option>' : '') +
+      options.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (item.id === key ? ' selected' : '') + '>' + escapeHtml(item.label) + '</option>').join("") +
+      '</select></label>'
+    : '<label><span>Property ID</span><input data-npc-map-key value="' + escapeHtml(key) + '" placeholder="property_id" /></label>';
   const entries = Object.entries(values ?? {}).map(([key, value]) =>
     '<article class="scene-block-editor" data-npc-map-entry><div class="scene-block-fields">' +
-    '<label><span>Property ID</span><input data-npc-map-key value="' + escapeHtml(key) + '" placeholder="property_id" /></label>' +
+    renderKey(key) +
     '<label><span>Value (0–100)</span><input data-npc-map-value type="number" min="0" max="100" step="1" value="' + escapeHtml(value) + '" /></label>' +
     '</div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-npc-map-remove>Remove</button></div></article>'
   ).join("");
@@ -95,10 +101,15 @@ function renderNpcNumericMapEditor(type, title, values = {}) {
     '<div class="scene-block-list__entries" data-npc-map-list="' + type + '">' + entries + '</div></section>';
 }
 
-function renderNpcStringListEditor(type, title, values = []) {
+function renderNpcStringListEditor(type, title, values = [], options = []) {
   const entries = (values ?? []).map((value) =>
     '<article class="scene-block-editor" data-npc-string-entry><div class="scene-block-fields">' +
-    '<label><span>' + title.replace(/s$/, '') + '</span><input data-npc-string-value value="' + escapeHtml(value) + '" /></label>' +
+    (options.length
+      ? '<label><span>' + title.replace(/s$/, '') + '</span><select data-npc-string-value>' +
+        (value && !options.some((item) => item.id === value) ? '<option value="' + escapeHtml(value) + '" selected>Unknown: ' + escapeHtml(value) + '</option>' : '') +
+        options.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (item.id === value ? ' selected' : '') + '>' + escapeHtml(item.label) + '</option>').join("") +
+        '</select></label>'
+      : '<label><span>' + title.replace(/s$/, '') + '</span><input data-npc-string-value value="' + escapeHtml(value) + '" /></label>') +
     '</div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-npc-string-remove>Remove</button></div></article>'
   ).join("");
   return '<section class="scene-block-list" data-npc-string-list="' + type + '">' +
@@ -110,6 +121,7 @@ function renderNpcStringListEditor(type, title, values = []) {
 function renderNpcPresenceEditor(presence = {}, pack = {}) {
   const locations = presence.locations ?? {};
   const locationOptions = getReferenceItems(pack, "locations");
+  const statusOptions = pack.editorOptions?.interactionStatuses ?? [];
   const cards = Object.entries(locations).map(([locationId, config]) => {
     const advanced = { ...config };
     for (const key of ["baseChance", "interactionAvailability", "activityLabel", "guaranteed", "forbidden"]) delete advanced[key];
@@ -117,7 +129,7 @@ function renderNpcPresenceEditor(presence = {}, pack = {}) {
       '<div class="scene-block-fields">' +
       renderReferenceSelect("presenceLocation", "Location", locationOptions, locationId).replace('name="presenceLocation"', 'data-presence-location') +
       '<label><span>Presence chance (%)</span><input data-presence-chance type="number" min="0" max="100" step="1" value="' + escapeHtml(config.baseChance ?? 0) + '" /></label>' +
-      '<label><span>Interaction availability</span><select data-presence-availability><option value="available"' + (config.interactionAvailability === "available" ? " selected" : "") + '>Available</option><option value="busy"' + (config.interactionAvailability === "busy" ? " selected" : "") + '>Busy</option><option value="unavailable"' + (config.interactionAvailability === "unavailable" ? " selected" : "") + '>Unavailable</option><option value="unknown"' + (config.interactionAvailability === "unknown" ? " selected" : "") + '>Unknown</option></select></label>' +
+      '<label><span>Interaction availability</span><select data-presence-availability>' + statusOptions.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (config.interactionAvailability === item.id ? " selected" : "") + '>' + escapeHtml(item.label) + '</option>').join("") + '</select></label>' +
       '<label><span>Activity label (optional)</span><input data-presence-label value="' + escapeHtml(config.activityLabel ?? "") + '" /></label>' +
       '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-guaranteed' + (config.guaranteed === true ? " checked" : "") + ' /><span>Always present</span></label>' +
       '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-forbidden' + (config.forbidden === true ? " checked" : "") + ' /><span>Never present</span></label>' +
@@ -146,12 +158,12 @@ export function renderNpcEditor(pack, npc = null) {
     renderReferenceSelect("residenceId", "Residence", getReferenceItems(pack, "locations"), definition.residenceId),
     renderReferenceSelect("workplaceId", "Workplace (optional)", getReferenceItems(pack, "locations"), definition.workplaceId, { optional: true }),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description) + '</textarea></label>',
-    renderNpcNumericMapEditor("personality", "Personality", definition.personality),
-    renderNpcNumericMapEditor("initialAttributes", "Initial attributes", definition.initialAttributes),
+    renderNpcNumericMapEditor("personality", "Personality", definition.personality, pack.editorOptions?.personalityTraits),
+    renderNpcNumericMapEditor("initialAttributes", "Initial attributes", definition.initialAttributes, pack.editorOptions?.attributes),
     renderNpcNumericMapEditor("initialSkills", "Initial skills", definition.initialSkills),
-    renderNpcNumericMapEditor("initialRelationships", "Initial relationships", definition.initialRelationships),
+    renderNpcNumericMapEditor("initialRelationships", "Initial relationships", definition.initialRelationships, pack.editorOptions?.relationshipMetrics),
     renderNpcStringListEditor("tags", "Tags", definition.tags),
-    renderNpcStringListEditor("initialStatuses", "Initial relationship statuses", definition.initialStatuses),
+    renderNpcStringListEditor("initialStatuses", "Initial relationship statuses", definition.initialStatuses, pack.editorOptions?.relationshipStatuses),
     '<div class="content-item-editor__grid">' + field("initialEmploymentStatus", "Initial employment status (optional)", definition.initialEmploymentStatus) + '</div>',
     '<label class="content-item-editor__checkbox"><input type="checkbox" name="initiallyKnown"' + (definition.initiallyKnown === false ? "" : " checked") + ' /><span>Character is initially known to the player</span></label>',
     renderNpcPresenceEditor(definition.presence, pack),
@@ -239,7 +251,7 @@ export function renderSceneChoiceEditor(choice, index) {
     '</div><details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-choice-extra rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(extra, null, 2)) + '</textarea></details></article>';
 }
 
-export function renderSceneBlockEditor(block, index = 0, count = 1) {
+export function renderSceneBlockEditor(block, index = 0, count = 1, options = {}) {
   const type = block.type || "unknown";
   const known = {
     text: ["id","type","content","speaker"], media: ["id","type","mediaType","src","alt","controls","autoplay","action"],
@@ -253,10 +265,10 @@ export function renderSceneBlockEditor(block, index = 0, count = 1) {
   const destinationFields = (prefix,destination={}) => '<div class="scene-block-fields">'+field(prefix+'SceneId','Destination scene ID (optional)',destination.sceneId ?? '')+field(prefix+'BlockId','Destination block ID',destination.blockId ?? '')+'</div>';
   let editor="";
   if(type==="text") editor='<div class="scene-block-fields">'+field("content","Text",block.content ?? "")+'<label><span>Speaker</span><select data-block-field="speaker"><option value=""'+(!block.speaker?' selected':'')+'>None</option><option value="narrator"'+(block.speaker==="narrator"?' selected':'')+'>Narrator</option><option value="npc"'+(block.speaker==="npc"?' selected':'')+'>NPC</option><option value="player"'+(block.speaker==="player"?' selected':'')+'>Player</option></select></label></div>';
-  else if(type==="media") editor='<div class="scene-block-fields"><label><span>Media type</span><select data-block-field="mediaType"><option value="image"'+(block.mediaType!=="video"?' selected':'')+'>Image</option><option value="video"'+(block.mediaType==="video"?' selected':'')+'>Video</option></select></label>'+field("src","File path / URL",block.src ?? "")+field("alt","Alternative text",block.alt ?? "")+'<label><span>Action</span><select data-block-field="action"><option value=""'+(!block.action?' selected':'')+'>Show media</option><option value="hide"'+(block.action==="hide"?' selected':'')+'>Hide media</option></select></label><label class="scene-block-checkbox"><input data-block-field="controls" type="checkbox"'+(block.controls?' checked':'')+' /> Show video controls</label><label class="scene-block-checkbox"><input data-block-field="autoplay" type="checkbox"'+(block.autoplay?' checked':'')+' /> Autoplay</label></div>';
+  else if(type==="media") editor='<div class="scene-block-fields"><label><span>Media type</span><select data-block-field="mediaType"><option value="image"'+(block.mediaType!=="video"?' selected':'')+'>Image</option><option value="video"'+(block.mediaType==="video"?' selected':'')+'>Video</option></select></label>'+field("src","Asset path (assets/scenes/...)",block.src ?? "")+'<p class="content-pack-browser__hint">Use assets/scenes/ followed by the filename. Images: SVG, PNG, JPG or WEBP. Videos: MP4 or WEBM.</p>'+field("alt","Alternative text",block.alt ?? "")+'<label><span>Action</span><select data-block-field="action"><option value=""'+(!block.action?' selected':'')+'>Show media</option><option value="hide"'+(block.action==="hide"?' selected':'')+'>Hide media</option></select></label><label class="scene-block-checkbox"><input data-block-field="controls" type="checkbox"'+(block.controls?' checked':'')+' /> Show video controls</label><label class="scene-block-checkbox"><input data-block-field="autoplay" type="checkbox"'+(block.autoplay?' checked':'')+' /> Autoplay</label></div>';
   else if(type==="choice"){const choices=Array.isArray(block.choices)?block.choices:[];editor='<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Responses</strong><button type="button" class="button-secondary" data-choice-add>Add response</button></div>'+choices.map((choice,i)=>renderSceneChoiceEditor(choice,i)).join("")+'</div>';}
   else if(type==="condition"){const c=block.condition ?? {};editor='<div class="scene-block-fields">'+field("conditionPath","Condition path",c.path ?? "")+'<label><span>Operator</span><select data-block-field="conditionOperator">'+["eq","ne","gt","gte","lt","lte","hasFlag","notHasFlag"].map(op=>'<option value="'+op+'"'+(c.operator===op?' selected':'')+'>'+op+'</option>').join("")+'</select></label>'+field("conditionValue","Comparison value (JSON)",c.value===undefined?"":JSON.stringify(c.value))+'</div><h4>If true</h4>'+destinationFields("true",block.trueNext)+'<h4>If false</h4>'+destinationFields("false",block.falseNext);}
-  else if(type==="check"){const c=block.check ?? {};editor='<div class="scene-block-fields">'+field("attributeId","Attribute ID",c.attributeId ?? "")+field("skillId","Skill ID (optional)",c.skillId ?? "")+field("difficulty","Difficulty",c.difficulty ?? 0,"number")+field("context","Context ID (optional)",c.context ?? "")+'</div>'+jsonField("checkModifiers","Additional modifiers (JSON array)",c.modifiers,[])+'<h4>On success</h4>'+destinationFields("success",c.successNext)+'<h4>On failure</h4>'+destinationFields("failure",c.failureNext);}
+  else if(type==="check"){const c=block.check ?? {};const attrs=options.attributes ?? [];editor='<div class="scene-block-fields"><label><span>Attribute</span><select data-block-field="attributeId">'+(c.attributeId&&!attrs.some((item)=>item.id===c.attributeId)?'<option value="'+escapeHtml(c.attributeId)+'" selected>Unknown: '+escapeHtml(c.attributeId)+'</option>':'')+attrs.map((item)=>'<option value="'+escapeHtml(item.id)+'"'+(c.attributeId===item.id?' selected':'')+'>'+escapeHtml(item.label)+'</option>').join('')+'</select></label>'+field("skillId","Skill ID (optional)",c.skillId ?? "")+field("difficulty","Difficulty",c.difficulty ?? 0,"number")+field("context","Context ID (optional)",c.context ?? "")+'</div>'+jsonField("checkModifiers","Additional modifiers (JSON array)",c.modifiers,[])+'<h4>On success</h4>'+destinationFields("success",c.successNext)+'<h4>On failure</h4>'+destinationFields("failure",c.failureNext);}
   else if(type==="effect") editor=jsonField("effects","Effects (JSON array)",block.effects,[])+jsonField("effectSource","Effect source (optional JSON object)",block.effectSource,{});
   else if(type==="jump") editor=destinationFields("destination",block.destination);
   else if(type==="end") editor=field("message","Ending message (optional)",block.message ?? "");
@@ -272,7 +284,7 @@ export function renderSceneEditor(pack, scene = null) {
   for (const key of ["id","title","blocks","startBlockId","unavailableChoiceBehavior","interaction"]) delete advanced[key];
   const interaction = definition.interaction ?? {};
   const npcOptions = getReferenceItems(pack, "characters");
-  const blockCards = blocks.map((block,index)=>renderSceneBlockEditor(block,index,blocks.length)).join("");
+  const blockCards = blocks.map((block,index)=>renderSceneBlockEditor(block,index,blocks.length,pack.editorOptions ?? {})).join("");
   const jsonField = (name,label,value,fallback) => '<label><span>'+label+'</span><textarea name="'+name+'" rows="5" spellcheck="false">'+escapeHtml(JSON.stringify(value ?? fallback,null,2))+'</textarea></label>';
   return [
     '<main class="content-packs-screen">',
@@ -316,8 +328,8 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
     '<label><span>Required inventory items (one per line)</span><textarea name="requirementItems" rows="3" spellcheck="false">' + escapeHtml((requirements.requiredItems ?? []).join("\n")) + '</textarea></label></section>';
   const renderAvailability = () => {
     const availability = definition.availability ?? {};
-    const days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-    const periods = ["Morning","Day","Evening","Night"];
+    const days = (pack.editorOptions?.weekdays ?? []).map((item) => item.id);
+    const periods = (pack.editorOptions?.periods ?? []).map((item) => item.id);
     const selected = (values, value) => !values || values.includes("*") || values.includes(value);
     const checks = (name, values) => values.map((value) => '<label class="content-item-editor__checkbox"><input type="checkbox" name="' + name + '" value="' + value + '"' + (selected(availability[name], value) ? " checked" : "") + ' /><span>' + value + '</span></label>').join("");
     return '<details class="content-item-editor__advanced"><summary>Availability schedule</summary>' +
@@ -407,13 +419,13 @@ export function renderQuestEditor(pack, quest = null) {
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to quests</button><div><span class="section-kicker">' + (quest ? "EDIT QUEST" : "NEW QUEST") + '</span><h1>' + (quest ? escapeHtml(quest.title || quest.id) : "Create a quest") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
     '<form class="content-item-editor"><div class="content-item-editor__grid">',
     '<label><span>Quest ID</span><input name="id" type="text" value="' + escapeHtml(definition.id) + '"' + (quest ? " readonly" : "") + ' required /></label>', field("title","Title",definition.title),
-    '<label><span>Category</span><select name="category">' + [{id:"main_story",label:"Main Story"},{id:"investigation",label:"Investigation"},{id:"professional",label:"Professional"},{id:"personal",label:"Personal"},{id:"social",label:"Social"},{id:"optional",label:"Optional"},{id:"miscellaneous",label:"Miscellaneous"}].map((item) => '<option value="' + item.id + '"' + (definition.category === item.id ? " selected" : "") + '>' + item.label + '</option>').join("") + '</select></label>', field("priority","Priority",definition.priority,"number"),
+    '<label><span>Category</span><select name="category">' + (pack.editorOptions?.questCategories ?? []).map((item) => '<option value="' + escapeHtml(item.id) + '"' + (definition.category === item.id ? " selected" : "") + '>' + escapeHtml(item.label) + '</option>').join("") + '</select></label>', field("priority","Priority",definition.priority,"number"),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description || "") + '</textarea></label>',
     '<div class="content-item-editor__grid">' + field("startStageId","Starting stage ID (optional)",definition.startStageId || "") + '</div>',
     '<details class="content-item-editor__advanced"><summary>Quest deadline (optional)</summary><p>Choose either a duration from the moment the quest starts or a fixed in-game date.</p>',
     '<label><span>Deadline type</span><select name="deadlineMode"><option value=""' + (!definition.deadline ? " selected" : "") + '>No deadline</option><option value="duration"' + (definition.deadline?.durationPeriods ? " selected" : "") + '>Duration</option><option value="date"' + (definition.deadline?.date ? " selected" : "") + '>Fixed date</option></select></label>',
     '<div class="content-item-editor__grid">' + field("deadlineDurationPeriods","Duration (periods)",definition.deadline?.durationPeriods ?? "", "number") + field("deadlineYear","Year",definition.deadline?.date?.year ?? "", "number") + field("deadlineDayOfSeason","Day of season (1–28)",definition.deadline?.date?.dayOfSeason ?? "", "number") + '</div>',
-    '<div class="content-item-editor__grid"><label><span>Season</span><select name="deadlineSeason">' + ["spring","summer","autumn","winter"].map((season) => '<option value="' + season + '"' + (definition.deadline?.date?.season === season ? " selected" : "") + '>' + season[0].toUpperCase() + season.slice(1) + '</option>').join("") + '</select></label><label><span>Period</span><select name="deadlinePeriodIndex">' + ["Morning","Day","Evening","Night"].map((period,index) => '<option value="' + index + '"' + ((definition.deadline?.periodIndex ?? 0) === index ? " selected" : "") + '>' + period + '</option>').join("") + '</select></label></div>',
+    '<div class="content-item-editor__grid"><label><span>Season</span><select name="deadlineSeason">' + (pack.editorOptions?.seasons ?? []).map((season) => '<option value="' + escapeHtml(season.id) + '"' + (definition.deadline?.date?.season === season.id ? " selected" : "") + '>' + escapeHtml(season.label) + '</option>').join("") + '</select></label><label><span>Period</span><select name="deadlinePeriodIndex">' + (pack.editorOptions?.periods ?? []).map((period,index) => '<option value="' + index + '"' + ((definition.deadline?.periodIndex ?? 0) === index ? " selected" : "") + '>' + escapeHtml(period.label) + '</option>').join("") + '</select></label></div>',
     '<label class="scene-block-checkbox"><input name="deadlinePauseWhileSuspended" type="checkbox"' + (definition.deadline?.pauseWhileSuspended ? " checked" : "") + ' /> Pause deadline while quest is suspended</label></details>',
     '<label class="scene-block-checkbox"><input name="allowAbandon" type="checkbox"' + (definition.allowAbandon !== false ? " checked" : "") + ' /> Player can abandon this quest</label>',
     '<details class="content-item-editor__advanced" open><summary>Quest progression</summary><p>Objectives and stages define the quest progression. Each field accepts its corresponding JSON array.</p>',
