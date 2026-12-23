@@ -247,13 +247,13 @@ export function renderSceneChoiceEditor(choice, index, options = {}) {
   };
   const check = choice.check ?? {};
   const attributes = options.attributes ?? [];
-  const checkEditor = '<section class="scene-choice-check"><label class="scene-block-checkbox"><input type="checkbox" data-choice-check-enabled' + (choice.check ? " checked" : "") + ' /> Use a D100 check</label>' +
+  const checkEditor = '<section class="scene-choice-check" data-choice-check-editor><label class="scene-block-checkbox"><input type="checkbox" data-choice-check-enabled' + (choice.check ? " checked" : "") + ' /> Use a D100 check</label>' +
     '<div class="content-item-editor__grid"><label><span>Attribute</span><select data-choice-check-field="attributeId">' +
     (check.attributeId && !attributes.some((item) => item.id === check.attributeId) ? '<option value="' + escapeHtml(check.attributeId) + '" selected>Unknown: ' + escapeHtml(check.attributeId) + '</option>' : '') +
     attributes.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (check.attributeId === item.id ? ' selected' : '') + '>' + escapeHtml(item.label) + '</option>').join("") +
     '</select></label><label><span>Difficulty</span><input data-choice-check-field="difficulty" type="number" value="' + escapeHtml(check.difficulty ?? 0) + '" /></label>' +
     '<label><span>Skill ID (optional)</span><input data-choice-check-field="skillId" value="' + escapeHtml(check.skillId ?? "") + '" /></label><label><span>Context ID (optional)</span><input data-choice-check-field="context" value="' + escapeHtml(check.context ?? "") + '" /></label></div>' +
-    '<label><span>Situational bonuses / penalties (JSON array)</span><textarea data-choice-check-field="modifiers" rows="3" spellcheck="false">' + escapeHtml(JSON.stringify(check.modifiers ?? [], null, 2)) + '</textarea></label>' +
+    '<section class="scene-block-list"><div class="scene-block-list__heading"><div><strong>Situational bonuses / penalties</strong><p>Adjusts this D100 roll only. Does not change the character.</p></div><button type="button" class="button-secondary" data-check-modifier-add>Add modifier</button></div><div data-check-modifier-list>' + (check.modifiers ?? []).map((modifier,index) => renderCheckModifierEditor(modifier,index)).join("") + '</div></section>' +
     '<h4>On success</h4><div class="content-item-editor__grid">' + renderSceneDestinationSelect(check.successNext,options,"data-choice-check-destination","success") + '</div>' +
     '<h4>On failure</h4><div class="content-item-editor__grid">' + renderSceneDestinationSelect(check.failureNext,options,"data-choice-check-destination","failure") + '</div></section>';
   return '<article class="scene-choice-editor__item" data-scene-choice-editor>' +

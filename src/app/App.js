@@ -698,7 +698,7 @@ export class App {
                 return;
               }
               const choiceCard = button.closest("[data-scene-block]");
-              const checkCard = button.closest('[data-block-type="check"]');
+              const checkCard = button.closest('[data-block-type="check"], [data-choice-check-editor]');
               if (button.hasAttribute("data-check-modifier-add") && checkCard) {
                 const list = checkCard.querySelector("[data-check-modifier-list]");
                 const wrapper = document.createElement("div");
@@ -710,7 +710,7 @@ export class App {
                 const list = checkCard.querySelector("[data-check-modifier-list]");
                 button.closest("[data-check-modifier]").remove();
                 list.querySelectorAll("[data-check-modifier]").forEach((item, index) => {
-                  item.querySelector("strong").textContent = "Modifier " + (index + 1);
+                  item.querySelector("strong").textContent = "Situational modifier " + (index + 1);
                 });
                 return;
               }
@@ -904,10 +904,13 @@ export class App {
                         };
                         if (!(pack.editorOptions?.attributes ?? []).some((item) => item.id === attributeId)) throw new Error("The D100 check needs a configured attribute.");
                         if (difficultyText === "" || !Number.isFinite(difficulty)) throw new Error("The D100 check needs a numeric difficulty.");
-                        let modifiers;
-                        try { modifiers = JSON.parse(readCheckField("modifiers") || "[]"); }
-                        catch (error) { throw new Error("Invalid D100 modifiers: " + error.message); }
-                        if (!Array.isArray(modifiers)) throw new Error("D100 modifiers must be a JSON array.");
+                        const modifiers = [...entry.querySelectorAll("[data-check-modifier]")].map((modifier,index) => {
+                          const id = modifier.querySelector('[data-check-modifier-field="id"]').value.trim();
+                          const raw = modifier.querySelector('[data-check-modifier-field="value"]').value;
+                          const value = Number(raw);
+                          if (!id || raw === "" || !Number.isFinite(value)) throw new Error("Situational modifier " + (index + 1) + " needs an ID and a numeric value.");
+                          return { id, value };
+                        });
                         const skillId = readCheckField("skillId");
                         const context = readCheckField("context");
                         choice.check = {
