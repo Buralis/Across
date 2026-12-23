@@ -70,3 +70,13 @@
 .scene-block-editor__heading > div { display: flex; gap: .35rem; }
 .scene-block-editor__heading button { padding: .3rem .55rem; }
 .scene-block-editor textarea { width: 100%; min-width: 0; border: 1px solid #dfe5df; border-radius: 7px; padding: .65rem; font: .72rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+.scene-block-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.scene-block-fields label { display: grid; gap: .3rem; color: #53645f; font-size: .72rem; }
+.scene-block-fields input, .scene-block-fields select, .scene-block-extra textarea { width: 100%; min-width: 0; border: 1px solid #dfe5df; border-radius: 7px; padding: .6rem; color: #172a35; background: #fff; font: inherit; font-size: .78rem; }
+.scene-block-fields label:first-child:has(textarea) { grid-column: 1 / -1; }
+.scene-block-fields .scene-block-checkbox { display: flex; align-items: center; gap: .45rem; }
+.scene-block-fields .scene-block-checkbox input { width: auto; }
+.scene-block-extra { border-top: 1px solid #edf0ea; padding-top: .5rem; color: #53645f; font-size: .72rem; }
+.scene-block-extra textarea { margin-top: .5rem; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+@media (max-width: 600px) { .scene-block-fields { grid-template-columns: 1fr; } }

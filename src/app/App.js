@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -357,25 +357,9 @@ export class App {
             this.root.querySelector('[data-action="block-add"]').addEventListener("click", () => {
               const type = this.root.querySelector("[data-block-new]").value;
               const block = { ...blockTemplates[type], id: type + "_" + (blockContainer.children.length + 1) };
-              const card = document.createElement("article");
-              card.className = "scene-block-editor";
-              card.dataset.sceneBlock = "";
-              const heading = document.createElement("div");
-              heading.className = "scene-block-editor__heading";
-              const title = document.createElement("strong");
-              title.textContent = "Block " + (blockContainer.children.length + 1) + " · " + type;
-              heading.append(title);
-              const actions = document.createElement("div");
-              actions.innerHTML = '<button type="button" class="button-secondary" data-block-up>↑</button> <button type="button" class="button-secondary" data-block-down>↓</button> <button type="button" class="button-secondary" data-block-remove>Remove</button>';
-              heading.append(actions);
-              const textarea = document.createElement("textarea");
-              textarea.name = "sceneBlock";
-              textarea.rows = 9;
-              textarea.spellcheck = false;
-              textarea.setAttribute("aria-label", "Scene block JSON");
-              textarea.value = JSON.stringify(block, null, 2);
-              card.append(heading, textarea);
-              blockContainer.append(card);
+              const wrapper = document.createElement("div");
+              wrapper.innerHTML = renderSceneBlockEditor(block, blockContainer.children.length, blockContainer.children.length + 1);
+              blockContainer.append(wrapper.firstElementChild);
               renderBlocks();
             });
             blockContainer.addEventListener("click", (event) => {
@@ -434,14 +418,39 @@ export class App {
               const advanced = JSON.parse(String(data.get("advanced") || "{}"));
               if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced data must be a JSON object.");
               if (isScene) {
-                advanced.blocks = [...form.querySelectorAll('textarea[name="sceneBlock"]')].map((textarea, index) => {
-                  try {
-                    const block = JSON.parse(textarea.value);
-                    if (!block || typeof block !== "object" || Array.isArray(block)) throw new Error("Block must be a JSON object.");
-                    return block;
-                  } catch (error) {
-                    throw new Error("Invalid JSON in scene block " + (index + 1) + ": " + error.message);
+                advanced.blocks = [...form.querySelectorAll("[data-scene-block]")].map((card, index) => {
+                  const type = card.dataset.blockType;
+                  if (type !== "text" && type !== "media") {
+                    const textarea = card.querySelector('textarea[name="sceneBlock"]');
+                    try {
+                      const block = JSON.parse(textarea.value);
+                      if (!block || typeof block !== "object" || Array.isArray(block)) throw new Error("Block must be a JSON object.");
+                      return block;
+                    } catch (error) {
+                      throw new Error("Invalid JSON in scene block " + (index + 1) + ": " + error.message);
+                    }
                   }
+                  const block = { id: card.querySelector('[data-block-field="id"]').value.trim(), type };
+                  card.querySelectorAll("[data-block-field]").forEach((input) => {
+                    const key = input.dataset.blockField;
+                    if (key === "id") return;
+                    if (input.type === "checkbox") {
+                      if (input.checked) block[key] = true;
+                    } else if (input.value !== "") {
+                      block[key] = input.value;
+                    }
+                  });
+                  const extra = card.querySelector("[data-block-extra]");
+                  if (extra) {
+                    try {
+                      const values = JSON.parse(extra.value || "{}");
+                      if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error("Additional properties must be a JSON object.");
+                      Object.assign(block, values);
+                    } catch (error) {
+                      throw new Error("Invalid additional properties in scene block " + (index + 1) + ": " + error.message);
+                    }
+                  }
+                  return block;
                 });
               }
               const id = String(data.get("id") || "").trim();

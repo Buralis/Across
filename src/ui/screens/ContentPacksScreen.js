@@ -135,6 +135,44 @@ export function renderContentPackBrowser(pack, category = "characters") {
 }
 
 
+export function renderSceneBlockEditor(block, index = 0, count = 1) {
+  const type = block.type || "unknown";
+  const known = type === "text"
+    ? ["id", "type", "content", "speaker", "next"]
+    : type === "media"
+      ? ["id", "type", "mediaType", "src", "alt", "controls", "autoplay", "action", "next"]
+      : [];
+  const extra = Object.fromEntries(Object.entries(block).filter(([key]) => !known.includes(key)));
+  const field = (name, label, value, inputType = "text") =>
+    '<label><span>' + label + '</span><input data-block-field="' + name + '" type="' + inputType + '" value="' + escapeHtml(value ?? "") + '" /></label>';
+  let editor = "";
+  if (type === "text") {
+    editor = '<div class="scene-block-fields">' +
+      field("content", "Text", block.content ?? "") +
+      '<label><span>Speaker</span><select data-block-field="speaker"><option value=""' + (!block.speaker ? " selected" : "") + '>None</option><option value="narrator"' + (block.speaker === "narrator" ? " selected" : "") + '>Narrator</option><option value="npc"' + (block.speaker === "npc" ? " selected" : "") + '>NPC</option><option value="player"' + (block.speaker === "player" ? " selected" : "") + '>Player</option></select></label>' +
+      '</div>';
+  } else if (type === "media") {
+    editor = '<div class="scene-block-fields">' +
+      '<label><span>Media type</span><select data-block-field="mediaType"><option value="image"' + (block.mediaType !== "video" ? " selected" : "") + '>Image</option><option value="video"' + (block.mediaType === "video" ? " selected" : "") + '>Video</option></select></label>' +
+      field("src", "File path / URL", block.src ?? "") +
+      field("alt", "Alternative text", block.alt ?? "") +
+      '<label><span>Action</span><select data-block-field="action"><option value=""' + (!block.action ? " selected" : "") + '>Show media</option><option value="hide"' + (block.action === "hide" ? " selected" : "") + '>Hide media</option></select></label>' +
+      '<label class="scene-block-checkbox"><input data-block-field="controls" type="checkbox"' + (block.controls ? " checked" : "") + ' /> Show video controls</label>' +
+      '<label class="scene-block-checkbox"><input data-block-field="autoplay" type="checkbox"' + (block.autoplay ? " checked" : "") + ' /> Autoplay</label>' +
+      '</div>';
+  } else {
+    editor = '<textarea name="sceneBlock" rows="9" spellcheck="false" aria-label="Block JSON">' + escapeHtml(JSON.stringify(block, null, 2)) + '</textarea>';
+  }
+  return '<article class="scene-block-editor" data-scene-block data-block-type="' + escapeHtml(type) + '">' +
+    '<div class="scene-block-editor__heading"><strong>Block ' + (index + 1) + ' · ' + escapeHtml(type) + '</strong>' +
+    '<div><button type="button" class="button-secondary" data-block-up="' + index + '"' + (index === 0 ? " disabled" : "") + '>↑</button> ' +
+    '<button type="button" class="button-secondary" data-block-down="' + index + '"' + (index === count - 1 ? " disabled" : "") + '>↓</button> ' +
+    '<button type="button" class="button-secondary" data-block-remove="' + index + '">Remove</button></div></div>' +
+    field("id", "Block ID", block.id ?? "") + editor +
+    (type === "text" || type === "media" ? '<details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-block-extra rows="5" spellcheck="false">' + escapeHtml(JSON.stringify(extra, null, 2)) + '</textarea></details>' : "") +
+    '</article>';
+}
+
 export function renderSceneEditor(pack, scene = null) {
   const definition = scene ? { ...scene } : { id: "", title: "", blocks: [{ id: "text_start", type: "text", content: "" }] };
   delete definition.source;
@@ -144,13 +182,7 @@ export function renderSceneEditor(pack, scene = null) {
   delete advanced.title;
   delete advanced.blocks;
   const blockCards = blocks.map((block, index) =>
-    '<article class="scene-block-editor" data-scene-block>' +
-      '<div class="scene-block-editor__heading"><strong>Block ' + (index + 1) + ' · ' + escapeHtml(block.type || "unknown") + '</strong>' +
-      '<div><button type="button" class="button-secondary" data-block-up="' + index + '"' + (index === 0 ? ' disabled' : '') + '>↑</button> ' +
-      '<button type="button" class="button-secondary" data-block-down="' + index + '"' + (index === blocks.length - 1 ? ' disabled' : '') + '>↓</button> ' +
-      '<button type="button" class="button-secondary" data-block-remove="' + index + '">Remove</button></div></div>' +
-      '<textarea name="sceneBlock" rows="9" spellcheck="false" aria-label="Block ' + (index + 1) + ' JSON">' + escapeHtml(JSON.stringify(block, null, 2)) + '</textarea>' +
-    '</article>'
+    renderSceneBlockEditor(block, index, blocks.length)
   ).join("");
   return [
     '<main class="content-packs-screen">',
@@ -159,7 +191,7 @@ export function renderSceneEditor(pack, scene = null) {
     '<label><span>Scene ID</span><input name="id" type="text" value="' + escapeHtml(definition.id) + '" required /></label>',
     '<label><span>Title</span><input name="title" type="text" value="' + escapeHtml(definition.title) + '" required /></label>',
     '</div>',
-    '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h2>Scene blocks</h2><p>Each block is stored separately. You can edit its JSON, reorder it or add a new block.</p></div>' +
+    '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h2>Scene blocks</h2><p>Text and media blocks have simple fields. Other block types retain their JSON editor; all blocks can be reordered.</p></div>' +
       '<label><span>New block</span><select data-block-new><option value="text">Text</option><option value="media">Media</option><option value="choice">Choice</option><option value="condition">Condition</option><option value="check">Check</option><option value="effect">Effect</option><option value="jump">Jump</option><option value="end">End</option></select></label>' +
       '<button type="button" data-action="block-add">Add block</button></div>' +
       '<div data-scene-blocks>' + blockCards + '</div></section>',
