@@ -26,7 +26,7 @@ export class ContentRegistry {
     this.collections = new Map();
   }
 
-  validateScenes(sceneEntries, knownScenes = sceneEntries) {
+  validateScenes(sceneEntries, knownScenes = sceneEntries, validateDestinations = true) {
     this.validateIdCollection("scenes", sceneEntries);
     const sceneById = new Map(
       knownScenes.map((scene) => [scene.id, scene]),
@@ -239,8 +239,10 @@ export class ContentRegistry {
         }
       }
 
-      for (const destination of destinations) {
-        this.validateSceneDestination(scene, destination, sceneById);
+      if (validateDestinations) {
+        for (const destination of destinations) {
+          this.validateSceneDestination(scene, destination, sceneById);
+        }
       }
     }
   }
@@ -452,7 +454,7 @@ export class ContentRegistry {
     let validScenes = [];
     for (const scene of sceneCandidates) {
       try {
-        this.validateScenes([scene], sceneCandidates);
+        this.validateScenes([scene], sceneCandidates, false);
         validScenes.push(scene);
       } catch (error) {
         this.recordContentError(contentErrors.scenes, scene, error.message);
@@ -1535,9 +1537,6 @@ export class ContentRegistry {
     );
     const sceneIds = new Set(
       this.getCollection("scenes").map((scene) => scene.id),
-    );
-    const allSubActivityIds = new Set(
-      activities.subActivities.map((entry) => entry.id),
     );
     const validSubActivities = [];
     const subActivityErrors = [];
