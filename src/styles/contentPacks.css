@@ -81,6 +81,14 @@
 .scene-block-extra textarea { margin-top: .5rem; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 @media (max-width: 600px) { .scene-block-fields { grid-template-columns: 1fr; } }
 
+.scene-effect-list { display: grid; gap: .7rem; }
+.scene-effect-editor { display: grid; gap: .65rem; border: 1px solid #e4e9e2; border-radius: 8px; padding: .8rem; background: #fff; }
+.scene-effect-editor__heading { display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
+.scene-effect-editor__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.scene-effect-editor__duration, .scene-effect-editor__modifier { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.scene-effect-editor__fields label, .scene-effect-editor label { display: grid; gap: .3rem; min-width: 0; color: #53645f; font-size: .75rem; }
+.scene-effect-editor input, .scene-effect-editor select { width: 100%; min-width: 0; }
+@media (max-width: 600px) { .scene-effect-editor__fields, .scene-effect-editor__duration, .scene-effect-editor__modifier { grid-template-columns: 1fr; } }
 .scene-choice-editor { display: grid; gap: .65rem; }
 .scene-choice-editor__heading { display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
 .scene-choice-editor__item { display: grid; gap: .65rem; border: 1px solid #e4e9e2; border-radius: 8px; padding: .75rem; background: #fff; }
