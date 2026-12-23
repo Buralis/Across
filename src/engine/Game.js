@@ -183,13 +183,19 @@ export class Game {
       additionalQuests,
     });
 
-    this.packManager.addNpcValidationErrors(
-      this.content.getCollection("npcContentErrors")
-    );
-
-    this.packManager.addSceneValidationErrors(
-      this.content.getCollection("sceneContentErrors")
-    );
+    for (const [collection, label] of [
+      ["locationContentErrors", "Location"],
+      ["npcContentErrors", "NPC"],
+      ["sceneContentErrors", "Scene"],
+      ["mainActivityContentErrors", "Main activity"],
+      ["subActivityContentErrors", "Sub-activity"],
+      ["questContentErrors", "Quest"],
+    ]) {
+      this.packManager.addContentValidationErrors(
+        this.content.getCollection(collection),
+        label,
+      );
+    }
 
     const relationshipRules = this.content.getCollection("relationshipRules");
     this.effectManager.setRelationshipScale(
