@@ -333,6 +333,8 @@ export class App {
             const addTemplates = {
               objective: { id: "objective_new", title: "New objective", description: "Describe what the player must do.", stageId: "stage_1", type: "condition", condition: {} },
               stage: { id: "stage_new", title: "New stage", objectiveIds: [], objectiveMode: "independent" },
+              startingCondition: {}, startTrigger: {}, completionCondition: {}, failureCondition: {},
+              reward: {}, consequence: {}, abandonConsequence: {},
             };
             const renderQuestEntries = (type) => {
               const list = this.root.querySelector('[data-quest-entry-list="' + type + '"]');
@@ -652,14 +654,20 @@ export class App {
                 if (!definition.title || !definition.description) throw new Error("Title and description are required.");
                 const questArrays = ["objectives","stages","startingConditions","startTriggers","completionConditions","failureConditions","rewards","consequences","abandonConsequences","associatedNpcIds","associatedLocations","tags"];
                 for (const key of questArrays) {
-                  if (key === "objectives" || key === "stages") {
-                    const type = key === "objectives" ? "objective" : "stage";
+                  const entryTypes = {
+                    objectives: "objective", stages: "stage",
+                    startingConditions: "startingCondition", startTriggers: "startTrigger",
+                    completionConditions: "completionCondition", failureConditions: "failureCondition",
+                    rewards: "reward", consequences: "consequence", abandonConsequences: "abandonConsequence",
+                  };
+                  if (entryTypes[key]) {
+                    const type = entryTypes[key];
                     const cards = [...form.querySelectorAll('[data-quest-entry-list="' + type + '"] [data-quest-entry-json]')];
                     definition[key] = cards.map((textarea, index) => {
                       let entry;
                       try { entry = JSON.parse(textarea.value); }
                       catch (error) { throw new Error("Invalid " + type + " " + (index + 1) + " JSON: " + error.message); }
-                      if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error(type + " " + (index + 1) + " must be a JSON object.");
+                      if (entry === undefined) throw new Error(type + " " + (index + 1) + " cannot be undefined.");
                       return entry;
                     });
                     continue;

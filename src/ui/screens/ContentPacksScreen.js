@@ -243,10 +243,16 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
 }
 
 export function renderQuestEntryEditor(entry, index, type) {
-  const label = type === "objective" ? "Objective" : "Stage";
+  const labels = {
+    objective: "Objective", stage: "Stage", startingCondition: "Starting condition",
+    startTrigger: "Start trigger", completionCondition: "Completion condition",
+    failureCondition: "Failure condition", reward: "Reward",
+    consequence: "Completion consequence", abandonConsequence: "Abandonment consequence",
+  };
+  const label = labels[type] || "Entry";
   return '<article class="scene-block-editor" data-quest-entry="' + type + '">' +
     '<div class="scene-block-editor__heading"><strong>' + label + ' ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-quest-entry-remove>Remove</button></div>' +
-    '<textarea data-quest-entry-json rows="10" spellcheck="false">' + escapeHtml(JSON.stringify(entry, null, 2)) + '</textarea>' +
+    '<textarea data-quest-entry-json rows="6" spellcheck="false">' + escapeHtml(JSON.stringify(entry, null, 2)) + '</textarea>' +
     '</article>';
 }
 
@@ -281,14 +287,14 @@ export function renderQuestEditor(pack, quest = null) {
     '<details class="content-item-editor__advanced" open><summary>Quest progression</summary><p>Objectives and stages define the quest progression. Each field accepts its corresponding JSON array.</p>',
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Objectives</strong><button type="button" class="button-secondary" data-quest-entry-add="objective">Add objective</button></div><div data-quest-entry-list="objective">' + definition.objectives.map((entry,index) => renderQuestEntryEditor(entry,index,"objective")).join("") + '</div></div>',
     '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Stages</strong><button type="button" class="button-secondary" data-quest-entry-add="stage">Add stage</button></div><div data-quest-entry-list="stage">' + definition.stages.map((entry,index) => renderQuestEntryEditor(entry,index,"stage")).join("") + '</div></div>',
-    json("startingConditions","Starting conditions (JSON array)",definition.startingConditions,[],true),
-    json("startTriggers","Start triggers (JSON array)",definition.startTriggers,[],true),
-    json("completionConditions","Completion conditions (JSON array)",definition.completionConditions,[],true),
-    json("failureConditions","Failure conditions (JSON array)",definition.failureConditions,[],true),
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Starting conditions</strong><button type="button" class="button-secondary" data-quest-entry-add="startingCondition">Add</button></div><div data-quest-entry-list="startingCondition">' + (definition.startingConditions || []).map((entry,index) => renderQuestEntryEditor(entry,index,"startingCondition")).join("") + '</div></div>',
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Start triggers</strong><button type="button" class="button-secondary" data-quest-entry-add="startTrigger">Add</button></div><div data-quest-entry-list="startTrigger">' + (definition.startTriggers || []).map((entry,index) => renderQuestEntryEditor(entry,index,"startTrigger")).join("") + '</div></div>',
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Completion conditions</strong><button type="button" class="button-secondary" data-quest-entry-add="completionCondition">Add</button></div><div data-quest-entry-list="completionCondition">' + (definition.completionConditions || []).map((entry,index) => renderQuestEntryEditor(entry,index,"completionCondition")).join("") + '</div></div>',
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Failure conditions</strong><button type="button" class="button-secondary" data-quest-entry-add="failureCondition">Add</button></div><div data-quest-entry-list="failureCondition">' + (definition.failureConditions || []).map((entry,index) => renderQuestEntryEditor(entry,index,"failureCondition")).join("") + '</div></div>',
     '</details><details class="content-item-editor__advanced"><summary>Rewards, consequences and links</summary>',
-    json("rewards","Rewards (JSON array)",definition.rewards,[],true),
-    json("consequences","Completion consequences (JSON array)",definition.consequences,[],true),
-    json("abandonConsequences","Abandonment consequences (JSON array)",definition.abandonConsequences,[],true),
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Rewards</strong><button type="button" class="button-secondary" data-quest-entry-add="reward">Add</button></div><div data-quest-entry-list="reward">' + (definition.rewards || []).map((entry,index) => renderQuestEntryEditor(entry,index,"reward")).join("") + '</div></div>',
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Completion consequences</strong><button type="button" class="button-secondary" data-quest-entry-add="consequence">Add</button></div><div data-quest-entry-list="consequence">' + (definition.consequences || []).map((entry,index) => renderQuestEntryEditor(entry,index,"consequence")).join("") + '</div></div>',
+    '<div class="scene-choice-editor"><div class="scene-choice-editor__heading"><strong>Abandonment consequences</strong><button type="button" class="button-secondary" data-quest-entry-add="abandonConsequence">Add</button></div><div data-quest-entry-list="abandonConsequence">' + (definition.abandonConsequences || []).map((entry,index) => renderQuestEntryEditor(entry,index,"abandonConsequence")).join("") + '</div></div>',
     json("associatedNpcIds","Associated NPC IDs (JSON array)",definition.associatedNpcIds,[],true),
     json("associatedLocations","Associated location IDs (JSON array)",definition.associatedLocations,[],true),
     json("tags","Tags (JSON array)",definition.tags,[],true),
