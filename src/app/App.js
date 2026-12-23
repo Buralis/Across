@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -475,6 +475,19 @@ export class App {
                     });
                     if (new Set(choices.map((choice) => choice.id)).size !== choices.length) throw new Error("Choice IDs must be unique within a choice block.");
                     return { id: card.querySelector('[data-block-field="id"]').value.trim(), type, choices };
+                  }
+                  if (["condition","check","effect","jump","end"].includes(type)) {
+                    const block={id:card.querySelector('[data-block-field="id"]').value.trim(),type};
+                    const destination=(prefix)=>{const sceneId=card.querySelector('[data-block-field="'+prefix+'SceneId"]')?.value.trim();const blockId=card.querySelector('[data-block-field="'+prefix+'BlockId"]')?.value.trim();if(!sceneId&&!blockId)return null;if(!blockId)throw new Error("A destination block ID is required.");return {...(sceneId?{sceneId}:{}),blockId};};
+                    const readJson=(name,fallback,array=false)=>{const input=card.querySelector('[data-block-json="'+name+'"]');if(!input)return fallback;const value=JSON.parse(input.value||JSON.stringify(fallback));if(!value||typeof value!=="object"||(array?!Array.isArray(value):Array.isArray(value)))throw new Error(name+" has an invalid JSON type.");return value;};
+                    try {
+                      if(type==="condition"){const path=card.querySelector('[data-block-field="conditionPath"]').value.trim();const operator=card.querySelector('[data-block-field="conditionOperator"]').value;const raw=card.querySelector('[data-block-field="conditionValue"]').value.trim();if(!path)throw new Error("Condition path is required.");const condition={path,operator};if(!["hasFlag","notHasFlag"].includes(operator)){if(!raw)throw new Error("A comparison value is required.");condition.value=JSON.parse(raw);}block.condition=condition;block.trueNext=destination("true");block.falseNext=destination("false");if(!block.trueNext||!block.falseNext)throw new Error("Both condition destinations need a block ID.");}
+                      else if(type==="check"){const attributeId=card.querySelector('[data-block-field="attributeId"]').value.trim();const skillId=card.querySelector('[data-block-field="skillId"]').value.trim();const difficulty=Number(card.querySelector('[data-block-field="difficulty"]').value);if(!attributeId||!Number.isFinite(difficulty))throw new Error("A check needs an attribute and a numeric difficulty.");const check={attributeId,difficulty,modifiers:readJson("checkModifiers",[],true),successNext:destination("success"),failureNext:destination("failure")};if(skillId)check.skillId=skillId;const context=card.querySelector('[data-block-field="context"]').value.trim();if(context)check.context=context;if(!check.successNext||!check.failureNext)throw new Error("Both check destinations need a block ID.");block.check=check;}
+                      else if(type==="effect"){block.effects=readJson("effects",[],true);const source=card.querySelector('[data-block-json="effectSource"]');if(source?.value.trim())block.effectSource=readJson("effectSource",{});}
+                      else if(type==="jump"){block.destination=destination("destination");if(!block.destination)throw new Error("A jump destination block ID is required.");}
+                      else if(type==="end"){const message=card.querySelector('[data-block-field="message"]').value.trim();if(message)block.message=message;}
+                      const extra=card.querySelector("[data-block-extra]");if(extra){const values=JSON.parse(extra.value||"{}");if(!values||typeof values!=="object"||Array.isArray(values))throw new Error("Additional properties must be a JSON object.");Object.assign(block,values);}return block;
+                    } catch(error){throw new Error("Invalid "+type+" block "+(index+1)+": "+error.message);}
                   }
                   if (type !== "text" && type !== "media") {
                     const textarea = card.querySelector('textarea[name="sceneBlock"]');
