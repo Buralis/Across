@@ -474,6 +474,17 @@ export class Game {
         definition: { ...entry },
       }));
 
+    const activities = this.contentRegistry.getCollection("activities");
+    const references = {
+      characters: this.contentRegistry.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
+      locations: this.contentRegistry.getCollection("locations").map((entry) => ({ id: entry.id, label: entry.name || entry.id })),
+      scenes: this.contentRegistry.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id })),
+      activities: [
+        ...(activities?.mainActivities ?? []).map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "mainActivity" })),
+        ...(activities?.subActivities ?? []).map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "subActivity" })),
+      ],
+    };
+
     return {
       id: packId,
       manifest: { ...pack.manifest },
@@ -489,6 +500,7 @@ export class Game {
         ],
         quests: mapItems(this.packManager.getQuests(), (entry) => entry.title, (entry) => entry.description),
       },
+      references,
     };
   }
 

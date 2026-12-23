@@ -334,7 +334,7 @@ export class App {
             this.root.querySelector("[data-presence-add]")?.addEventListener("click", () => {
               this.root.querySelector("[data-presence-list]").insertAdjacentHTML("beforeend",
                 '<article class="scene-block-editor" data-npc-presence-entry><div class="scene-block-fields">' +
-                '<label><span>Location</span><select data-presence-location required><option value="">Select a location</option>' + (pack.categories.locations ?? []).map((item) => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.title || item.id) + ' · ' + escapeHtml(item.id) + '</option>').join("") + '</select></label>' +
+                '<label><span>Location</span><select data-presence-location required><option value="">Select a location</option>' + (pack.references?.locations ?? pack.categories.locations ?? []).map((item) => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.label || item.title || item.id) + ' · ' + escapeHtml(item.id) + '</option>').join("") + '</select></label>' +
                 '<label><span>Presence chance (%)</span><input data-presence-chance type="number" min="0" max="100" step="1" value="50" /></label>' +
                 '<label><span>Interaction availability</span><select data-presence-availability><option value="available">Available</option><option value="busy">Busy</option><option value="unavailable">Unavailable</option><option value="unknown">Unknown</option></select></label>' +
                 '<label><span>Activity label (optional)</span><input data-presence-label /></label>' +
@@ -425,9 +425,9 @@ export class App {
                 const list = this.root.querySelector('[data-quest-string-list="' + type + '"]');
                 const wrapper = document.createElement("div");
                 const items = type === "associatedNpcId"
-                  ? (pack.categories.characters ?? []).map((item) => ({ id: item.id, label: item.title || item.id }))
+                  ? (pack.references?.characters ?? pack.categories.characters ?? []).map((item) => ({ id: item.id, label: item.label || item.title || item.id }))
                   : type === "associatedLocation"
-                    ? (pack.categories.locations ?? []).map((item) => ({ id: item.id, label: item.title || item.id }))
+                    ? (pack.references?.locations ?? pack.categories.locations ?? []).map((item) => ({ id: item.id, label: item.label || item.title || item.id }))
                     : [];
                 wrapper.innerHTML = renderQuestStringEntryEditor(addTemplates[type], list.children.length, type, items);
                 list.append(wrapper.firstElementChild);

@@ -1,7 +1,8 @@
 import { escapeHtml } from "../components/escapeHtml.js";
 
 function getReferenceItems(pack, category) {
-  return (pack.categories?.[category] ?? []).map((item) => ({ id: item.id, label: item.title || item.subtitle || item.id }));
+  const referenceItems = pack.references?.[category] ?? pack.categories?.[category] ?? [];
+  return referenceItems.map((item) => ({ id: item.id, label: item.label || item.title || item.subtitle || item.id }));
 }
 
 function renderReferenceSelect(name, label, items, value, { optional = false, wildcard = false } = {}) {
@@ -306,8 +307,7 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
   const field = (name, label, value, type = "text") => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '" /></label>';
   const requirements = definition.requirements ?? {};
   const locationOptions = getReferenceItems(pack, "locations");
-  const activityItems = pack.categories?.activities ?? [];
-  const subActivityOptions = activityItems.filter((item) => item.contentType === "subActivity").map((item) => ({ id: item.id, label: item.title || item.id }));
+  const subActivityOptions = (pack.references?.activities ?? pack.categories?.activities ?? []).filter((item) => item.contentType === "subActivity").map((item) => ({ id: item.id, label: item.label || item.title || item.id }));
   const sceneOptions = getReferenceItems(pack, "scenes");
   const renderRequirements = () => '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h3>Requirements</h3><p>All configured requirements must be met.</p></div></div>' +
     '<div class="content-item-editor__grid"><label><span>Minimum money (optional)</span><input name="requirementMinimumMoney" type="number" min="0" step="1" value="' + escapeHtml(requirements.minimumMoney ?? "") + '" /></label></div>' +
