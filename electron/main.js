@@ -401,7 +401,7 @@ async function importPack() {
   try {
     for (const entry of entries) {
       const relativePath = entry.path.split("/").slice(1);
-      if (!relativePath.length || !relativePath.every((part) => /^[a-zA-Z0-9_.-]+$/.test(part) && part !== "." && part !== "..")) {
+      if (!relativePath.length || !relativePath.every((part) => /^[^<>:"|?*\\u0000-\\u001f]+$/u.test(part) && part !== "." && part !== "..")) {
         throw new Error("ZIP contains an invalid pack file path.");
       }
       const targetPath = join(extractedDirectory, ...relativePath);
