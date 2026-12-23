@@ -1022,7 +1022,7 @@ export class App {
                 });
 
                 const blockIds = new Set();
-                for (const [index, block] of definition.blocks.entries()) {
+                for (const [index, block] of advanced.blocks.entries()) {
                   if (!/^[a-z][a-z0-9_]*$/.test(block.id ?? "")) {
                     throw new Error("Scene block " + (index + 1) + " needs a valid ID (lowercase letters, numbers and underscores).");
                   }
@@ -1034,17 +1034,18 @@ export class App {
 
                 const validateLocalDestination = (destination, label) => {
                   if (!destination?.blockId) return;
-                  if (destination.sceneId && destination.sceneId !== definition.id) return;
+                  if (destination.sceneId && destination.sceneId !== String(data.get("id") || "").trim()) return;
                   if (!blockIds.has(destination.blockId)) {
                     throw new Error(label + ' points to missing block "' + destination.blockId + '".');
                   }
                 };
 
-                if (definition.startBlockId && !blockIds.has(definition.startBlockId)) {
+                const configuredStartBlockId = String(data.get("startBlockId") || "").trim();
+                if (configuredStartBlockId && !blockIds.has(configuredStartBlockId)) {
                   throw new Error("The starting block must reference a block in this scene.");
                 }
 
-                for (const [index, block] of definition.blocks.entries()) {
+                for (const [index, block] of advanced.blocks.entries()) {
                   const label = "Scene block " + (index + 1);
                   if (block.type === "condition") {
                     validateLocalDestination(block.trueNext, label + " true destination");
