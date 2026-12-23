@@ -361,8 +361,8 @@ export class Game {
         locations: mapItems(this.packManager.getLocations(), (entry) => entry.name, (entry) => entry.description),
         scenes: mapItems(this.packManager.getScenes(), (entry) => entry.title),
         activities: [
-          ...mapItems(this.packManager.getMainActivities(), (entry) => entry.name, () => "Main activity"),
-          ...mapItems(this.packManager.getSubActivities(), (entry) => entry.name, () => "Sub-activity"),
+          ...mapItems(this.packManager.getMainActivities(), (entry) => entry.name, () => "Main activity").map((item) => ({ ...item, contentType: "mainActivity" })),
+          ...mapItems(this.packManager.getSubActivities(), (entry) => entry.name, () => "Sub-activity").map((item) => ({ ...item, contentType: "subActivity" })),
         ],
         quests: mapItems(this.packManager.getQuests(), (entry) => entry.title),
       },

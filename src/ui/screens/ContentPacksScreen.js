@@ -100,7 +100,7 @@ export function renderContentPackBrowser(pack, category = "characters") {
   }).join("");
   const items = pack.categories[category] ?? [];
   const itemMarkup = items.length
-    ? items.map((item) => '<button type="button" class="content-pack-item content-pack-item--button" data-action="pack-edit-item" data-item-id="' + escapeHtml(item.id) + '"><div><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.subtitle || item.id) + '</p><small>' + escapeHtml(item.filename) + '</small></div><span class="content-pack-item__id">' + escapeHtml(item.id) + '</span></button>').join("")
+    ? items.map((item) => '<button type="button" class="content-pack-item content-pack-item--button" data-action="pack-edit-item" data-item-id="' + escapeHtml(item.id) + '" data-content-type="' + escapeHtml(item.contentType || "") + '"><div><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.subtitle || item.id) + '</p><small>' + escapeHtml(item.filename) + '</small></div><span class="content-pack-item__id">' + escapeHtml(item.id) + '</span></button>').join("")
     : '<p class="content-pack-empty">No ' + escapeHtml(CATEGORY_LABELS[category].toLowerCase()) + ' in this pack yet.</p>';
 
   return [
@@ -109,9 +109,9 @@ export function renderContentPackBrowser(pack, category = "characters") {
     '<section class="content-pack-browser">',
     '<nav class="content-pack-categories" aria-label="Content categories">' + categories + '</nav>',
     '<div class="content-pack-browser__content"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">PACK CONTENT</span><h2>' + escapeHtml(CATEGORY_LABELS[category]) + '</h2></div><span class="content-pack-count">' + items.length + '</span></div>',
-    category === "characters" ? '<button type="button" data-action="pack-new-item">+ Add character</button>' : category === "locations" ? '<button type="button" data-action="pack-new-item">+ Add location</button>' : category === "scenes" ? '<button type="button" data-action="pack-new-item">+ Add scene</button>' : "",
+    category === "characters" ? '<button type="button" data-action="pack-new-item">+ Add character</button>' : category === "locations" ? '<button type="button" data-action="pack-new-item">+ Add location</button>' : category === "scenes" ? '<button type="button" data-action="pack-new-item">+ Add scene</button>' : category === "activities" ? '<button type="button" data-action="pack-new-item">+ Add activity</button>' : "",
     itemMarkup,
-    ["characters", "locations", "scenes"].includes(category) ? '<p class="content-pack-browser__hint">Select an item to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>',
+    ["characters", "locations", "scenes", "activities"].includes(category) ? '<p class="content-pack-browser__hint">Select an item to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>',
     '</div></section></main>',
   ].join("");
 }
@@ -132,5 +132,31 @@ export function renderSceneEditor(pack, scene = null) {
     '</div><details class="content-item-editor__advanced" open><summary>Scene structure (JSON)</summary><p>Complete scene definition, including blocks, choices, conditions, checks and effects.</p><textarea name="advanced" rows="26" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (scene ? "Save changes" : "Create scene") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
+  ].join("");
+}
+
+
+export function renderActivityEditor(pack, activity = null, contentType = "mainActivity") {
+  const isMain = contentType === "mainActivity";
+  const definition = activity ? { ...activity } : {
+    id: "", name: "", description: "",
+    ...(isMain ? { locationId: "", subActivityIds: [], requirements: {} } : { durationMinutes: 30, moneyCost: 0, requirements: {}, effects: [] }),
+  };
+  delete definition.source;
+  const advanced = { ...definition };
+  for (const field of ["id", "name", "description"]) delete advanced[field];
+  const field = (name, label, value, type = "text") => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '" /></label>';
+  return [
+    '<main class="content-packs-screen">',
+    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to activities</button><div><span class="section-kicker">' + (activity ? "EDIT ACTIVITY" : "NEW ACTIVITY") + '</span><h1>' + (activity ? escapeHtml(activity.name || activity.id) : "Create an activity") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
+    '<form class="content-item-editor">',
+    !activity ? '<label><span>Activity type</span><select name="contentType"><option value="mainActivity"' + (isMain ? " selected" : "") + '>Main activity</option><option value="subActivity"' + (!isMain ? " selected" : "") + '>Sub-activity</option></select></label>' : '<p class="content-pack-browser__hint">' + (isMain ? "Main activity" : "Sub-activity") + '</p>',
+    '<div class="content-item-editor__grid">',
+    field("id", "Activity ID", definition.id),
+    field("name", "Name", definition.name),
+    '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description || "") + '</textarea></label>',
+    '<details class="content-item-editor__advanced" open><summary>Activity configuration (JSON)</summary><p>' + (isMain ? "Location, linked sub-activities and requirements." : "Duration, costs, rewards, requirements, scene, image and effects.") + '</p><textarea name="advanced" rows="24" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
+    '<div class="content-item-editor__actions"><button type="submit">' + (activity ? "Save changes" : "Create activity") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
+    '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>'
   ].join("");
 }

@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderNpcEditor, renderLocationEditor, renderSceneEditor } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor } from "../ui/screens/ContentPacksScreen.js";
 
 function formatCheckResult(result, includeTarget = true) {
   const outcome = result.outcome
@@ -271,12 +271,13 @@ export class App {
         const isNpc = category === "characters";
         const isLocation = category === "locations";
         const isScene = category === "scenes";
-        const editable = isNpc || isLocation || isScene;
-        const contentType = isNpc ? "npc" : isLocation ? "location" : "scene";
-        const collection = isNpc ? pack.categories.characters : isLocation ? pack.categories.locations : pack.categories.scenes;
+        const isActivity = category === "activities";
+        const editable = isNpc || isLocation || isScene || isActivity;
+        const contentType = isNpc ? "npc" : isLocation ? "location" : isScene ? "scene" : this.selectedPackContentType || "mainActivity";
+        const collection = isNpc ? pack.categories.characters : isLocation ? pack.categories.locations : isScene ? pack.categories.scenes : pack.categories.activities;
         if (editable && (this.selectedPackItemId !== null || this.packEditorMode === "create")) {
           const definition = collection.find((entry) => entry.id === this.selectedPackItemId)?.definition ?? null;
-          this.root.innerHTML = isNpc ? renderNpcEditor(pack, definition) : isLocation ? renderLocationEditor(pack, definition) : renderSceneEditor(pack, definition);
+          this.root.innerHTML = isNpc ? renderNpcEditor(pack, definition) : isLocation ? renderLocationEditor(pack, definition) : isScene ? renderSceneEditor(pack, definition) : renderActivityEditor(pack, definition, contentType);
           const backToList = () => {
             this.selectedPackItemId = null;
             this.packEditorMode = null;
@@ -319,15 +320,21 @@ export class App {
                   description: String(data.get("description") || "").trim(),
                 };
                 for (const field of ["name", "description"]) if (!definition[field]) throw new Error(field + " is required.");
-              } else {
+              } else if (isScene) {
                 definition = { ...advanced, id, title: String(data.get("title") || "").trim() };
                 if (!definition.title) throw new Error("Title is required.");
                 if (!Array.isArray(definition.blocks) || definition.blocks.length === 0) throw new Error("A scene must contain at least one block.");
+              } else {
+                definition = { ...advanced, id, name: String(data.get("name") || "").trim(), description: String(data.get("description") || "").trim() };
+                if (!definition.name || !definition.description) throw new Error("Name and description are required.");
+                const requestedType = String(data.get("contentType") || contentType);
+                if (requestedType !== contentType && this.packEditorMode === "edit") throw new Error("An activity type cannot be changed after creation.");
+                this.selectedPackContentType = requestedType;
               }
               await this.game.savePackContent(this.selectedPackId, contentType, definition);
               this.packEditorMode = null;
               this.selectedPackItemId = null;
-              this.notify((isNpc ? "Character" : isLocation ? "Location" : "Scene") + " saved. Restart Across before using updated pack content in a new game.", "success");
+              this.notify((isNpc ? "Character" : isLocation ? "Location" : isScene ? "Scene" : "Activity") + " saved. Restart Across before using updated pack content in a new game.", "success");
               this.renderContentPacksScreen();
             } catch (error) {
               message.hidden = false;
@@ -345,12 +352,14 @@ export class App {
         });
         this.root.querySelector('[data-action="pack-new-item"]')?.addEventListener("click", () => {
           this.selectedPackItemId = null;
+          this.selectedPackContentType = category === "activities" ? "mainActivity" : null;
           this.packEditorMode = "create";
           this.renderContentPacksScreen();
         });
         this.root.querySelectorAll('[data-action="pack-edit-item"]').forEach((button) => {
           button.addEventListener("click", () => {
             this.selectedPackItemId = button.dataset.itemId;
+            this.selectedPackContentType = button.dataset.contentType || null;
             this.packEditorMode = "edit";
             this.renderContentPacksScreen();
           });
