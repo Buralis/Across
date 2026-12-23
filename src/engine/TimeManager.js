@@ -1,4 +1,4 @@
-import timeConfiguration from "../data/time.json" with { type: "json" };
+import timeConfiguration from "../config/time.json" with { type: "json" };
 
 export class TimeManager {
   static PERIODS = ["Morning", "Day", "Evening", "Night"];
