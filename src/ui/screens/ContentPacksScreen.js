@@ -320,7 +320,7 @@ function modifierFields(effect) {
   return durationFields(effect, false)+'<div class="scene-effect-editor__modifier"><label><span>Stacking</span><select data-effect-field="stacking">'+["stack","refresh","replace","ignore"].map((id)=>'<option value="'+id+'"'+((effect.stacking??"stack")===id?' selected':'')+'>'+id+'</option>').join("")+'</select></label><label><span>Stacking key (optional)</span><input data-effect-field="stackingKey" value="'+escapeHtml(effect.stackingKey ?? "")+'" /></label></div>';
 }
 
-function renderCheckModifierEditor(modifier = {}, index = 0) {
+export function renderCheckModifierEditor(modifier = {}, index = 0) {
   return '<article class="scene-block-editor" data-check-modifier><div class="scene-block-editor__heading"><strong>Modifier ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-check-modifier-remove>Remove</button></div><div class="content-item-editor__grid"><label><span>Modifier ID</span><input data-check-modifier-field="id" value="' + escapeHtml(modifier.id ?? "") + '" placeholder="cover_bonus" /></label><label><span>Value</span><input data-check-modifier-field="value" type="number" step="any" value="' + escapeHtml(modifier.value ?? 0) + '" /></label></div></article>';
 }
 
