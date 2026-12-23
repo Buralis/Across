@@ -243,19 +243,44 @@ export function renderActivityEditor(pack, activity = null, contentType = "mainA
 }
 
 export function renderQuestEditor(pack, quest = null) {
-  const definition = quest ? { ...quest } : { id: "", title: "", description: "", category: "personal", priority: 1, startingConditions: [], allowAbandon: true, objectives: [], stages: [], completionConditions: [], failureConditions: [], rewards: [], consequences: [], associatedLocations: [], tags: [] };
+  const definition = quest ? { ...quest } : {
+    id: "", title: "", description: "", category: "personal", priority: 1,
+    allowAbandon: true, startingConditions: [], startTriggers: [], objectives: [],
+    stages: [], completionConditions: [], failureConditions: [], rewards: [],
+    consequences: [], associatedNpcIds: [], associatedLocations: [], tags: [],
+  };
   delete definition.source;
-  const advanced = { ...definition };
-  for (const field of ["id", "title", "description"]) delete advanced[field];
+  const fields = ["id","title","description","category","priority","allowAbandon","startStageId","deadline",
+    "startingConditions","startTriggers","objectives","stages","completionConditions","failureConditions",
+    "rewards","consequences","abandonConsequences","associatedNpcIds","associatedLocations","tags"];
+  const advanced = Object.fromEntries(Object.entries(definition).filter(([key]) => !fields.includes(key)));
+  const field = (name,label,value,type="text") => '<label><span>' + label + '</span><input name="' + name + '" type="' + type + '" value="' + escapeHtml(value ?? "") + '" /></label>';
+  const json = (name,label,value,fallback,array=false) => '<label><span>' + label + '</span><textarea name="' + name + '" rows="' + (array ? 8 : 4) + '" spellcheck="false">' + escapeHtml(JSON.stringify(value ?? fallback,null,2)) + '</textarea></label>';
   return [
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to quests</button><div><span class="section-kicker">' + (quest ? "EDIT QUEST" : "NEW QUEST") + '</span><h1>' + (quest ? escapeHtml(quest.title || quest.id) : "Create a quest") + '</h1><p>' + escapeHtml(pack.name) + '</p></div></header>',
     '<form class="content-item-editor"><div class="content-item-editor__grid">',
-    '<label><span>Quest ID</span><input name="id" type="text" value="' + escapeHtml(definition.id) + '" required /></label>',
-    '<label><span>Title</span><input name="title" type="text" value="' + escapeHtml(definition.title) + '" required /></label>',
+    field("id","Quest ID",definition.id), field("title","Title",definition.title),
+    field("category","Category",definition.category), field("priority","Priority",definition.priority,"number"),
     '</div><label><span>Description</span><textarea name="description" rows="3" required>' + escapeHtml(definition.description || "") + '</textarea></label>',
-    '<details class="content-item-editor__advanced" open><summary>Quest structure (JSON)</summary><p>Objectives, stages, starting and completion conditions, failure conditions, rewards, consequences, associated locations and tags.</p><textarea name="advanced" rows="28" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>',
+    '<div class="content-item-editor__grid">' + field("startStageId","Starting stage ID (optional)",definition.startStageId || "") + field("deadline","Deadline (JSON object, optional)",JSON.stringify(definition.deadline ?? {},null,2)) + '</div>',
+    '<label class="scene-block-checkbox"><input name="allowAbandon" type="checkbox"' + (definition.allowAbandon !== false ? " checked" : "") + ' /> Player can abandon this quest</label>',
+    '<details class="content-item-editor__advanced" open><summary>Quest progression</summary><p>Objectives and stages define the quest progression. Each field accepts its corresponding JSON array.</p>',
+    json("objectives","Objectives (JSON array)",definition.objectives,[],true),
+    json("stages","Stages (JSON array)",definition.stages,[],true),
+    json("startingConditions","Starting conditions (JSON array)",definition.startingConditions,[],true),
+    json("startTriggers","Start triggers (JSON array)",definition.startTriggers,[],true),
+    json("completionConditions","Completion conditions (JSON array)",definition.completionConditions,[],true),
+    json("failureConditions","Failure conditions (JSON array)",definition.failureConditions,[],true),
+    '</details><details class="content-item-editor__advanced"><summary>Rewards, consequences and links</summary>',
+    json("rewards","Rewards (JSON array)",definition.rewards,[],true),
+    json("consequences","Completion consequences (JSON array)",definition.consequences,[],true),
+    json("abandonConsequences","Abandonment consequences (JSON array)",definition.abandonConsequences,[],true),
+    json("associatedNpcIds","Associated NPC IDs (JSON array)",definition.associatedNpcIds,[],true),
+    json("associatedLocations","Associated location IDs (JSON array)",definition.associatedLocations,[],true),
+    json("tags","Tags (JSON array)",definition.tags,[],true),
+    '</details><details class="content-item-editor__advanced"><summary>Additional properties (JSON)</summary><textarea name="advanced" rows="10" spellcheck="false">' + escapeHtml(JSON.stringify(advanced,null,2)) + '</textarea></details>',
     '<div class="content-item-editor__actions"><button type="submit">' + (quest ? "Save changes" : "Create quest") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
-    '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>'
+    '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
   ].join("");
 }

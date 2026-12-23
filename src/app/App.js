@@ -618,7 +618,31 @@ export class App {
               } else {
                 definition = { ...advanced, id, title: String(data.get("title") || "").trim(), description: String(data.get("description") || "").trim() };
                 if (!definition.title || !definition.description) throw new Error("Title and description are required.");
-                if (!Array.isArray(definition.objectives) || !Array.isArray(definition.stages)) throw new Error("Quest objectives and stages must be arrays.");
+                const questArrays = ["objectives","stages","startingConditions","startTriggers","completionConditions","failureConditions","rewards","consequences","abandonConsequences","associatedNpcIds","associatedLocations","tags"];
+                for (const key of questArrays) {
+                  let value;
+                  try { value = JSON.parse(String(data.get(key) || "[]")); }
+                  catch (error) { throw new Error("Invalid " + key + " JSON: " + error.message); }
+                  if (!Array.isArray(value)) throw new Error(key + " must be a JSON array.");
+                  definition[key] = value;
+                }
+                const category = String(data.get("category") || "").trim();
+                const priority = Number(data.get("priority"));
+                if (!category || !Number.isFinite(priority)) throw new Error("A quest category and numeric priority are required.");
+                definition.category = category;
+                definition.priority = priority;
+                definition.allowAbandon = data.get("allowAbandon") === "on";
+                const startStageId = String(data.get("startStageId") || "").trim();
+                if (startStageId) definition.startStageId = startStageId; else delete definition.startStageId;
+                const deadlineText = String(data.get("deadline") || "").trim();
+                if (deadlineText) {
+                  let deadline;
+                  try { deadline = JSON.parse(deadlineText); }
+                  catch (error) { throw new Error("Invalid deadline JSON: " + error.message); }
+                  if (!deadline || typeof deadline !== "object" || Array.isArray(deadline)) throw new Error("Deadline must be a JSON object.");
+                  if (Object.keys(deadline).length) definition.deadline = deadline; else delete definition.deadline;
+                } else delete definition.deadline;
+                if (!definition.objectives.length || !definition.stages.length) throw new Error("A quest needs at least one objective and one stage.");
               }
               await this.game.savePackContent(this.selectedPackId, isActivity ? this.selectedPackContentType : contentType, definition);
               this.packEditorMode = null;
