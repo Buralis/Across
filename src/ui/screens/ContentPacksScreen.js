@@ -350,9 +350,21 @@ export function renderSceneEditor(pack, scene = null) {
   const interaction = definition.interaction ?? {};
   const npcOptions = getReferenceItems(pack, "characters");
   const currentSceneId = definition.id || "__current_scene__";
-  const sceneReferences = (pack.references?.scenes ?? []).map((entry) => ({ ...entry, blocks: entry.blocks ?? [] }));
+  const sceneReferencesById = new Map();
+  for (const entry of pack.references?.scenes ?? []) {
+    if (entry?.id) sceneReferencesById.set(entry.id, { ...entry, blocks: entry.blocks ?? [] });
+  }
+  for (const item of pack.categories?.scenes ?? []) {
+    const referencedScene = item.definition ?? item;
+    if (!referencedScene?.id) continue;
+    sceneReferencesById.set(referencedScene.id, {
+      id: referencedScene.id,
+      label: item.title || referencedScene.title || referencedScene.id,
+      blocks: (referencedScene.blocks ?? []).map((block) => ({ id: block.id })),
+    });
+  }
   const currentScene = { id: currentSceneId, label: "Current scene", blocks: blocks.map((block) => ({ id: block.id })) };
-  const sceneOptions = { ...(pack.editorOptions ?? {}), currentSceneId, scenes: [...sceneReferences.filter((entry) => entry.id !== currentSceneId), currentScene] };
+  const sceneOptions = { ...(pack.editorOptions ?? {}), currentSceneId, scenes: [...sceneReferencesById.values()].filter((entry) => entry.id !== currentSceneId).concat(currentScene) };
   const blockCards = blocks.map((block,index)=>renderSceneBlockEditor(block,index,blocks.length,sceneOptions)).join("");
   const startBlockOptions = '<option value="">First block (default)</option>' +
     (definition.startBlockId && !blocks.some((block) => block.id === definition.startBlockId)
