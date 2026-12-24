@@ -903,7 +903,6 @@ export class ContentRegistry {
       }
       const referenceCollections = {
         npcId: { ids: npcIds, label: "NPC", allowWildcard: true },
-        sceneId: { ids: sceneIds, label: "scene", allowWildcard: false },
         locationId: { ids: locationIds, label: "location", allowWildcard: false },
       };
       for (const [path, value] of Object.entries(match)) {
