@@ -27,17 +27,18 @@ function renderSceneBlock(view) {
         <span class="scene-kicker">YOUR RESPONSE</span>
         <h2 id="scene-choice-heading">What do you do?</h2>
         <div class="scene-choices__list">
-          ${choices.map((choice) => `
-            <div class="scene-choice">
-              <button type="button" class="scene-choice__button"
-                data-scene-choice="${escapeHtml(choice.id)}"
-                ${choice.available ? "" : "disabled"}>
-                <span>${escapeHtml(choice.text)}</span>
-                <span class="scene-choice__arrow" aria-hidden="true">→</span>
-              </button>
-              ${choice.available ? "" : `<p class="scene-choice__reason">${escapeHtml(choice.unavailableReason)}</p>`}
-            </div>
-          `).join("")}
+          ${choices.map((choice) => {
+            const label = choice.text ?? choice.label ?? choice.title ?? choice.id ?? "Continue";
+            return `
+              <div class="scene-choice">
+                <button type="button" class="scene-choice__button"
+                  data-scene-choice="${escapeHtml(choice.id)}">
+                  <span>${escapeHtml(label)}</span>
+                  <span class="scene-choice__arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+            `;
+          }).join("")}
         </div>
       </section>
     `;
