@@ -263,6 +263,19 @@ export class ContentRegistry {
     return new Set(rules.metrics.map((metric) => metric.id));
   }
 
+  validateEffectReferences(effects, label, npcIds = new Set(this.getCollection("npcs").map((npc) => npc.id))) {
+    for (const effect of effects) {
+      if (
+        ["relationship", "relationship_modifier"].includes(effect?.type) &&
+        !npcIds.has(effect.target?.characterId)
+      ) {
+        throw new Error(
+          `${label} references an unknown NPC "${effect.target?.characterId ?? ""}".`,
+        );
+      }
+    }
+  }
+
   validateSceneEffects(effects, blockId) {
     if (!Array.isArray(effects)) {
       throw new Error(`Block "${blockId}" effects must be an array.`);
@@ -286,6 +299,7 @@ export class ContentRegistry {
         );
       }
     }
+    this.validateEffectReferences(effects, `Block "${blockId}"`);
   }
 
   validateCheckDefinition(check, blockId) {
@@ -854,7 +868,7 @@ export class ContentRegistry {
           this.getCollection("influences"),
         );
         if (
-          effect.type === "relationship" &&
+          ["relationship", "relationship_modifier"].includes(effect.type) &&
           !npcIds.has(effect.target.characterId)
         ) {
           throw new Error(
@@ -1583,6 +1597,10 @@ export class ContentRegistry {
             this.getCollection("influences"),
           );
         }
+        this.validateEffectReferences(
+          subActivity.effects,
+          `Sub-activity "${subActivity.id}"`,
+        );
         validSubActivities.push(subActivity);
       } catch (error) {
         subActivityErrors.push({
