@@ -1544,8 +1544,13 @@ export class App {
                         try {
                           const value = JSON.parse(input.value || (name === "conditions" || name === "revealWhen" ? "[]" : "{}"));
                           const arrayFields = ["conditions","revealWhen"];
+                          if (value === null && ["recordDecision","setVariable"].includes(name)) {
+                            delete entry[name];
+                            continue;
+                          }
                           if (!value || typeof value !== "object" || (arrayFields.includes(name) ? !Array.isArray(value) : Array.isArray(value))) throw new Error("Invalid JSON type.");
                           if (Object.keys(value).length || Array.isArray(value)) entry[name] = value;
+                          else if (["recordDecision","setVariable"].includes(name)) delete entry[name];
                         } catch (error) { throw new Error("Invalid " + name + " JSON in " + type + " " + (index + 1) + ": " + error.message); }
                       }
                       if (type === "objective" && entry.type === "event" && !entry.eventType) throw new Error("Event objective " + (index + 1) + " needs an event type.");
