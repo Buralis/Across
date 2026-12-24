@@ -71,10 +71,7 @@ export class SceneManager {
       throw new Error("The active scene points to missing content.");
     }
 
-    const choices =
-      block.type === "choice"
-        ? block.choices.map((choice) => ({ ...choice, available: true, unavailableReason: "" }))
-        : [];
+    const choices = block.type === "choice" ? block.choices : [];
     return {
       ...session,
       scene,

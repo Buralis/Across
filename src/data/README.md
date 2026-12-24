@@ -92,14 +92,13 @@ there is no match; the UI also replaces an unavailable image with its local
 placeholder.
 
 The `activity_stay_home` activity includes a `Practice Observation` test
-interaction that launches `scene_d100_check_demo`. It demonstrates a reusable
-check choice in a scene and returns to the activity after either branch.
+interaction that launches `scene_d100_check_demo`. It demonstrates a dedicated
+D100 check block in a scene and returns to the activity after either branch.
 
 ## Scenes
 
 `scenes/` contains one JSON file per scene. Each file contains one scene object, and its filename should match the scene `id` (for example, `scene_shower_routine.json`). `ContentRegistry` discovers these files automatically. Each scene has a unique `id`, a non-empty
-`blocks` array, an optional `title`, an optional `startBlockId`, and an optional
-`unavailableChoiceBehavior` (`disable` by default, or `hide`).
+`blocks` array, an optional `title`, and an optional `startBlockId`.
 
 A scene may also define an `interaction` object to make it available from an NPC profile. It uses `npcId` (an NPC ID or `*`), optional `title`, optional `repeatable`, optional `availableWhen` conditions, and optional scalar `initialVariables`. The content editor exposes these conditions and variables as structured entries; variables support text, number, and boolean values.
 
@@ -109,16 +108,17 @@ Every block has a unique `id` within its scene and a `type`:
   `player`, or a custom speaker label). Portraits and expressions are controlled
   by media blocks rather than text-block metadata.
 - `media`: use `mediaType: "image"` or `"video"` with a required local `src` under `public/assets/scenes/`. Images may define `alt`; videos may define boolean `autoplay` and `controls`. A media block with `action: "hide"` clears the current media. Media remains visible across subsequent text and choice blocks until another media block changes or hides it.
-- `choice`: non-empty `choices`. Each choice contains only a unique `id`, `text`, and `destination`. Choices do not contain conditions, checks, or effects; use dedicated `condition`, `check`, and `effect` blocks instead.
+- `choice`: non-empty `choices`. Each choice contains only a unique `id`, `text`, and `destination`. A choice only routes to another block in the same scene; it never runs conditions, checks, or effects. Use dedicated `condition`, `check`, and `effect` blocks instead.
 - `condition`: a `condition`, `trueNext`, and `falseNext` destination.
 - `jump`: a `destination`.
 
-Destinations use `{ "blockId": "..." }` for a block in the current scene or
-`{ "sceneId": "...", "blockId": "..." }` to navigate across scenes. Omitting
-`blockId` uses the destination scene's start block. Ordinary text, image, and
-video blocks continue in array order unless they specify `next`. A `next` value
-of `null` explicitly ends the scene; this is useful for independent branch
-outcomes.
+Choice, condition, check, and ordinary block `next` destinations use
+`{ "blockId": "..." }` and must reference a block in the current scene. Only a
+`jump` block may launch another scene, using `{ "sceneId": "..." }`; it always
+starts that scene at its configured entry block and cannot target an internal
+block. Ordinary text and media blocks continue in array order unless they
+specify `next`. A `next` value of `null` explicitly ends the scene; this is
+useful for independent branch outcomes.
 
 Conditions use a controlled `path`, `operator`, and (except for flag checks)
 `value`. Supported operators are `eq`, `ne`, `gt`, `gte`, `lt`, `lte`,
@@ -126,12 +126,13 @@ Conditions use a controlled `path`, `operator`, and (except for flag checks)
 `player.attributes.intelligence`, `money`, `storyFlags`, `location`, and
 `time.periodName`; arbitrary JavaScript is never evaluated.
 
-Choice effects use the same `EffectManager` schema as activities. Choices may
-also use `sceneVariable` with `key` and a scalar `value` to update the current
-scene session. A choice can run a D100 check by specifying `check` with
-`attributeId`, optional `skillId`, `difficulty`, optional contextual
-`modifiers`, and `successNext`/`failureNext` destinations. The roll result is
-presented to the player before the selected branch continues.
+Effects are represented by dedicated `effect` blocks and use the same
+`EffectManager` schema as activities. They may also use `sceneVariable` with
+`key` and a scalar `value` to update the current scene session. D100 checks are
+represented by dedicated `check` blocks with `attributeId`, optional
+`skillId`, `difficulty`, optional contextual `modifiers`, and
+`successNext`/`failureNext` destinations. The roll result is presented to
+the player before the selected branch continues.
 
 ## D100 Rules
 

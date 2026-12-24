@@ -56,14 +56,7 @@ export class ContentRegistry {
     ]);
 
     for (const scene of sceneEntries) {
-      if (
-        !Array.isArray(scene.blocks) ||
-        scene.blocks.length === 0 ||
-        (scene.unavailableChoiceBehavior !== undefined &&
-          !["hide", "disable"].includes(
-            scene.unavailableChoiceBehavior,
-          ))
-      ) {
+      if (!Array.isArray(scene.blocks) || scene.blocks.length === 0) {
         throw new Error(`Scene "${scene.id}" has invalid scene metadata.`);
       }
       if (scene.interaction !== undefined) {
