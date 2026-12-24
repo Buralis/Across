@@ -1,3 +1,7 @@
+function matchesContentFilename(filename, id) {
+  return typeof filename === "string" && filename === id + ".json";
+}
+
 
 function parseVersion(version) {
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
@@ -178,7 +182,7 @@ export class PackManager {
           const files = await this.storage.listLocations(pack.directory);
           for (const file of files) {
             const location = file.location;
-            if (file.error || !location || typeof location !== "object" || Array.isArray(location) || typeof location.id !== "string" || !/^[a-z][a-z0-9_]*$/.test(location.id) || typeof location.name !== "string" || !location.name.trim() || typeof location.description !== "string" || !location.description.trim()) {
+            if (file.error || !location || typeof location !== "object" || Array.isArray(location) || typeof location.id !== "string" || !/^[a-z][a-z0-9_]*$/.test(location.id) || typeof location.name !== "string" || !location.name.trim() || typeof location.description !== "string" || !location.description.trim() || !matchesContentFilename(file.filename, location.id)) {
               pack.errors.push(`Location file "${file.filename}": Invalid location definition.`);
               continue;
             }
@@ -211,7 +215,8 @@ export class PackManager {
                   typeof npc[field] === "string" && npc[field].trim()
               ) ||
               !Number.isInteger(npc.age) ||
-              npc.age < 1
+              npc.age < 1 ||
+              !matchesContentFilename(file.filename, npc.id)
             ) {
               pack.errors.push(
                 `NPC file "${file.filename}": Invalid or incomplete NPC definition.`
@@ -248,7 +253,8 @@ export class PackManager {
               typeof scene !== "object" ||
               Array.isArray(scene) ||
               typeof scene.id !== "string" ||
-              !/^[a-z][a-z0-9_]*$/.test(scene.id)
+              !/^[a-z][a-z0-9_]*$/.test(scene.id) ||
+              !matchesContentFilename(file.filename, scene.id)
             ) {
               pack.errors.push(
                 `Scene file "${file.filename}": Invalid scene definition.`
@@ -287,7 +293,8 @@ export class PackManager {
                 typeof definition !== "object" ||
                 Array.isArray(definition) ||
                 typeof definition.id !== "string" ||
-                !/^[a-z][a-z0-9_]*$/.test(definition.id)
+                !/^[a-z][a-z0-9_]*$/.test(definition.id) ||
+                !matchesContentFilename(file.filename, definition.id)
               ) {
                 pack.errors.push(
                   `${label} file "${file.filename}": Invalid ${label} definition.`

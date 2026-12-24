@@ -6,11 +6,11 @@ Game content is stored as JSON and loaded by `ContentRegistry`.
 
 ## Locations
 
-`locations/` contains one JSON file per location. Each file has a stable English `id`, player-facing `name`, and `description`; its filename should match the ID. Game state stores the location ID, and the UI resolves its display text through the registry. Content packs can add locations using the same folder and file structure.
+`locations/` contains one JSON file per location. The filename must match the location ID (for example, `location_apartment.json`); content-pack loading rejects mismatches. Each file has a stable English `id`, player-facing `name`, and `description`; its filename should match the ID. Game state stores the location ID, and the UI resolves its display text through the registry. Content packs can add locations using the same folder and file structure.
 
 ## Activities
 
-`activities/main/` contains one JSON file per main activity, and `activities/sub/` contains one JSON file per sub-activity. Each file contains one activity object. The filename should match its stable `id` (for example, `activity_stay_home.json`). `ContentRegistry` discovers these files automatically; adding an activity does not require editing the registry.
+`activities/main/` contains one JSON file per main activity, and `activities/sub/` contains one JSON file per sub-activity. Each file contains one activity object. The filename must match its stable `id` (for example, `activity_stay_home.json`). Content-pack loading rejects files whose names do not match their IDs. `ContentRegistry` discovers these files automatically; adding an activity does not require editing the registry.
 
 A main activity has an `id`, `name`, `description`, `locationId`,
 `subActivityIds`, optional `requirements`, and optional `availability`.
@@ -97,7 +97,7 @@ D100 check block in a scene and returns to the activity after either branch.
 
 ## Scenes
 
-`scenes/` contains one JSON file per scene. Each file contains one scene object, and its filename should match the scene `id` (for example, `scene_shower_routine.json`). `ContentRegistry` discovers these files automatically. Each scene has a unique `id`, a non-empty
+`scenes/` contains one JSON file per scene. Each file contains one scene object, and its filename must match the scene `id` (for example, `scene_shower_routine.json`). Content-pack loading rejects files whose names do not match their IDs. `ContentRegistry` discovers these files automatically. Each scene has a unique `id`, a non-empty
 `blocks` array, an optional `title`, and an optional `startBlockId`.
 
 A scene may also define an `interaction` object to make it available from an NPC profile. It uses `npcId` (an NPC ID or `*`), optional `title`, optional `repeatable`, optional `availableWhen` conditions, and optional scalar `initialVariables`. The content editor exposes these conditions and variables as structured entries; variables support text, number, and boolean values.
@@ -149,7 +149,7 @@ its random source can be injected for deterministic tests.
 
 ## NPCs and relationships
 
-`npcs/` contains one JSON file per NPC. Each file contains one static NPC definition, and its filename should match the NPC `id` (for example, `npc_maya_chen.json`). `ContentRegistry` discovers these files automatically. Each definition has identity and
+`npcs/` contains one JSON file per NPC. Each file contains one static NPC definition, and its filename must match the NPC `id` (for example, `npc_maya_chen.json`). Content-pack loading rejects files whose names do not match their IDs. `ContentRegistry` discovers these files automatically. Each definition has identity and
 occupation data, a residence location, independent personality traits, optional
 initial attributes and skills, initial relationship values and statuses, and
 tags. `workplaceId` is optional. `src/config/relationshipRules.json` configures the
