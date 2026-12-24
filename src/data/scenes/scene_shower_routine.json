@@ -2,7 +2,6 @@
   "id": "scene_shower_routine",
   "title": "A Quiet Morning",
   "startBlockId": "shower_intro",
-  "unavailableChoiceBehavior": "disable",
   "blocks": [
     {
       "id": "shower_intro",
@@ -18,37 +17,15 @@
           "id": "shower_relax",
           "text": "Take a moment and enjoy the warmth.",
           "destination": {
-            "blockId": "shower_finish"
-          },
-          "effects": [
-            {
-              "type": "stat",
-              "target": "mood",
-              "value": 1,
-              "duration": {
-                "type": "instant"
-              }
-            },
-            {
-              "type": "sceneVariable",
-              "key": "showerApproach",
-              "value": "relaxed"
-            }
-          ]
+            "blockId": "shower_relax_effect"
+          }
         },
         {
           "id": "shower_hurry",
           "text": "Keep it brief and get ready.",
           "destination": {
-            "blockId": "shower_finish"
-          },
-          "effects": [
-            {
-              "type": "sceneVariable",
-              "key": "showerApproach",
-              "value": "brief"
-            }
-          ]
+            "blockId": "shower_hurry_effect"
+          }
         }
       ]
     },
@@ -56,6 +33,50 @@
       "id": "shower_finish",
       "type": "text",
       "content": "You dry off and feel a little more prepared to face the day."
+    },
+    {
+      "id": "shower_relax_effect",
+      "type": "effect",
+      "effects": [
+        {
+          "type": "stat",
+          "target": "mood",
+          "value": 1,
+          "duration": {
+            "type": "instant"
+          }
+        },
+        {
+          "type": "scene_variable",
+          "key": "showerApproach",
+          "value": "relaxed"
+        }
+      ]
+    },
+    {
+      "id": "shower_relax_continue",
+      "type": "jump",
+      "destination": {
+        "blockId": "shower_finish"
+      }
+    },
+    {
+      "id": "shower_hurry_effect",
+      "type": "effect",
+      "effects": [
+        {
+          "type": "scene_variable",
+          "key": "showerApproach",
+          "value": "brief"
+        }
+      ]
+    },
+    {
+      "id": "shower_hurry_continue",
+      "type": "jump",
+      "destination": {
+        "blockId": "shower_finish"
+      }
     }
   ]
 }

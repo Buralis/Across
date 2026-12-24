@@ -109,8 +109,7 @@ Every block has a unique `id` within its scene and a `type`:
   `player`, or a custom speaker label). Portraits and expressions are controlled
   by media blocks rather than text-block metadata.
 - `media`: use `mediaType: "image"` or `"video"` with a required local `src` under `public/assets/scenes/`. Images may define `alt`; videos may define boolean `autoplay` and `controls`. A media block with `action: "hide"` clears the current media. Media remains visible across subsequent text and choice blocks until another media block changes or hides it.
-- `choice`: non-empty `choices`. Each choice has a unique `id`, `text`, and
-  `destination`; optional `requirements`, `effects`, and `unavailableReason`.
+- `choice`: non-empty `choices`. Each choice contains only a unique `id`, `text`, and `destination`. Choices do not contain conditions, checks, or effects; use dedicated `condition`, `check`, and `effect` blocks instead.
 - `condition`: a `condition`, `trueNext`, and `falseNext` destination.
 - `jump`: a `destination`.
 

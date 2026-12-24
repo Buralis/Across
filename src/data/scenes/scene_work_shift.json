@@ -2,7 +2,6 @@
   "id": "scene_work_shift",
   "title": "A Day at the Station",
   "startBlockId": "work_arrival_media",
-  "unavailableChoiceBehavior": "disable",
   "blocks": [
     {
       "id": "work_arrival_media",
@@ -31,29 +30,15 @@
           "id": "work_start_paperwork",
           "text": "Start with the paperwork.",
           "destination": {
-            "blockId": "work_paperwork"
-          },
-          "effects": [
-            {
-              "type": "sceneVariable",
-              "key": "workApproach",
-              "value": "paperwork"
-            }
-          ]
+            "blockId": "work_start_paperwork_effect"
+          }
         },
         {
           "id": "work_check_briefing",
           "text": "Check the latest briefing first.",
           "destination": {
-            "blockId": "work_briefing"
-          },
-          "effects": [
-            {
-              "type": "sceneVariable",
-              "key": "workApproach",
-              "value": "briefing"
-            }
-          ]
+            "blockId": "work_check_briefing_effect"
+          }
         }
       ]
     },
@@ -79,6 +64,42 @@
       "type": "text",
       "speaker": "Narration",
       "content": "You settle into your duties. There's plenty to do, and the rest of the shift is waiting for you."
+    },
+    {
+      "id": "work_start_paperwork_effect",
+      "type": "effect",
+      "effects": [
+        {
+          "type": "scene_variable",
+          "key": "workApproach",
+          "value": "paperwork"
+        }
+      ]
+    },
+    {
+      "id": "work_start_paperwork_continue",
+      "type": "jump",
+      "destination": {
+        "blockId": "work_paperwork"
+      }
+    },
+    {
+      "id": "work_check_briefing_effect",
+      "type": "effect",
+      "effects": [
+        {
+          "type": "scene_variable",
+          "key": "workApproach",
+          "value": "briefing"
+        }
+      ]
+    },
+    {
+      "id": "work_check_briefing_continue",
+      "type": "jump",
+      "destination": {
+        "blockId": "work_briefing"
+      }
     }
   ]
 }

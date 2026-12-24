@@ -831,36 +831,6 @@ export class App {
                 });
                 return;
               }
-              const responseCard = button.closest("[data-scene-choice-editor]");
-              if (button.hasAttribute("data-choice-effect-add") && responseCard) {
-                const list = responseCard.querySelector("[data-choice-effect-list]");
-                const wrapper = document.createElement("div");
-                const options = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories.characters ?? [] };
-                wrapper.innerHTML = renderSceneEffectEditor({ type: "money", target: "money", value: 0 }, list.querySelectorAll("[data-scene-effect]").length, options);
-                list.append(wrapper.firstElementChild);
-                return;
-              }
-              if (button.hasAttribute("data-choice-condition-add") && responseCard) {
-                const list = responseCard.querySelector("[data-choice-condition-list]");
-                const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 5 }, list.children.length, "startingCondition");
-                const condition = wrapper.firstElementChild.querySelector("[data-quest-condition]");
-                const article = document.createElement("article");
-                article.className = "scene-block-editor";
-                article.innerHTML = '<div class="scene-block-editor__heading"><strong>Requirement ' + (list.children.length + 1) + '</strong><button type="button" class="button-secondary" data-choice-condition-remove>Remove</button></div>';
-                article.append(condition);
-                list.append(article);
-                return;
-              }
-              if (button.hasAttribute("data-choice-condition-remove") && responseCard) {
-                const list = responseCard.querySelector("[data-choice-condition-list]");
-                button.closest(".scene-block-editor").remove();
-                list.querySelectorAll(":scope > .scene-block-editor").forEach((item, index) => {
-                  const heading = item.querySelector("strong");
-                  if (heading) heading.textContent = "Requirement " + (index + 1);
-                });
-                return;
-              }
               if (button.hasAttribute("data-choice-add") && choiceCard) {
                 const list = choiceCard.querySelector(".scene-choice-editor");
                 const wrapper = document.createElement("div");
@@ -985,70 +955,16 @@ export class App {
                   const type = card.dataset.blockType;
                   if (type === "choice") {
                     const choices = [...card.querySelectorAll("[data-scene-choice-editor]")].map((entry, choiceIndex) => {
-                      const choice = {};
-                      const requirements = [...entry.querySelectorAll("[data-choice-condition-list] > .scene-block-editor [data-quest-condition]")].map((condition, conditionIndex) => parseQuestConditionCard(condition, conditionIndex));
-                      if (requirements.length) choice.requirements = requirements;
-                      const choiceEffects = [...entry.querySelectorAll("[data-choice-effect-list] [data-scene-effect]")].map((effect, effectIndex) => parseQuestEffectCard(effect, effectIndex));
-                      if (choiceEffects.length) choice.effects = choiceEffects;
+                      const id = entry.querySelector('[data-choice-field="id"]').value.trim();
+                      const text = entry.querySelector('[data-choice-field="text"]').value.trim();
                       const destinationRaw = entry.querySelector('[data-choice-destination="destination"]')?.value ?? "";
-                      if (destinationRaw) choice.destination = JSON.parse(destinationRaw);
-                      entry.querySelectorAll("[data-choice-field]").forEach((input) => {
-                        const key = input.dataset.choiceField;
-                        if (input.type === "checkbox") {
-                          if (input.checked) choice[key] = true;
-                        } else if (input.tagName === "TEXTAREA") {
-                          try {
-                            if (!input.value.trim() && (key === "check" || key === "effectSource")) return;
-                            const value = JSON.parse(input.value || "{}");
-                            if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Expected a JSON object.");
-                            choice[key] = value;
-                          } catch (error) {
-                            throw new Error("Invalid " + key + " JSON in response " + (choiceIndex + 1) + ": " + error.message);
-                          }
-                        } else if (input.value.trim() !== "") choice[key] = input.value.trim();
-                      });
-                      if (entry.querySelector("[data-choice-check-enabled]")?.checked) {
-                        const readCheckField = (name) => entry.querySelector('[data-choice-check-field="' + name + '"]').value.trim();
-                        const attributeId = readCheckField("attributeId");
-                        const difficultyText = readCheckField("difficulty");
-                        const difficulty = Number(difficultyText);
-                        const readDestination = (prefix) => {
-                          const raw = entry.querySelector('[data-choice-check-destination="' + prefix + '"]')?.value ?? "";
-                          if (!raw) throw new Error("Both D100 outcomes need a destination.");
-                          const destination = JSON.parse(raw);
-                          if (!destination?.blockId) throw new Error("Both D100 outcomes need a destination block ID.");
-                          return destination;
-                        };
-                        if (!(pack.editorOptions?.attributes ?? []).some((item) => item.id === attributeId)) throw new Error("The D100 check needs a configured attribute.");
-                        if (difficultyText === "" || !Number.isFinite(difficulty)) throw new Error("The D100 check needs a numeric difficulty.");
-                        const modifiers = [...entry.querySelectorAll("[data-check-modifier]")].map((modifier,index) => {
-                          const id = modifier.querySelector('[data-check-modifier-field="id"]').value.trim();
-                          const raw = modifier.querySelector('[data-check-modifier-field="value"]').value;
-                          const value = Number(raw);
-                          if (!id || raw === "" || !Number.isFinite(value)) throw new Error("Situational modifier " + (index + 1) + " needs an ID and a numeric value.");
-                          return { id, value };
-                        });
-                        const skillId = readCheckField("skillId");
-                        const context = readCheckField("context");
-                        choice.check = {
-                          attributeId, difficulty, modifiers,
-                          successNext: readDestination("success"),
-                          failureNext: readDestination("failure"),
-                          ...(skillId ? { skillId } : {}),
-                          ...(context ? { context } : {}),
-                        };
-                      }
-                      try {
-                        const values = JSON.parse(entry.querySelector("[data-choice-extra]").value || "{}");
-                        if (!values || typeof values !== "object" || Array.isArray(values)) throw new Error("Additional properties must be a JSON object.");
-                        Object.assign(choice, values);
-                      } catch (error) {
-                        throw new Error("Invalid additional properties in response " + (choiceIndex + 1) + ": " + error.message);
-                      }
-                      if (!choice.id || !choice.text) throw new Error("Response " + (choiceIndex + 1) + " needs an ID and button text.");
-                      if (!choice.destination && !choice.check) throw new Error("Response " + (choiceIndex + 1) + " needs a destination or a D100 check.");
-                      return choice;
+                      if (!id || !text) throw new Error("Choice " + (choiceIndex + 1) + " needs an ID and button text.");
+                      if (!destinationRaw) throw new Error("Choice " + (choiceIndex + 1) + " needs a destination block.");
+                      const destination = JSON.parse(destinationRaw);
+                      if (!destination?.blockId) throw new Error("Choice " + (choiceIndex + 1) + " needs a destination block ID.");
+                      return { id, text, destination };
                     });
+                    if (!choices.length) throw new Error("A choice block needs at least one choice.");
                     if (new Set(choices.map((choice) => choice.id)).size !== choices.length) throw new Error("Choice IDs must be unique within a choice block.");
                     return { id: card.querySelector('[data-block-field="id"]').value.trim(), type, choices };
                   }
@@ -1064,6 +980,16 @@ export class App {
                           const effectType=effectCard.querySelector("[data-effect-type]").value;
                           const value=(name)=>effectCard.querySelector('[data-effect-field="'+name+'"]')?.value ?? "";
                           const number=(name)=>{const parsed=Number(value(name));if(!Number.isFinite(parsed))throw new Error("Effect "+(effectIndex+1)+" needs a numeric "+name+".");return parsed;};
+                          if(effectType==="scene_variable"){
+                            const key=value("key").trim();
+                            if(!/^[a-z][a-z0-9_]*$/.test(key))throw new Error("Scene variable effects need a valid variable ID.");
+                            const valueType=value("valueType")||"string";
+                            const raw=value("sceneValue");
+                            let sceneValue=raw;
+                            if(valueType==="number"){sceneValue=Number(raw);if(raw.trim()===""||!Number.isFinite(sceneValue))throw new Error("Scene variable effects need a valid number.");}
+                            else if(valueType==="boolean"){if(!["true","false"].includes(raw.trim().toLowerCase()))throw new Error("Scene variable effects must be true or false.");sceneValue=raw.trim().toLowerCase()==="true";}
+                            return {type:"sceneVariable",key,value:sceneValue};
+                          }
                           const effect={type:effectType};
                           if(["relationship","relationship_modifier"].includes(effectType)){
                             const characterId=value("characterId").trim(),metric=value("metric").trim();
@@ -1176,8 +1102,6 @@ export class App {
                     for (const [choiceIndex, choice] of (block.choices ?? []).entries()) {
                       const choiceLabel = label + " response " + (choiceIndex + 1);
                       validateLocalDestination(choice.destination, choiceLabel + " destination");
-                      validateLocalDestination(choice.check?.successNext, choiceLabel + " success destination");
-                      validateLocalDestination(choice.check?.failureNext, choiceLabel + " failure destination");
                     }
                   }
                 }
@@ -1216,7 +1140,6 @@ export class App {
                 const startBlockId = String(data.get("startBlockId") || "").trim();
                 if (startBlockId) definition.startBlockId = startBlockId;
                 else delete definition.startBlockId;
-                definition.unavailableChoiceBehavior = String(data.get("unavailableChoiceBehavior") || "hide");
                 if (data.get("hasInteraction") === "on") {
                   const npcId = String(data.get("interactionNpcId") || "").trim();
                   if (!npcId) throw new Error("An NPC ID is required for an interaction.");

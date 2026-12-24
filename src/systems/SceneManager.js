@@ -73,36 +73,7 @@ export class SceneManager {
 
     const choices =
       block.type === "choice"
-        ? block.choices
-          .map((choice) => {
-            const requirements = choice.requirements ?? [];
-            const available = this.conditionEvaluator.evaluateAll(
-              requirements,
-              this.getGameState(),
-            );
-
-            const alreadyChosen =
-              choice.once === true &&
-              this.getCurrentSession().usedChoices?.[scene.id]?.[block.id]?.[choice.id] === true;
-
-            const isAvailable = available && !alreadyChosen;
-
-            return {
-              ...choice,
-              available: isAvailable,
-              unavailableReason: alreadyChosen
-                ? "You have already chosen this response."
-                : isAvailable
-                  ? ""
-                  : choice.unavailableReason ??
-                  "Requirements are not met.",
-            };
-          })
-          .filter(
-            (choice) =>
-              choice.available ||
-              scene.unavailableChoiceBehavior !== "hide",
-          )
+        ? block.choices.map((choice) => ({ ...choice, available: true, unavailableReason: "" }))
         : [];
     return {
       ...session,
@@ -252,96 +223,32 @@ export class SceneManager {
     }
 
     const choice = block.choices.find((entry) => entry.id === choiceId);
-    if (!choice) {
-      return { success: false, message: "That choice is unavailable." };
+    if (!choice?.destination?.blockId) {
+      return { success: false, message: "That choice has no valid destination." };
     }
-    const scene = this.getCurrentScene();
-    
-    const alreadyChosen =
-      choice.once === true &&
-      session.usedChoices?.[scene.id]?.[block.id]?.[choice.id] === true;
-
-    if (alreadyChosen) {
-      return {
-        success: false,
-        message: "You have already chosen this response.",
-      };
-    }
-
-    const requirements = choice.requirements ?? [];
-    if (
-      !this.conditionEvaluator.evaluateAll(
-        requirements,
-        this.getGameState(),
-      )
-    ) {
-      return {
-        success: false,
-        message:
-          choice.unavailableReason ?? "The requirements for that choice are not met.",
-      };
-    }
-
-    const checkResult = choice.check
-      ? this.resolveCheck(choice.check)
-      : null;
-
-    const effectResult = this.applySceneEffects(
-      choice.effects,
-      choice.effectSource ?? {
-        type: "scene_choice",
-        id: choice.id,
-      },
-    );
-
-    if (effectResult.success === false) {
-      return { ...effectResult, checkResult };
-    }
-
-    const destination = choice.check
-      ? checkResult.success
-        ? choice.check.successNext
-        : choice.check.failureNext
-      : choice.destination;
 
     const currentSession = this.getCurrentSession();
-    const usedChoices = structuredClone(currentSession.usedChoices ?? {});
-    if (choice.once === true) {
-      usedChoices[currentSession.sceneId] ??= {};
-      usedChoices[currentSession.sceneId][currentSession.blockId] ??= {};
-      usedChoices[currentSession.sceneId][currentSession.blockId][choice.id] = true;
-    }
-    const updatedSession = {
+    this.updateSceneState({
       ...currentSession,
-      usedChoices,
-      lastResponseText: choice.responseText ?? null,
-      lastCheckResult: checkResult ?? currentSession.lastCheckResult ?? null,
+      lastResponseText: null,
       choices: [
         ...currentSession.choices,
         {
           sceneId: currentSession.sceneId,
           blockId: currentSession.blockId,
           choiceId: choice.id,
-          responseText: choice.responseText ?? null,
         },
       ],
-    };
-    this.updateSceneState(updatedSession);
+    });
     this.events.emit("scene:choice-selected", {
       sceneId: currentSession.sceneId,
       blockId: currentSession.blockId,
       choiceId: choice.id,
-      responseText: choice.responseText ?? null,
       source: currentSession.source,
       npcId: currentSession.source?.type === "npc" ? currentSession.source.npcId : null,
-      checkResult,
     });
 
-    return {
-      ...this.navigateTo(destination),
-      checkResult,
-      notifications: effectResult.notifications ?? [],
-    };
+    return this.navigateTo(choice.destination);
   }
 
   resolveCurrentCheck() {

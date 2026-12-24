@@ -1,7 +1,6 @@
 {
   "id": "scene_choice_test",
   "title": "A Test of Choices",
-  "unavailableChoiceBehavior": "disable",
   "blocks": [
     {
       "id": "choice_intro",
@@ -15,74 +14,15 @@
         {
           "id": "choice_ask",
           "text": "Ask what they mean.",
-          "requirements": [
-            {
-              "path": "player.attributes.intelligence",
-              "operator": "gte",
-              "value": 5.5
-            }
-          ],
           "destination": {
-            "blockId": "choice_answer"
-          },
-          "effects": [
-            {
-              "type": "money",
-              "target": "money",
-              "value": 10,
-              "duration": {
-                "type": "instant"
-              }
-            },
-            {
-              "type": "attribute",
-              "target": "perception",
-              "value": 1,
-              "duration": {
-                "type": "permanent"
-              }
-            },
-            {
-              "type": "story_flag",
-              "target": "flag_scene_asked",
-              "value": true,
-              "duration": {
-                "type": "permanent"
-              }
-            },
-            {
-              "type": "sceneVariable",
-              "key": "approach",
-              "value": "question"
-            }
-          ]
+            "blockId": "choice_ask_effect"
+          }
         },
         {
           "id": "choice_leave",
           "text": "Say nothing and leave.",
           "destination": {
-            "blockId": "choice_departure"
-          },
-          "effects": [
-            {
-              "type": "sceneVariable",
-              "key": "approach",
-              "value": "quiet"
-            }
-          ]
-        },
-        {
-          "id": "choice_locked",
-          "text": "Use the restricted entrance.",
-          "unavailableReason": "You need clearance to use this entrance.",
-          "requirements": [
-            {
-              "path": "storyFlags.flag_restricted_clearance",
-              "operator": "hasFlag"
-            }
-          ],
-          "destination": {
-            "blockId": "choice_departure"
+            "blockId": "choice_leave_effect"
           }
         }
       ]
@@ -122,6 +62,66 @@
       "id": "choice_departure",
       "type": "text",
       "content": "You head back to your own work, leaving the conversation for another time."
+    },
+    {
+      "id": "choice_ask_effect",
+      "type": "effect",
+      "effects": [
+        {
+          "type": "money",
+          "target": "money",
+          "value": 10,
+          "duration": {
+            "type": "instant"
+          }
+        },
+        {
+          "type": "attribute",
+          "target": "perception",
+          "value": 1,
+          "duration": {
+            "type": "permanent"
+          }
+        },
+        {
+          "type": "story_flag",
+          "target": "flag_scene_asked",
+          "value": true,
+          "duration": {
+            "type": "permanent"
+          }
+        },
+        {
+          "type": "scene_variable",
+          "key": "approach",
+          "value": "question"
+        }
+      ]
+    },
+    {
+      "id": "choice_ask_continue",
+      "type": "jump",
+      "destination": {
+        "blockId": "choice_answer"
+      }
+    },
+    {
+      "id": "choice_leave_effect",
+      "type": "effect",
+      "effects": [
+        {
+          "type": "scene_variable",
+          "key": "approach",
+          "value": "quiet"
+        }
+      ]
+    },
+    {
+      "id": "choice_leave_continue",
+      "type": "jump",
+      "destination": {
+        "blockId": "choice_departure"
+      }
     }
   ]
 }

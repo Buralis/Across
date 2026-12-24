@@ -230,58 +230,20 @@ export function renderQuestStringEntryEditor(value, index, type, items = []) {
 }
 
 export function renderSceneChoiceEditor(choice, index, options = {}) {
-  const known = ["id", "text", "responseText", "requirements", "unavailableReason", "once", "effects", "effectSource", "destination", "check"];
-  const extra = Object.fromEntries(Object.entries(choice).filter(([key]) => !known.includes(key)));
-  const jsonField = (key, label, value) =>
-    '<label><span>' + label + '</span><textarea data-choice-field="' + key + '" rows="4" spellcheck="false">' + escapeHtml((value === undefined && key === "effectSource" ? "" : JSON.stringify(value ?? {}, null, 2))) + '</textarea></label>';
-  const renderCondition = (condition = {}) => {
-    const roots = ["player","money","gameVariables","inventory","relationships","questProgress","storyFlags","activeEffects","location","time","scene"];
-    const parts = String(condition.path ?? "player.attributes.charisma").split(".");
-    const root = parts.shift() || "player";
-    const operator = condition.operator ?? "gte";
-    return '<div data-quest-condition class="quest-condition-editor"><div class="content-item-editor__grid">' +
-      '<label><span>State category</span><select data-condition-root>' + roots.map((item) => '<option value="' + item + '"' + (root === item ? ' selected' : '') + '>' + item + '</option>').join("") + '</select></label>' +
-      '<label><span>Property path</span><input data-condition-path value="' + escapeHtml(parts.join(".")) + '" placeholder="attributes.charisma" /></label>' +
-      '<label><span>Operator</span><select data-condition-operator>' + ["eq","ne","gt","gte","lt","lte","hasFlag","notHasFlag"].map((item) => '<option value="' + item + '"' + (operator === item ? ' selected' : '') + '>' + item + '</option>').join("") + '</select></label>' +
-      '<label><span>Comparison value (JSON)</span><input data-condition-value value="' + escapeHtml(condition.value === undefined ? "" : JSON.stringify(condition.value)) + '" placeholder="5, true, string" /></label></div></div>';
-  };
-  const check = choice.check ?? {};
-  const attributes = options.attributes ?? [];
-  const checkEditor = '<section class="scene-choice-check" data-choice-check-editor><label class="scene-block-checkbox"><input type="checkbox" data-choice-check-enabled' + (choice.check ? " checked" : "") + ' /> Use a D100 check</label>' +
-    '<div class="content-item-editor__grid"><label><span>Attribute</span><select data-choice-check-field="attributeId">' +
-    (check.attributeId && !attributes.some((item) => item.id === check.attributeId) ? '<option value="' + escapeHtml(check.attributeId) + '" selected>Unknown: ' + escapeHtml(check.attributeId) + '</option>' : '') +
-    attributes.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (check.attributeId === item.id ? ' selected' : '') + '>' + escapeHtml(item.label) + '</option>').join("") +
-    '</select></label><label><span>Difficulty</span><input data-choice-check-field="difficulty" type="number" value="' + escapeHtml(check.difficulty ?? 0) + '" /></label>' +
-    '<label><span>Skill ID (optional)</span><input data-choice-check-field="skillId" value="' + escapeHtml(check.skillId ?? "") + '" /></label><label><span>Context ID (optional)</span><input data-choice-check-field="context" value="' + escapeHtml(check.context ?? "") + '" /></label></div>' +
-    '<section class="scene-block-list"><div class="scene-block-list__heading"><div><strong>Situational bonuses / penalties</strong><p>Adjusts this D100 roll only. Does not change the character.</p></div><button type="button" class="button-secondary" data-check-modifier-add>Add modifier</button></div><div data-check-modifier-list>' + (check.modifiers ?? []).map((modifier,index) => renderCheckModifierEditor(modifier,index)).join("") + '</div></section>' +
-    '<h4>On success</h4><div class="content-item-editor__grid">' + renderSceneDestinationSelect(check.successNext,options,"data-choice-check-destination","success") + '</div>' +
-    '<h4>On failure</h4><div class="content-item-editor__grid">' + renderSceneDestinationSelect(check.failureNext,options,"data-choice-check-destination","failure") + '</div></section>';
   return '<article class="scene-choice-editor__item" data-scene-choice-editor>' +
-    '<div class="scene-block-editor__heading"><strong>Response ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-choice-remove>Remove response</button></div>' +
+    '<div class="scene-block-editor__heading"><strong>Choice ' + (index + 1) + '</strong><button type="button" class="button-secondary" data-choice-remove>Remove choice</button></div>' +
     '<div class="scene-block-fields">' +
     '<label><span>Choice ID</span><input data-choice-field="id" value="' + escapeHtml(choice.id ?? "") + '" /></label>' +
     '<label><span>Button text</span><input data-choice-field="text" value="' + escapeHtml(choice.text ?? "") + '" /></label>' +
-    '<label><span>Response text (optional)</span><input data-choice-field="responseText" value="' + escapeHtml(choice.responseText ?? "") + '" /></label>' +
-    '<label><span>Unavailable reason</span><input data-choice-field="unavailableReason" value="' + escapeHtml(choice.unavailableReason ?? "") + '" /></label>' +
-    '<label class="scene-block-checkbox"><input data-choice-field="once" type="checkbox"' + (choice.once ? " checked" : "") + ' /> Can only be selected once</label>' +
-    '</div><div class="scene-choice-editor__json">' +
-    '<section class="scene-block-list"><div class="scene-block-list__heading"><strong>Availability requirements</strong><button type="button" class="button-secondary" data-choice-condition-add>Add condition</button></div><div data-choice-condition-list>' +
-    (choice.requirements ?? []).map((condition, conditionIndex) => '<article class="scene-block-editor"><div class="scene-block-editor__heading"><strong>Requirement ' + (conditionIndex + 1) + '</strong><button type="button" class="button-secondary" data-choice-condition-remove>Remove</button></div>' + renderCondition(condition) + '</article>').join("") +
-    '</div></section>' +
-    '<section class="scene-block-list"><div class="scene-block-list__heading"><strong>Effects on selection</strong><button type="button" class="button-secondary" data-choice-effect-add>Add effect</button></div><div class="scene-effect-list" data-choice-effect-list>' +
-    (choice.effects ?? []).map((effect, effectIndex) => renderSceneEffectEditor(effect, effectIndex, options)).join("") +
-    '</div></section>' +
-    '<section class="scene-block-list"><h4>Destination</h4><div class="content-item-editor__grid">' + renderSceneDestinationSelect(choice.destination,options,"data-choice-destination","destination") + '</div></section>' +
-    checkEditor +
-    jsonField("effectSource", "Effect source (optional JSON object)", choice.effectSource) +
-    '</div><details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-choice-extra rows="4" spellcheck="false">' + escapeHtml(JSON.stringify(extra, null, 2)) + '</textarea></details></article>';
+    '<label><span>Destination</span>' + renderSceneDestinationSelect(choice.destination, options, "data-choice-destination", "destination") + '</label>' +
+    '</div></article>';
 }
 
 const EFFECT_TYPE_OPTIONS = [
   ["influence","Influence"],["stat","Stat"],["stat_modifier","Stat modifier"],["money","Money"],
   ["item","Inventory item"],["attribute","Attribute"],["attribute_modifier","Attribute modifier"],
   ["skill","Skill"],["skill_modifier","Skill modifier"],["story_flag","Set story flag"],
-  ["remove_story_flag","Remove story flag"],["game_variable","Game variable"],
+  ["remove_story_flag","Remove story flag"],["game_variable","Game variable"],["scene_variable","Scene variable"],
   ["relationship","Relationship"],["relationship_modifier","Relationship modifier"],
 ];
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
@@ -308,6 +270,7 @@ export function renderSceneEffectEditor(effect = {}, index = 0, options = {}) {
   else if (type === "story_flag") fields = field("target","Flag ID",effect.target ?? "")+'<label><span>Flag value</span><select data-effect-field="booleanValue"><option value="true"'+(effect.value!==false?' selected':'')+'>True</option><option value="false"'+(effect.value===false?' selected':'')+'>False</option></select></label>';
   else if (type === "remove_story_flag") fields = field("target","Flag ID",effect.target ?? "");
   else if (type === "game_variable") fields = field("target","Variable ID",effect.target ?? "")+'<label><span>Operation</span><select data-effect-field="operation"><option value="add"'+((effect.operation??"add")==="add"?' selected':'')+'>Add</option><option value="set"'+(effect.operation==="set"?' selected':'')+'>Set</option></select></label>'+field("value","Value",effect.value ?? 0,"number","any");
+  else if (type === "scene_variable") fields = field("key","Scene variable ID",effect.key ?? "")+'<label><span>Value type</span><select data-effect-field="valueType"><option value="string"'+(typeof effect.value==="string"?' selected':'')+'>Text</option><option value="number"'+(typeof effect.value==="number"?' selected':'')+'>Number</option><option value="boolean"'+(typeof effect.value==="boolean"?' selected':'')+'>True / false</option></select></label>'+field("sceneValue","Value",effect.value ?? "");
   else if (type === "relationship" || type === "relationship_modifier") fields = select("characterId","Character",characters,effect.target?.characterId)+select("metric","Relationship metric",metrics,effect.target?.metric || metrics[0]?.id)+field("value","Value",effect.value ?? 0,"number","any")+(type==="relationship_modifier"?modifierFields(effect):"");
   else fields = '<p class="content-pack-browser__hint">Unsupported effect type. Its data is preserved in the additional properties JSON.</p>';
   return '<article class="scene-effect-editor" data-scene-effect><div class="scene-effect-editor__heading"><strong>Effect '+(index+1)+'</strong><button type="button" class="button-secondary" data-effect-remove>Remove effect</button></div><label><span>Effect type</span><select data-effect-type>'+EFFECT_TYPE_OPTIONS.map(([id,label])=>'<option value="'+id+'"'+(id===type?' selected':'')+'>'+label+'</option>').join("")+(EFFECT_TYPE_OPTIONS.some(([id])=>id===type)?"":'<option value="'+escapeHtml(type)+'" selected>Unsupported: '+escapeHtml(type)+'</option>')+'</select></label><div class="scene-effect-editor__fields">'+fields+'</div><details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-effect-extra rows="4" spellcheck="false">'+escapeHtml(JSON.stringify(extra,null,2))+'</textarea></details></article>';
@@ -402,7 +365,7 @@ export function renderSceneEditor(pack, scene = null) {
     '<label><span>Scene ID</span><input name="id" type="text" value="'+escapeHtml(definition.id)+'"'+(scene?' readonly':'')+' required /></label>',
     '<label><span>Title</span><input name="title" type="text" value="'+escapeHtml(definition.title)+'" required /></label>',
     '<label><span>Starting block</span><select name="startBlockId">'+startBlockOptions+'</select></label>',
-    '<label><span>Unavailable choices</span><select name="unavailableChoiceBehavior"><option value="hide"'+(definition.unavailableChoiceBehavior!=="disable"?" selected":"")+'>Hide</option><option value="disable"'+(definition.unavailableChoiceBehavior==="disable"?" selected":"")+'>Show disabled</option></select></label>',
+,
     '</div>',
     '<section class="scene-interaction-editor"><div class="scene-block-list__heading"><div><h2>NPC interaction</h2><p>Turn this scene into an interaction available from an NPC profile.</p></div><label class="scene-block-checkbox"><input type="checkbox" name="hasInteraction"'+(definition.interaction?" checked":"")+' /> Enable interaction</label></div>',
     '<div class="content-item-editor__grid">' + renderReferenceSelect("interactionNpcId", "Character", npcOptions, interaction.npcId, { wildcard: true }) + '<label><span>Interaction title</span><input name="interactionTitle" type="text" value="' + escapeHtml(interaction.title ?? "") + '" /></label><label class="scene-block-checkbox"><input type="checkbox" name="interactionRepeatable"' + (interaction.repeatable===false?"":" checked") + ' /> Repeatable</label></div>',
