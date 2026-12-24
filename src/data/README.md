@@ -6,7 +6,7 @@ Game content is stored as JSON and loaded by `ContentRegistry`.
 
 ## Locations
 
-`locations/` contains one JSON file per location. The filename must match the location ID (for example, `location_apartment.json`); content-pack loading rejects mismatches. Each file has a stable English `id`, player-facing `name`, and `description`; its filename should match the ID. Game state stores the location ID, and the UI resolves its display text through the registry. Content packs can add locations using the same folder and file structure.
+`locations/` contains one JSON file per location. The filename must match the location ID (for example, `location_apartment.json`); content-pack loading rejects mismatches. Each file has a stable English `id`, player-facing `name`, and `description`. Game state stores the location ID, and the UI resolves its display text through the registry. Content packs can add locations using the same folder and file structure.
 
 ## Activities
 
