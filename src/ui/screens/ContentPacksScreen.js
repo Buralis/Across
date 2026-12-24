@@ -118,27 +118,64 @@ function renderNpcStringListEditor(type, title, values = [], options = []) {
     '<div class="scene-block-list__entries">' + entries + '</div></section>';
 }
 
-function renderNpcPresenceEditor(presence = {}, pack = {}) {
-  const locations = presence.locations ?? {};
-  const locationOptions = getReferenceItems(pack, "locations");
-  const statusOptions = pack.editorOptions?.interactionStatuses ?? [];
-  const cards = Object.entries(locations).map(([locationId, config]) => {
-    const advanced = { ...config };
-    for (const key of ["baseChance", "interactionAvailability", "activityLabel", "guaranteed", "forbidden"]) delete advanced[key];
-    return '<article class="scene-block-editor" data-npc-presence-entry>' +
-      '<div class="scene-block-fields">' +
-      renderReferenceSelect("presenceLocation", "Location", locationOptions, locationId).replace('name="presenceLocation"', 'data-presence-location') +
-      '<label><span>Presence chance (%)</span><input data-presence-chance type="number" min="0" max="100" step="1" value="' + escapeHtml(config.baseChance ?? 0) + '" /></label>' +
-      '<label><span>Interaction availability</span><select data-presence-availability>' + statusOptions.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (config.interactionAvailability === item.id ? " selected" : "") + '>' + escapeHtml(item.label) + '</option>').join("") + '</select></label>' +
-      '<label><span>Activity label (optional)</span><input data-presence-label value="' + escapeHtml(config.activityLabel ?? "") + '" /></label>' +
-      '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-guaranteed' + (config.guaranteed === true ? " checked" : "") + ' /><span>Always present</span></label>' +
-      '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-forbidden' + (config.forbidden === true ? " checked" : "") + ' /><span>Never present</span></label>' +
-      '</div><details class="content-item-editor__advanced"><summary>Advanced presence rules (JSON)</summary><textarea data-presence-advanced rows="8" spellcheck="false">' + escapeHtml(JSON.stringify(advanced, null, 2)) + '</textarea></details>' +
-      '<div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-presence-remove>Remove location</button></div></article>';
-  }).join("");
-  return '<section class="scene-block-list" data-npc-presence-editor><div class="scene-block-list__heading"><div><h2>Presence by location</h2><p>Configure where this character may appear. Advanced rules can define time, relationship and story modifiers.</p></div><button type="button" class="button-secondary" data-presence-add>Add location</button></div><div class="scene-block-list__entries" data-presence-list>' + cards + '</div></section>';
+export function renderPresenceModifierEntry(type, key = "", value = null, pack = {}) {
+  const options = type === "periodModifiers" ? (pack.editorOptions?.periods ?? [])
+    : type === "weekdayModifiers" ? (pack.editorOptions?.weekdays ?? [])
+    : type === "personalityModifiers" ? (pack.editorOptions?.personalityTraits ?? [])
+    : (pack.editorOptions?.relationshipMetrics ?? []);
+  const selected = options.some((item) => item.id === key)
+    ? options.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (item.id === key ? " selected" : "") + '>' + escapeHtml(item.label) + '</option>').join("")
+    : (key ? '<option value="' + escapeHtml(key) + '" selected>Unknown: ' + escapeHtml(key) + '</option>' : '') + options.map((item) => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.label) + '</option>').join("");
+  const keyControl = '<label><span>' + (type === "periodModifiers" ? "Period" : type === "weekdayModifiers" ? "Weekday" : type === "personalityModifiers" ? "Personality trait" : "Relationship metric") + '</span><select data-presence-modifier-key required>' + selected + '</select></label>';
+  const fields = ["personalityModifiers", "relationshipModifiers"].includes(type)
+    ? '<label><span>Factor</span><input data-presence-modifier-factor type="number" step="0.01" value="' + escapeHtml(value?.factor ?? 0) + '" /></label><label><span>Reference value</span><input data-presence-modifier-reference type="number" step="1" value="' + escapeHtml(value?.reference ?? (type === "personalityModifiers" ? 50 : 0)) + '" /></label>'
+    : '<label><span>Chance adjustment</span><input data-presence-modifier-value type="number" step="1" value="' + escapeHtml(value ?? 0) + '" /></label>';
+  return '<article class="scene-block-editor" data-presence-modifier-entry><div class="scene-block-fields">' + keyControl + fields + '</div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-presence-modifier-remove>Remove</button></div></article>';
 }
 
+export function renderPresenceConditionEntry(condition = {}, pack = {}) {
+  const types = [{id:"npcFlag",label:"Character flag"},{id:"storyFlag",label:"Story flag"}];
+  const typeOptions = types.map((item) => '<option value="' + item.id + '"' + ((condition.type ?? "npcFlag") === item.id ? " selected" : "") + '>' + item.label + '</option>').join("");
+  const statuses = pack.editorOptions?.interactionStatuses ?? [];
+  const statusOptions = '<option value="">No change</option>' + statuses.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (condition.interactionAvailability === item.id ? " selected" : "") + '>' + escapeHtml(item.label) + '</option>').join("");
+  return '<article class="scene-block-editor" data-presence-condition-entry><div class="scene-block-fields">' +
+    '<label><span>Flag type</span><select data-presence-condition-type>' + typeOptions + '</select></label>' +
+    '<label><span>Flag ID</span><input data-presence-condition-flag value="' + escapeHtml(condition.flagId ?? "") + '" placeholder="flag_id" required /></label>' +
+    '<label><span>Flag equals</span><select data-presence-condition-equals><option value="true"' + (condition.equals !== false ? " selected" : "") + '>True</option><option value="false"' + (condition.equals === false ? " selected" : "") + '>False</option></select></label>' +
+    '<label><span>Chance adjustment</span><input data-presence-condition-chance type="number" step="1" value="' + escapeHtml(condition.chanceAdjustment ?? 0) + '" /></label>' +
+    '<label><span>Presence rule</span><select data-presence-condition-rule><option value="">No change</option><option value="guaranteed"' + (condition.presence === "guaranteed" ? " selected" : "") + '>Always present</option><option value="forbidden"' + (condition.presence === "forbidden" ? " selected" : "") + '>Never present</option></select></label>' +
+    '<label><span>Interaction availability</span><select data-presence-condition-availability>' + statusOptions + '</select></label>' +
+    '</div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-presence-condition-remove>Remove condition</button></div></article>';
+}
+
+export function renderNpcPresenceEntry(locationId = "", config = {}, pack = {}) {
+  const locationOptions = getReferenceItems(pack, "locations");
+  const statusOptions = pack.editorOptions?.interactionStatuses ?? [];
+  const renderMap = (type, title, values) => {
+    const entries = Object.entries(values ?? {}).map(([key, value]) => renderPresenceModifierEntry(type, key, value, pack)).join("");
+    return '<section class="scene-block-list" data-presence-modifier-list="' + type + '"><div class="scene-block-list__heading"><div><h3>' + title + '</h3></div><button type="button" class="button-secondary" data-presence-modifier-add="' + type + '">Add</button></div><div class="scene-block-list__entries">' + entries + '</div></section>';
+  };
+  const conditions = (config.conditions ?? []).map((condition) => renderPresenceConditionEntry(condition, pack)).join("");
+  return '<article class="scene-block-editor" data-npc-presence-entry><div class="scene-block-fields">' +
+    renderReferenceSelect("presenceLocation", "Location", locationOptions, locationId).replace('name="presenceLocation"', 'data-presence-location') +
+    '<label><span>Presence chance (%)</span><input data-presence-chance type="number" min="0" max="100" step="1" value="' + escapeHtml(config.baseChance ?? 0) + '" /></label>' +
+    '<label><span>Interaction availability</span><select data-presence-availability>' + statusOptions.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (config.interactionAvailability === item.id ? " selected" : "") + '>' + escapeHtml(item.label) + '</option>').join("") + '</select></label>' +
+    '<label><span>Activity label (optional)</span><input data-presence-label value="' + escapeHtml(config.activityLabel ?? "") + '" /></label>' +
+    '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-guaranteed' + (config.guaranteed === true ? " checked" : "") + ' /><span>Always present</span></label>' +
+    '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-forbidden' + (config.forbidden === true ? " checked" : "") + ' /><span>Never present</span></label>' +
+    '</div>' +
+    renderMap("periodModifiers", "Time of day", config.periodModifiers) +
+    renderMap("weekdayModifiers", "Day of week", config.weekdayModifiers) +
+    renderMap("personalityModifiers", "Personality influence", config.personalityModifiers) +
+    renderMap("relationshipModifiers", "Relationship influence", config.relationshipModifiers) +
+    '<section class="scene-block-list" data-presence-condition-list><div class="scene-block-list__heading"><div><h3>Conditional rules</h3><p>Apply adjustments when a character or story flag matches.</p></div><button type="button" class="button-secondary" data-presence-condition-add>Add condition</button></div><div class="scene-block-list__entries">' + conditions + '</div></section>' +
+    '<div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-presence-remove>Remove location</button></div></article>';
+}
+
+function renderNpcPresenceEditor(presence = {}, pack = {}) {
+  const cards = Object.entries(presence.locations ?? {}).map(([locationId, config]) => renderNpcPresenceEntry(locationId, config, pack)).join("");
+  return '<section class="scene-block-list" data-npc-presence-editor><div class="scene-block-list__heading"><div><h2>Presence by location</h2><p>Configure appearance chances, contextual modifiers and conditional rules for each location.</p></div><button type="button" class="button-secondary" data-presence-add>Add location</button></div><div class="scene-block-list__entries" data-presence-list>' + cards + '</div></section>';
+}
 export function renderNpcEditor(pack, npc = null) {
   const definition = npc ? { ...npc } : { id: "", firstName: "", lastName: "", age: 25, gender: "", occupation: "", description: "", residenceId: "", personality: { confidence: 50, sociability: 50, patience: 50, impulsiveness: 50, honesty: 50, ambition: 50, empathy: 50 }, tags: [], availability: { schedule: "not_configured" } };
   delete definition.source;

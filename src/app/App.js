@@ -5,7 +5,7 @@ import {
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry } from "../ui/screens/ContentPacksScreen.js";
 
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
 
@@ -389,21 +389,30 @@ export class App {
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
           if (isNpc) {
+            const presenceList = this.root.querySelector("[data-presence-list]");
             this.root.querySelector("[data-presence-add]")?.addEventListener("click", () => {
-              this.root.querySelector("[data-presence-list]").insertAdjacentHTML("beforeend",
-                '<article class="scene-block-editor" data-npc-presence-entry><div class="scene-block-fields">' +
-                '<label><span>Location</span><select data-presence-location required><option value="">Select a location</option>' + (pack.references?.locations ?? pack.categories.locations ?? []).map((item) => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.label || item.title || item.id) + ' · ' + escapeHtml(item.id) + '</option>').join("") + '</select></label>' +
-                '<label><span>Presence chance (%)</span><input data-presence-chance type="number" min="0" max="100" step="1" value="50" /></label>' +
-                '<label><span>Interaction availability</span><select data-presence-availability>' + (pack.editorOptions?.interactionStatuses ?? []).map((item) => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.label) + '</option>').join("") + '</select></label>' +
-                '<label><span>Activity label (optional)</span><input data-presence-label /></label>' +
-                '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-guaranteed /><span>Always present</span></label>' +
-                '<label class="content-item-editor__checkbox"><input type="checkbox" data-presence-forbidden /><span>Never present</span></label>' +
-                '</div><details class="content-item-editor__advanced"><summary>Advanced presence rules (JSON)</summary><textarea data-presence-advanced rows="8" spellcheck="false">{}</textarea></details>' +
-                '<div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-presence-remove>Remove location</button></div></article>');
+              presenceList.insertAdjacentHTML("beforeend", renderNpcPresenceEntry("", { baseChance: 50, interactionAvailability: "available" }, pack));
             });
-            this.root.querySelector("[data-presence-list]")?.addEventListener("click", (event) => {
-              const remove = event.target.closest("[data-presence-remove]");
-              if (remove) remove.closest("[data-npc-presence-entry]").remove();
+            presenceList?.addEventListener("click", (event) => {
+              const target = event.target.closest("button");
+              if (!target) return;
+              if (target.hasAttribute("data-presence-remove")) {
+                target.closest("[data-npc-presence-entry]").remove();
+                return;
+              }
+              const entry = target.closest("[data-npc-presence-entry]");
+              if (!entry) return;
+              if (target.hasAttribute("data-presence-modifier-add")) {
+                const type = target.dataset.presenceModifierAdd;
+                const list = entry.querySelector('[data-presence-modifier-list="' + type + '"] .scene-block-list__entries');
+                list.insertAdjacentHTML("beforeend", renderPresenceModifierEntry(type, "", null, pack));
+              } else if (target.hasAttribute("data-presence-modifier-remove")) {
+                target.closest("[data-presence-modifier-entry]").remove();
+              } else if (target.hasAttribute("data-presence-condition-add")) {
+                entry.querySelector("[data-presence-condition-list] .scene-block-list__entries").insertAdjacentHTML("beforeend", renderPresenceConditionEntry({}, pack));
+              } else if (target.hasAttribute("data-presence-condition-remove")) {
+                target.closest("[data-presence-condition-entry]").remove();
+              }
             });
             this.root.querySelectorAll("[data-npc-string-add]").forEach((button) => {
               button.addEventListener("click", () => {
@@ -948,18 +957,56 @@ export class App {
                   if (!/^[a-z][a-z0-9_]*$/.test(locationId)) throw new Error("Presence entry " + (index + 1) + " needs a valid location ID.");
                   if (Object.hasOwn(presenceLocations, locationId)) throw new Error('Duplicate presence location "' + locationId + '".');
                   if (rawChance === "" || !Number.isFinite(Number(rawChance)) || Number(rawChance) < 0 || Number(rawChance) > 100) throw new Error("Presence chances must be between 0 and 100.");
-                  const config = JSON.parse(entry.querySelector("[data-presence-advanced]").value || "{}");
-                  if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("Advanced presence rules must be a JSON object.");
-                  config.baseChance = Number(rawChance);
-                  config.interactionAvailability = entry.querySelector("[data-presence-availability]").value;
+                  const config = {
+                    baseChance: Number(rawChance),
+                    interactionAvailability: entry.querySelector("[data-presence-availability]").value,
+                  };
                   if (!(pack.editorOptions?.interactionStatuses ?? []).some((item) => item.id === config.interactionAvailability)) throw new Error("Presence entry " + (index + 1) + " uses an unknown interaction status.");
                   const label = entry.querySelector("[data-presence-label]").value.trim();
-                  if (label) config.activityLabel = label; else delete config.activityLabel;
+                  if (label) config.activityLabel = label;
                   const guaranteed = entry.querySelector("[data-presence-guaranteed]").checked;
                   const forbidden = entry.querySelector("[data-presence-forbidden]").checked;
                   if (guaranteed && forbidden) throw new Error("A character cannot be both always and never present at the same location.");
-                  if (guaranteed) config.guaranteed = true; else delete config.guaranteed;
-                  if (forbidden) config.forbidden = true; else delete config.forbidden;
+                  if (guaranteed) config.guaranteed = true;
+                  if (forbidden) config.forbidden = true;
+                  for (const type of ["periodModifiers", "weekdayModifiers", "personalityModifiers", "relationshipModifiers"]) {
+                    const values = {};
+                    const cards = entry.querySelectorAll('[data-presence-modifier-list="' + type + '"] [data-presence-modifier-entry]');
+                    for (const [modifierIndex, card] of [...cards].entries()) {
+                      const key = card.querySelector("[data-presence-modifier-key]").value;
+                      if (!key) throw new Error(type + " entry " + (modifierIndex + 1) + " needs a selected option.");
+                      if (Object.hasOwn(values, key)) throw new Error(type + ' contains duplicate "' + key + '" entries.');
+                      if (["personalityModifiers", "relationshipModifiers"].includes(type)) {
+                        const factor = Number(card.querySelector("[data-presence-modifier-factor]").value);
+                        const reference = Number(card.querySelector("[data-presence-modifier-reference]").value);
+                        if (!Number.isFinite(factor) || !Number.isFinite(reference)) throw new Error(type + " values must be numeric.");
+                        values[key] = { factor, reference };
+                      } else {
+                        const value = Number(card.querySelector("[data-presence-modifier-value]").value);
+                        if (!Number.isFinite(value)) throw new Error(type + " values must be numeric.");
+                        values[key] = value;
+                      }
+                    }
+                    if (Object.keys(values).length) config[type] = values;
+                  }
+                  config.conditions = [...entry.querySelectorAll("[data-presence-condition-entry]")].map((card, conditionIndex) => {
+                    const flagId = card.querySelector("[data-presence-condition-flag]").value.trim();
+                    if (!/^[a-z][a-z0-9_]*$/.test(flagId)) throw new Error("Condition " + (conditionIndex + 1) + " needs a valid flag ID.");
+                    const condition = {
+                      type: card.querySelector("[data-presence-condition-type]").value,
+                      flagId,
+                      equals: card.querySelector("[data-presence-condition-equals]").value === "true",
+                    };
+                    const chanceAdjustment = Number(card.querySelector("[data-presence-condition-chance]").value);
+                    if (!Number.isFinite(chanceAdjustment)) throw new Error("Condition chance adjustments must be numeric.");
+                    if (chanceAdjustment) condition.chanceAdjustment = chanceAdjustment;
+                    const rule = card.querySelector("[data-presence-condition-rule]").value;
+                    if (rule) condition.presence = rule;
+                    const availability = card.querySelector("[data-presence-condition-availability]").value;
+                    if (availability) condition.interactionAvailability = availability;
+                    return condition;
+                  });
+                  if (!config.conditions.length) delete config.conditions;
                   presenceLocations[locationId] = config;
                 }
                 if (Object.keys(presenceLocations).length) advanced.presence = { ...(advanced.presence ?? {}), locations: presenceLocations };
