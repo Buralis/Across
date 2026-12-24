@@ -1,6 +1,3 @@
-const matchesContentFilename = (filename, id) =>
-  typeof filename === "string" && filename === id + ".json";
-
 
 function parseVersion(version) {
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
@@ -123,14 +120,6 @@ export class PackManager {
           }
         }
 
-        if (id !== undefined && !/^[a-z][a-z0-9_]*$/.test(id)) {
-          errors.push("Invalid field: id");
-        }
-
-        if (version !== undefined && !parseVersion(version)) {
-          errors.push("Invalid field: version");
-        }
-
         if (minimumGameVersion !== undefined) {
           if (!parseVersion(minimumGameVersion)) {
             errors.push("Invalid field: minimumGameVersion");
@@ -189,29 +178,7 @@ export class PackManager {
           const files = await this.storage.listLocations(pack.directory);
           for (const file of files) {
             const location = file.location;
-            if (
-              file.error ||
-              !location ||
-              typeof location !== "object" ||
-              Array.isArray(location) ||
-              typeof location.id !== "string" ||
-              !/^[a-z][a-z0-9_]*$/.test(location.id) ||
-              typeof location.name !== "string" ||
-              !location.name.trim() ||
-              typeof location.description !== "string" ||
-              !location.description.trim() ||
-              (location.image !== undefined &&
-                (typeof location.image !== "string" ||
-                  !location.image.startsWith("assets/locations/") ||
-                  location.image.includes("..") ||
-                  location.image.includes("\\") ||
-                  !/\.(svg|png|jpe?g|webp)$/i.test(location.image))) ||
-              (location.tags !== undefined &&
-                (!Array.isArray(location.tags) ||
-                  location.tags.some((tag) => typeof tag !== "string" || !tag.trim()) ||
-                  new Set(location.tags).size !== location.tags.length)) ||
-              !matchesContentFilename(file.filename, location.id)
-            ) {
+            if (file.error || !location || typeof location !== "object" || Array.isArray(location) || typeof location.id !== "string" || !/^[a-z][a-z0-9_]*$/.test(location.id) || typeof location.name !== "string" || !location.name.trim() || typeof location.description !== "string" || !location.description.trim()) {
               pack.errors.push(`Location file "${file.filename}": Invalid location definition.`);
               continue;
             }
@@ -244,23 +211,7 @@ export class PackManager {
                   typeof npc[field] === "string" && npc[field].trim()
               ) ||
               !Number.isInteger(npc.age) ||
-              npc.age < 1 ||
-              (npc.tags !== undefined &&
-                (!Array.isArray(npc.tags) ||
-                  npc.tags.some((tag) => typeof tag !== "string" || !tag.trim()) ||
-                  new Set(npc.tags).size !== npc.tags.length)) ||
-              (npc.portraits !== undefined &&
-                (!npc.portraits ||
-                  typeof npc.portraits !== "object" ||
-                  Array.isArray(npc.portraits) ||
-                  Object.keys(npc.portraits).some((key) => key !== "card") ||
-                  (npc.portraits.card !== undefined &&
-                    (typeof npc.portraits.card !== "string" ||
-                      !npc.portraits.card.startsWith("assets/characters/") ||
-                      npc.portraits.card.includes("..") ||
-                      npc.portraits.card.includes("\\") ||
-                      !/\.(png|jpe?g|webp)$/i.test(npc.portraits.card)))) ||
-              !matchesContentFilename(file.filename, npc.id)
+              npc.age < 1
             ) {
               pack.errors.push(
                 `NPC file "${file.filename}": Invalid or incomplete NPC definition.`
@@ -297,8 +248,7 @@ export class PackManager {
               typeof scene !== "object" ||
               Array.isArray(scene) ||
               typeof scene.id !== "string" ||
-              !/^[a-z][a-z0-9_]*$/.test(scene.id) ||
-              !matchesContentFilename(file.filename, scene.id)
+              !/^[a-z][a-z0-9_]*$/.test(scene.id)
             ) {
               pack.errors.push(
                 `Scene file "${file.filename}": Invalid scene definition.`
@@ -337,8 +287,7 @@ export class PackManager {
                 typeof definition !== "object" ||
                 Array.isArray(definition) ||
                 typeof definition.id !== "string" ||
-                !/^[a-z][a-z0-9_]*$/.test(definition.id) ||
-                !matchesContentFilename(file.filename, definition.id)
+                !/^[a-z][a-z0-9_]*$/.test(definition.id)
               ) {
                 pack.errors.push(
                   `${label} file "${file.filename}": Invalid ${label} definition.`
