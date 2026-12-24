@@ -466,10 +466,34 @@ export class App {
             if (!categorySelect && !propertySelect) return;
             const editor = event.target.closest("[data-condition-editor]");
             if (!editor) return;
+
             const category = editor.querySelector("[data-condition-root]")?.value ?? "";
-            const property = propertySelect?.value ?? "";
-            const path = propertySelect ? [category, property].filter(Boolean).join(".") : category;
-            editor.outerHTML = renderConditionFields({ path, ...(category === "storyFlags" ? { operator: "hasFlag" } : {}) }, pack.editorOptions);
+            const property = editor.querySelector("[data-condition-path]")?.value ?? "";
+            const path = property ? [category, property].filter(Boolean).join(".") : category;
+            const previousOperator = editor.querySelector("[data-condition-operator]")?.value ?? "";
+            const previousValue = editor.querySelector("[data-condition-value]")?.value ?? "";
+            const previousValueType = editor.querySelector("[data-condition-value]")?.type ?? "";
+            const nextCategory = (pack.editorOptions?.conditionCategories ?? []).find((entry) => entry.id === category);
+            const nextProperty = nextCategory?.properties?.find((entry) => entry.path === property);
+            const operators = category === "storyFlags"
+              ? ["hasFlag", "notHasFlag"]
+              : nextProperty?.valueType === "number" ? ["eq", "ne", "gt", "gte", "lt", "lte"] : ["eq", "ne"];
+            const operator = operators.includes(previousOperator)
+              ? previousOperator
+              : category === "storyFlags" ? "hasFlag" : nextProperty?.valueType === "number" ? "gte" : "eq";
+            const compatibleValue = nextProperty?.valueType === "number"
+              ? previousValue !== "" && Number.isFinite(Number(previousValue)) ? Number(previousValue) : 0
+              : nextProperty?.valueType === "boolean"
+                ? ["true", "false"].includes(previousValue) ? previousValue === "true" : false
+                : nextProperty?.values?.length
+                  ? nextProperty.values.some((item) => String(item.value) === previousValue) ? previousValue : nextProperty.values[0].value
+                  : previousValueType === "number" ? String(previousValue) : previousValue;
+
+            editor.outerHTML = renderConditionFields({
+              path,
+              operator,
+              ...(["hasFlag", "notHasFlag"].includes(operator) ? {} : { value: compatibleValue }),
+            }, pack.editorOptions);
           });
           const activityTypeSelect = this.root.querySelector('select[name="contentType"]');
           if (activityTypeSelect && this.packEditorMode === "create") {
@@ -1361,8 +1385,13 @@ export class App {
                   const interaction = { npcId, repeatable: Boolean(repeatableControl?.checked) };
                   const title = String(data.get("interactionTitle") || "").trim();
                   if (title) interaction.title = title;
-                  const conditionCards = [...form.querySelectorAll("[data-scene-interaction-condition-list] [data-condition-editor]")];
-                  const availableWhen = conditionCards.map((conditionCard,index) => parseQuestConditionCard(conditionCard,index));
+                  const conditionList = form.querySelector("[data-scene-interaction-condition-list]");
+                  const conditionEntries = [...(conditionList?.querySelectorAll(":scope > [data-quest-entry='startingCondition']") ?? [])];
+                  const availableWhen = conditionEntries.map((entry,index) => {
+                    const editor = entry.querySelector("[data-condition-editor]");
+                    if (!editor) throw new Error("Condition " + (index + 1) + " is incomplete.");
+                    return parseQuestConditionCard(editor,index);
+                  });
                   if (availableWhen.length) interaction.availableWhen = availableWhen;
                   const initialVariables = {};
                   for (const [index, entry] of [...form.querySelectorAll("[data-scene-variable]")].entries()) {
