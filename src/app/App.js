@@ -75,6 +75,75 @@ function parseQuestEffectCard(effectCard, effectIndex) {
   return effect;
 }
 
+function validateEditorReferences(definition, pack, contentType) {
+  const ids = (category) => new Set(getReferenceItems(pack, category).map((item) => item.id));
+  const characters = ids("characters");
+  const locations = ids("locations");
+  const scenes = ids("scenes");
+  const quests = ids("quests");
+  const activities = pack.references?.activities ?? pack.categories?.activities ?? [];
+  const subActivities = new Set(activities.filter((item) => item.contentType === "subActivity").map((item) => item.id));
+
+  const requireReference = (value, known, label) => {
+    if (typeof value !== "string" || !known.has(value)) {
+      throw new Error(label + ' references an unknown item "' + String(value ?? "") + '".');
+    }
+  };
+  const validateEffects = (effects, label) => {
+    for (const effect of effects ?? []) {
+      if (["relationship", "relationship_modifier"].includes(effect?.type)) {
+        requireReference(effect.target?.characterId, characters, label + " relationship effect");
+      }
+    }
+  };
+
+  if (contentType === "npc") {
+    requireReference(definition.residenceId, locations, "Character residence");
+    if (definition.workplaceId) requireReference(definition.workplaceId, locations, "Character workplace");
+    for (const locationId of Object.keys(definition.presence?.locations ?? {})) {
+      requireReference(locationId, locations, "Character presence location");
+    }
+    return;
+  }
+
+  if (contentType === "scene") {
+    if (definition.interaction?.npcId && definition.interaction.npcId !== "*") {
+      requireReference(definition.interaction.npcId, characters, "Scene interaction character");
+    }
+    for (const block of definition.blocks ?? []) validateEffects(block.effects, "Scene block " + block.id);
+    return;
+  }
+
+  if (contentType === "mainActivity") {
+    if (definition.locationId !== null && definition.locationId !== undefined) {
+      requireReference(definition.locationId, locations, "Main activity location");
+    }
+    for (const id of definition.subActivityIds ?? []) requireReference(id, subActivities, "Main activity sub-activity");
+    return;
+  }
+
+  if (contentType === "subActivity") {
+    if (definition.sceneId) requireReference(definition.sceneId, scenes, "Sub-activity scene");
+    validateEffects(definition.effects, "Sub-activity");
+    return;
+  }
+
+  if (contentType === "quest") {
+    for (const id of definition.associatedNpcIds ?? []) requireReference(id, characters, "Quest associated character");
+    for (const id of definition.associatedLocations ?? []) requireReference(id, locations, "Quest associated location");
+    for (const stage of definition.stages ?? []) {
+      for (const id of stage.unlockQuestIds ?? []) requireReference(id, quests, "Quest unlock");
+      for (const trigger of stage.triggers ?? []) {
+        if (trigger.type === "scene") requireReference(trigger.sceneId, scenes, "Quest stage scene trigger");
+      }
+      validateEffects(stage.effects, "Quest stage");
+    }
+    for (const key of ["rewards", "consequences", "abandonConsequences"]) {
+      validateEffects(definition[key], "Quest " + key);
+    }
+  }
+}
+
 export class App {
   constructor({ root, game, settings = {}, settingsStorage = null }) {
     if (!root) {
@@ -1531,6 +1600,8 @@ export class App {
                 }
                 if (!definition.objectives.length || !definition.stages.length) throw new Error("A quest needs at least one objective and one stage.");
               }
+              const referenceType = isNpc ? "npc" : isScene ? "scene" : isActivity ? this.selectedPackContentType : isQuest ? "quest" : "location";
+              validateEditorReferences(definition, pack, referenceType);
               await this.game.savePackContent(this.selectedPackId, isActivity ? this.selectedPackContentType : contentType, definition);
               this.packEditorMode = null;
               this.selectedPackItemId = null;

@@ -506,6 +506,7 @@
   font-size: clamp(1.35rem, 2.8vw, 2rem);
   line-height: 1.65;
   text-wrap: pretty;
+  white-space: pre-line;
 }
 
 .scene-text--thought p {
