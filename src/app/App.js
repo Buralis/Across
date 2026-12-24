@@ -5,7 +5,7 @@ import {
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect } from "../ui/screens/ContentPacksScreen.js";
 
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
 
@@ -719,6 +719,44 @@ export class App {
               jump: { id: "jump_new", type: "jump", destination: { blockId: "" } },
               end: { id: "end_new", type: "end" },
             };
+            const getSceneEditorOptions = () => {
+              const currentSceneId = this.root.querySelector('input[name="id"]')?.value.trim() || "__current_scene__";
+              const scenesById = new Map();
+              for (const scene of pack.references?.scenes ?? []) {
+                if (scene?.id) scenesById.set(scene.id, { ...scene, blocks: scene.blocks ?? [] });
+              }
+              for (const item of pack.categories?.scenes ?? []) {
+                const definition = item.definition ?? item;
+                if (!definition?.id) continue;
+                scenesById.set(definition.id, {
+                  id: definition.id,
+                  label: item.title || definition.title || definition.id,
+                  blocks: (definition.blocks ?? []).map((block) => ({ id: block.id })),
+                });
+              }
+              const currentBlocks = [...(blockContainer?.querySelectorAll("[data-scene-block]") ?? [])]
+                .map((card) => ({ id: card.querySelector('[data-block-field="id"]')?.value.trim() }))
+                .filter((block) => block.id);
+              scenesById.set(currentSceneId, { id: currentSceneId, label: "Current scene", blocks: currentBlocks });
+              return {
+                ...(pack.editorOptions ?? {}),
+                currentSceneId,
+                scenes: [...scenesById.values()],
+              };
+            };
+            const refreshSceneDestinations = () => {
+              const options = getSceneEditorOptions();
+              const selectors = [...(blockContainer?.querySelectorAll("[data-block-destination], [data-choice-destination]") ?? [])];
+              for (const select of selectors) {
+                let destination = {};
+                try { destination = JSON.parse(select.value || "{}"); } catch {}
+                const attribute = select.hasAttribute("data-block-destination") ? "data-block-destination" : "data-choice-destination";
+                const key = select.getAttribute(attribute) || "";
+                const replacement = document.createElement("div");
+                replacement.innerHTML = renderSceneDestinationSelect(destination, options, attribute, key);
+                select.parentElement.replaceWith(replacement.firstElementChild);
+              }
+            };
             const renderChoiceEditors = (card) => {
               const list = card.querySelector(".scene-choice-editor");
               if (!list) return;
@@ -753,6 +791,7 @@ export class App {
                   startSelect.value = "";
                 }
               }
+              refreshSceneDestinations();
             };
             this.root.querySelector('[data-action="block-add"]')?.addEventListener("click", () => {
               const type = this.root.querySelector("[data-block-new]")?.value;
@@ -769,7 +808,7 @@ export class App {
                 const block = structuredClone(template);
                 block.id = type + "_" + suffix;
                 const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderSceneBlockEditor(block, index, index + 1, pack.editorOptions ?? {});
+                wrapper.innerHTML = renderSceneBlockEditor(block, index, index + 1, getSceneEditorOptions());
                 const card = wrapper.firstElementChild;
                 if (!card) throw new Error("The block editor could not be created.");
                 blockContainer.append(card);
@@ -834,7 +873,7 @@ export class App {
               if (button.hasAttribute("data-choice-add") && choiceCard) {
                 const list = choiceCard.querySelector(".scene-choice-editor");
                 const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderSceneChoiceEditor({ id: "response_" + (list.querySelectorAll("[data-scene-choice-editor]").length + 1), text: "" }, list.querySelectorAll("[data-scene-choice-editor]").length, pack.editorOptions ?? {});
+                wrapper.innerHTML = renderSceneChoiceEditor({ id: "response_" + (list.querySelectorAll("[data-scene-choice-editor]").length + 1), text: "" }, list.querySelectorAll("[data-scene-choice-editor]").length, getSceneEditorOptions());
                 list.append(wrapper.firstElementChild);
                 renderChoiceEditors(choiceCard);
                 return;

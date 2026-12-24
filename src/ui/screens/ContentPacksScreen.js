@@ -284,7 +284,7 @@ function modifierFields(effect) {
   return durationFields(effect, false)+'<div class="scene-effect-editor__modifier"><label><span>Stacking</span><select data-effect-field="stacking">'+["stack","refresh","replace","ignore"].map((id)=>'<option value="'+id+'"'+((effect.stacking??"stack")===id?' selected':'')+'>'+id+'</option>').join("")+'</select></label><label><span>Stacking key (optional)</span><input data-effect-field="stackingKey" value="'+escapeHtml(effect.stackingKey ?? "")+'" /></label></div>';
 }
 
-function renderSceneDestinationSelect(destination, options = {}, attribute, key = "") {
+export function renderSceneDestinationSelect(destination, options = {}, attribute, key = "") {
   const scenes = options.scenes ?? [];
   const currentSceneId = options.currentSceneId ?? "";
   const target = destination && typeof destination === "object" ? destination : {};
