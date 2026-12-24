@@ -513,7 +513,8 @@ export function renderConditionFields(condition = {}, options = {}) {
   const properties = category.properties ?? [];
   const selectedProperty = properties.find((entry) => entry.path === path);
   const propertyOptions = properties.map((entry, index) => '<option value="' + escapeHtml(entry.path) + '"' + (entry.path === path || (!selectedProperty && !path && index === 0) ? ' selected' : '') + '>' + escapeHtml(entry.label) + '</option>').join("");
-  const missingProperty = path && !selectedProperty ? '<option value="' + escapeHtml(path) + '" selected>Unavailable: ' + escapeHtml(path) + '</option>' : '';\n  const emptyProperty = properties.length ? '' : '<option value="" selected disabled>No properties available in this category</option>';
+  const missingProperty = path && !selectedProperty ? '<option value="' + escapeHtml(path) + '" selected>Unavailable: ' + escapeHtml(path) + '</option>' : '';
+  const emptyProperty = properties.length ? '' : '<option value="" selected disabled>No properties available in this category</option>';
   const property = selectedProperty ?? properties[0] ?? { path: "", valueType: "number", values: [] };
   const operator = condition.operator ?? (root === "storyFlags" ? "hasFlag" : property.valueType === "number" ? "gte" : "eq");
   const operators = root === "storyFlags" ? ["hasFlag", "notHasFlag"] : property.valueType === "number" ? ["eq", "ne", "gt", "gte", "lt", "lte"] : ["eq", "ne"];
