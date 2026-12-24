@@ -459,7 +459,7 @@ export class App {
           };
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
-          this.root.addEventListener("change", (event) => {
+          this.root.querySelector(".content-item-editor").addEventListener("change", (event) => {
             const categorySelect = event.target.closest("[data-condition-root]");
             if (!categorySelect) return;
             const editor = categorySelect.closest("[data-condition-editor]");
