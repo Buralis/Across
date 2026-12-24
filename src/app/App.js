@@ -5,7 +5,7 @@ import {
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderNpcPortraitEntry } from "../ui/screens/ContentPacksScreen.js";
 
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
 
@@ -389,6 +389,14 @@ export class App {
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
           if (isNpc) {
+            const portraitList = this.root.querySelector("[data-portrait-list]");
+            this.root.querySelector("[data-portrait-add]")?.addEventListener("click", () => {
+              portraitList.insertAdjacentHTML("beforeend", renderNpcPortraitEntry({ expression: "normal" }, pack));
+            });
+            portraitList?.addEventListener("click", (event) => {
+              const remove = event.target.closest("[data-portrait-remove]");
+              if (remove) remove.closest("[data-npc-portrait-entry]")?.remove();
+            });
             const presenceList = this.root.querySelector("[data-presence-list]");
             this.root.querySelector("[data-presence-add]")?.addEventListener("click", () => {
               presenceList.insertAdjacentHTML("beforeend", renderNpcPresenceEntry("", { baseChance: 50, interactionAvailability: "available" }, pack));
@@ -947,9 +955,12 @@ export class App {
             submit.disabled = true;
             try {
               const data = new FormData(form);
-              const advanced = JSON.parse(String(data.get("advanced") || "{}"));
-              if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced data must be a JSON object.");
+              const advanced = isNpc
+                ? { ...(definition ?? {}), availability: definition?.availability ?? { schedule: "not_configured" } }
+                : JSON.parse(String(data.get("advanced") || "{}"));
+              if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced data must be an object.");
               if (isNpc) {
+                for (const key of ["source", "id", "firstName", "lastName", "age", "gender", "occupation", "description", "residenceId", "workplaceId", "personality", "initialAttributes", "initialSkills", "initialRelationships", "tags", "initialStatuses", "initiallyKnown", "initialEmploymentStatus", "presence", "portraits"]) delete advanced[key];
                 const presenceLocations = {};
                 for (const [index, entry] of [...form.querySelectorAll("[data-npc-presence-entry]")].entries()) {
                   const locationId = entry.querySelector("[data-presence-location]").value.trim();
@@ -1036,6 +1047,35 @@ export class App {
                   if (Object.keys(values).length) advanced[type] = values;
                   else delete advanced[type];
                 }
+                const portraits = {};
+                const cardPortrait = String(data.get("portraitCard") || "").trim();
+                if (cardPortrait) portraits.card = cardPortrait;
+                const conversation = {};
+                const portraitKeys = new Set();
+                for (const [portraitIndex, entry] of [...form.querySelectorAll("[data-npc-portrait-entry]")].entries()) {
+                  const locationId = entry.querySelector("[data-portrait-location]").value;
+                  const periodId = entry.querySelector("[data-portrait-period]").value;
+                  const expression = entry.querySelector("[data-portrait-expression]").value;
+                  const src = entry.querySelector("[data-portrait-src]").value.trim();
+                  if (!src) throw new Error("Portrait " + (portraitIndex + 1) + " needs an image path.");
+                  if (locationId && !(pack.references?.locations ?? pack.categories?.locations ?? []).some((item) => item.id === locationId)) throw new Error("Portrait " + (portraitIndex + 1) + " uses an unknown location.");
+                  if (periodId && !(pack.editorOptions?.periods ?? []).some((item) => item.id === periodId)) throw new Error("Portrait " + (portraitIndex + 1) + " uses an unknown period.");
+                  const key = [locationId || "default", periodId || "default", expression].join("|");
+                  if (portraitKeys.has(key)) throw new Error("Duplicate portrait for the same location, period and expression.");
+                  portraitKeys.add(key);
+                  const scope = locationId || "default";
+                  if (!conversation[scope]) conversation[scope] = {};
+                  const period = periodId || "default";
+                  if (scope === "default") {
+                    conversation.default[expression] = src;
+                  } else {
+                    if (!conversation[scope][period]) conversation[scope][period] = {};
+                    conversation[scope][period][expression] = src;
+                  }
+                }
+                if (Object.keys(conversation).length) portraits.conversation = conversation;
+                if (Object.keys(portraits).length) advanced.portraits = portraits;
+                else delete advanced.portraits;
               }
               if (isScene) {
                 advanced.blocks = [...form.querySelectorAll("[data-scene-block]")].map((card, index) => {
