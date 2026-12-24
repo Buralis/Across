@@ -119,9 +119,7 @@ export class SceneManager {
       error: null,
       media: null,
       history: structuredClone(currentSession.history ?? []),
-      usedChoices: structuredClone(currentSession.usedChoices ?? {}),
       startedAt: structuredClone(this.getGameState().time),
-      lastResponseText: null,
     });
 
     const navigation = this.processAutomaticBlocks();
@@ -230,7 +228,6 @@ export class SceneManager {
     const currentSession = this.getCurrentSession();
     this.updateSceneState({
       ...currentSession,
-      lastResponseText: null,
       choices: [
         ...currentSession.choices,
         {

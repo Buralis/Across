@@ -1066,10 +1066,7 @@ export class Game {
       typeof snapshot.scene.completed !== "boolean" ||
       !Array.isArray(snapshot.scene.choices) ||
       !Array.isArray(snapshot.scene.history) ||
-      !isRecord(snapshot.scene.usedChoices) ||
       !isRecord(snapshot.scene.variables) ||
-      (snapshot.scene.lastResponseText !== null &&
-        typeof snapshot.scene.lastResponseText !== "string") ||
       !Number.isInteger(snapshot.scene.stepCount) ||
       snapshot.scene.stepCount < 0
     ) {

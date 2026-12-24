@@ -181,51 +181,44 @@ export class ContentRegistry {
           for (const choice of block.choices) {
             if (
               !choice ||
-              (choice.once !== undefined &&
-                typeof choice.once !== "boolean") ||
-              (choice.responseText !== undefined &&
-                typeof choice.responseText !== "string") ||
               typeof choice.id !== "string" ||
               choice.id.length === 0 ||
               choiceIds.has(choice.id) ||
               typeof choice.text !== "string" ||
               choice.text.length === 0 ||
-              (!choice.check && !choice.destination)
+              !choice.destination ||
+              choice.check !== undefined ||
+              choice.effects !== undefined ||
+              choice.requirements !== undefined ||
+              choice.once !== undefined ||
+              choice.responseText !== undefined
             ) {
               throw new Error(
                 `Choice block "${block.id}" has an invalid or duplicate choice.`,
               );
             }
             choiceIds.add(choice.id);
-            if (choice.destination) {
-              destinations.push(choice.destination);
-            }
-            if (choice.check) {
-              this.validateCheckDefinition(choice.check, choice.id);
-              destinations.push(
-                choice.check.successNext,
-                choice.check.failureNext,
-              );
-            }
-            this.validateChoiceRequirements(
-              choice.requirements ?? [],
-              conditionEvaluator,
-              choice.id,
-            );
-            this.validateSceneEffects(choice.effects ?? [], choice.id);
+            destinations.push({
+              destination: choice.destination,
+              allowSceneJump: false,
+              label: "Choice " + choice.id,
+            });
           }
         }
 
         if (block.type === "condition") {
           conditionEvaluator.validate(block.condition);
-          destinations.push(block.trueNext, block.falseNext);
+          destinations.push(
+            { destination: block.trueNext, allowSceneJump: false, label: "Condition " + block.id + " true destination" },
+            { destination: block.falseNext, allowSceneJump: false, label: "Condition " + block.id + " false destination" },
+          );
         }
 
         if (block.type === "check") {
           this.validateCheckDefinition(block.check, block.id);
           destinations.push(
-            block.check.successNext,
-            block.check.failureNext,
+            { destination: block.check.successNext, allowSceneJump: false, label: "Check " + block.id + " success destination" },
+            { destination: block.check.failureNext, allowSceneJump: false, label: "Check " + block.id + " failure destination" },
           );
           if (block.prompt !== undefined && typeof block.prompt !== "string") {
             throw new Error(`Check block "${block.id}" has invalid prompt text.`);
@@ -245,53 +238,29 @@ export class ContentRegistry {
         }
 
         if (block.type === "jump") {
-          destinations.push(block.destination);
+          destinations.push({
+            destination: block.destination,
+            allowSceneJump: true,
+            label: "Jump " + block.id + " destination",
+          });
         }
 
         if (block.next !== undefined && block.next !== null) {
-          destinations.push(block.next);
+          destinations.push({
+            destination: block.next,
+            allowSceneJump: false,
+            label: "Block " + block.id + " next destination",
+          });
         }
       }
 
       if (validateDestinations) {
-        for (const destination of destinations) {
-          this.validateSceneDestination(scene, destination, sceneById);
+        for (const entry of destinations) {
+          this.validateSceneDestination(scene, entry.destination, sceneById, {
+            allowSceneJump: entry.allowSceneJump,
+            label: entry.label,
+          });
         }
-      }
-    }
-  }
-
-  validateChoiceRequirements(requirements, conditionEvaluator, choiceId) {
-    if (!Array.isArray(requirements)) {
-      throw new Error(`Choice "${choiceId}" requirements must be an array.`);
-    }
-    for (const requirement of requirements) {
-      conditionEvaluator.validate(requirement);
-    }
-  }
-
-  validateSceneEffects(effects, choiceId) {
-    if (!Array.isArray(effects)) {
-      throw new Error(`Choice "${choiceId}" effects must be an array.`);
-    }
-
-    for (const effect of effects) {
-      if (effect?.type === "sceneVariable") {
-        if (
-          typeof effect.key !== "string" ||
-          effect.key.length === 0 ||
-          !["boolean", "string", "number"].includes(typeof effect.value) ||
-          (typeof effect.value === "number" &&
-            !Number.isFinite(effect.value))
-        ) {
-          throw new Error(`Choice "${choiceId}" contains an invalid scene variable.`);
-        }
-      } else {
-        EffectManager.validateDefinition(
-          effect,
-          this.getRelationshipMetricIds(),
-          this.collections.get("influences") ?? influenceDefinitions,
-        );
       }
     }
   }
@@ -336,37 +305,32 @@ export class ContentRegistry {
     }
   }
 
-  validateSceneDestination(sourceScene, destination, sceneById) {
+  validateSceneDestination(sourceScene, destination, sceneById, { allowSceneJump = false, label = "Scene destination" } = {}) {
     if (
       !destination ||
       typeof destination !== "object" ||
       Array.isArray(destination) ||
       (destination.sceneId !== undefined &&
-        typeof destination.sceneId !== "string") ||
+        (typeof destination.sceneId !== "string" || !destination.sceneId)) ||
       (destination.blockId !== undefined &&
-        typeof destination.blockId !== "string") ||
-      (destination.sceneId === undefined &&
-        destination.blockId === undefined)
+        (typeof destination.blockId !== "string" || !destination.blockId)) ||
+      (destination.sceneId === undefined && destination.blockId === undefined)
     ) {
-      throw new Error(
-        `Scene "${sourceScene.id}" contains an invalid navigation destination.`,
-      );
+      throw new Error(`Scene "${sourceScene.id}" has an invalid ${label.toLowerCase()}.`);
     }
 
-    const targetSceneId = destination.sceneId ?? sourceScene.id;
-    const targetScene = sceneById.get(targetSceneId);
-    if (!targetScene) {
-      throw new Error(
-        `Scene "${sourceScene.id}" points to unknown scene "${targetSceneId}".`,
-      );
+    if (destination.sceneId !== undefined) {
+      if (!allowSceneJump || destination.blockId !== undefined || destination.sceneId === sourceScene.id) {
+        throw new Error(`Scene "${sourceScene.id}" has an invalid ${label.toLowerCase()}: only Jump blocks may launch another scene, and they must target its entry point.`);
+      }
+      if (!sceneById.has(destination.sceneId)) {
+        throw new Error(`Scene "${sourceScene.id}" points to unknown scene "${destination.sceneId}".`);
+      }
+      return;
     }
 
-    const targetBlockId =
-      destination.blockId ?? targetScene.startBlockId ?? targetScene.blocks[0].id;
-    if (!targetScene.blocks.some((block) => block.id === targetBlockId)) {
-      throw new Error(
-        `Scene "${sourceScene.id}" points to unknown block "${targetBlockId}" in scene "${targetSceneId}".`,
-      );
+    if (!sourceScene.blocks.some((block) => block.id === destination.blockId)) {
+      throw new Error(`Scene "${sourceScene.id}" points to unknown block "${destination.blockId}" in its own scene.`);
     }
   }
 

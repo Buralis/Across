@@ -113,13 +113,7 @@ export class ScenePlayer {
           </section>
         ` : ""}
         <section class="scene-stage" aria-live="polite">
-          ${view.lastResponseText ? `
-            <article class="scene-text scene-text--player">
-              <span class="scene-text__speaker">You</span>
-              <p>${escapeHtml(view.lastResponseText)}</p>
-            </article>
-          ` : ""}
-          ${renderSceneBlock(view)}
+${renderSceneBlock(view)}
         </section>
         ${view.lastCheckResult ? `<p class="scene-check-feedback" role="status">${escapeHtml(formatCheckFeedback(view.lastCheckResult))}</p>` : ""}
         ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
