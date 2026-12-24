@@ -503,6 +503,57 @@ export class App {
             });
             const questEffectOptions = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories?.characters ?? [] };
             this.root.addEventListener("click", (event) => {
+              const branchAdd = event.target.closest("[data-quest-branch-add]");
+              if (branchAdd) {
+                const list = branchAdd.closest("[data-quest-branches]").querySelector("[data-quest-branch-list]");
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderQuestEntryEditor({ id: "stage_template", title: "Stage", objectiveIds: [], branches: [{ id: "branch_" + (list.children.length + 1), nextStageId: "", conditions: [{ path: "player.attributes.charisma", operator: "gte", value: 5 }] }] }, 0, "stage", { ...(pack.editorOptions ?? {}), stages: readQuestOptions("stage"), objectives: readQuestOptions("objective"), quests: (pack.references?.quests ?? pack.categories?.quests ?? []), scenes: getReferenceItems(pack, "scenes") });
+                const branch = wrapper.querySelector("[data-quest-branch]");
+                if (branch) list.append(branch);
+                return;
+              }
+              const branchRemove = event.target.closest("[data-quest-branch-remove]");
+              if (branchRemove) {
+                const list = branchRemove.closest("[data-quest-branch-list]");
+                branchRemove.closest("[data-quest-branch]")?.remove();
+                list?.querySelectorAll(":scope > [data-quest-branch]").forEach((card, index) => { card.querySelector("strong").textContent = "Branch " + (index + 1); });
+                return;
+              }
+              const branchConditionAdd = event.target.closest("[data-quest-branch-condition-add]");
+              if (branchConditionAdd) {
+                const list = branchConditionAdd.closest(".scene-block-list").querySelector("[data-quest-branch-condition-list]");
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 5 }, list.children.length, "startingCondition");
+                const condition = wrapper.firstElementChild.querySelector("[data-quest-condition]");
+                const article = document.createElement("article");
+                article.className = "scene-block-editor";
+                article.innerHTML = '<div class="scene-block-editor__heading"><strong>Condition ' + (list.children.length + 1) + '</strong><button type="button" class="button-secondary" data-quest-branch-condition-remove>Remove</button></div>';
+                article.append(condition);
+                list.append(article);
+                return;
+              }
+              const branchConditionRemove = event.target.closest("[data-quest-branch-condition-remove]");
+              if (branchConditionRemove) {
+                const list = branchConditionRemove.closest("[data-quest-branch-condition-list]");
+                branchConditionRemove.closest(".scene-block-editor")?.remove();
+                list?.querySelectorAll(":scope > .scene-block-editor").forEach((card, index) => { const heading = card.querySelector("strong"); if (heading) heading.textContent = "Condition " + (index + 1); });
+                return;
+              }
+              const triggerAdd = event.target.closest("[data-quest-trigger-add]");
+              if (triggerAdd) {
+                const list = triggerAdd.closest("[data-quest-stage-triggers]").querySelector("[data-quest-trigger-list]");
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = '<article class="scene-block-editor" data-quest-trigger><div class="scene-block-editor__heading"><strong>Scene trigger ' + (list.children.length + 1) + '</strong><button type="button" class="button-secondary" data-quest-trigger-remove>Remove</button></div>' + renderReferenceSelect("triggerSceneId", "Scene to launch", getReferenceItems(pack, "scenes"), "") .replace('name="triggerSceneId"', 'data-trigger-field="sceneId"') + '</article>';
+                list.append(wrapper.firstElementChild);
+                return;
+              }
+              const triggerRemove = event.target.closest("[data-quest-trigger-remove]");
+              if (triggerRemove) {
+                const list = triggerRemove.closest("[data-quest-trigger-list]");
+                triggerRemove.closest("[data-quest-trigger]")?.remove();
+                list?.querySelectorAll(":scope > [data-quest-trigger]").forEach((card, index) => { card.querySelector("strong").textContent = "Scene trigger " + (index + 1); });
+                return;
+              }
               const add = event.target.closest("[data-quest-condition-add]");
               if (add) {
                 const fieldName = add.dataset.questConditionAdd;
@@ -1256,6 +1307,22 @@ export class App {
                       });
                       if (type === "stage") {
                         entry.effects = [...card.querySelectorAll("[data-quest-effect-list] [data-scene-effect]")].map((effectCard, effectIndex) => parseQuestEffectCard(effectCard, effectIndex));
+                        entry.branches = [...card.querySelectorAll("[data-quest-branch-list] > [data-quest-branch]")].map((branchCard, branchIndex) => {
+                          const id = branchCard.querySelector('[data-branch-field="id"]')?.value.trim();
+                          const nextStageId = branchCard.querySelector('[data-branch-field="nextStageId"]')?.value.trim();
+                          const conditions = [...branchCard.querySelectorAll("[data-quest-branch-condition-list] > .scene-block-editor [data-quest-condition]")].map((conditionCard, conditionIndex) => parseQuestConditionCard(conditionCard, conditionIndex));
+                          if (!id || !nextStageId || !conditions.length) throw new Error("Branch " + (branchIndex + 1) + " needs an ID, a next stage and at least one condition.");
+                          return { id, nextStageId, conditions };
+                        });
+                        if (!entry.branches.length) delete entry.branches;
+                        entry.triggers = [...card.querySelectorAll("[data-quest-trigger-list] > [data-quest-trigger]")].map((triggerCard, triggerIndex) => {
+                          const sceneId = triggerCard.querySelector('[data-trigger-field="sceneId"]')?.value.trim();
+                          if (!sceneId) throw new Error("Scene trigger " + (triggerIndex + 1) + " needs a scene.");
+                          return { type: "scene", sceneId };
+                        });
+                        if (!entry.triggers.length) delete entry.triggers;
+                        entry.unlockQuestIds = [...(card.querySelector('[data-quest-unlock-ids]')?.selectedOptions ?? [])].map((option) => option.value).filter(Boolean);
+                        if (!entry.unlockQuestIds.length) delete entry.unlockQuestIds;
                       }
                       if (type === "objective") {
                         if (entry.type === "condition") {
@@ -1275,8 +1342,8 @@ export class App {
                         const name = input.dataset.questField;
                         if (name === "objectiveIds") continue;
                         try {
-                          const value = JSON.parse(input.value || (name === "conditions" || name === "revealWhen" || name === "branches" || name === "triggers" || name === "effects" || name === "unlockQuestIds" ? "[]" : "{}"));
-                          const arrayFields = ["conditions","revealWhen","branches","triggers","effects","unlockQuestIds"];
+                          const value = JSON.parse(input.value || (name === "conditions" || name === "revealWhen" ? "[]" : "{}"));
+                          const arrayFields = ["conditions","revealWhen"];
                           if (!value || typeof value !== "object" || (arrayFields.includes(name) ? !Array.isArray(value) : Array.isArray(value))) throw new Error("Invalid JSON type.");
                           if (Object.keys(value).length || Array.isArray(value)) entry[name] = value;
                         } catch (error) { throw new Error("Invalid " + name + " JSON in " + type + " " + (index + 1) + ": " + error.message); }
