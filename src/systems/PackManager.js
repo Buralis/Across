@@ -1,6 +1,5 @@
-function matchesContentFilename(filename, id) {
-  return typeof filename === "string" && filename === id + ".json";
-}
+const matchesContentFilename = (filename, id) =>
+  typeof filename === "string" && filename === id + ".json";
 
 
 function parseVersion(version) {
