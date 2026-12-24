@@ -984,7 +984,14 @@ export class ContentRegistry {
       if (
         (definition.startTriggers !== undefined &&
           !Array.isArray(definition.startTriggers)) ||
-        (definition.tags !== undefined && !Array.isArray(definition.tags))
+        (definition.tags !== undefined &&
+          (!Array.isArray(definition.tags) ||
+            definition.tags.some(
+              (tag) =>
+                typeof tag !== "string" ||
+                !/^[a-z][a-z0-9_-]*$/.test(tag),
+            ) ||
+            new Set(definition.tags).size !== definition.tags.length))
       ) {
         throw new Error(`Quest "${questId}" has invalid trigger or tag lists.`);
       }
@@ -1162,7 +1169,8 @@ export class ContentRegistry {
           (stage.objectiveMode !== undefined &&
             !["independent", "sequential"].includes(stage.objectiveMode)) ||
           (stage.nextStageId !== undefined &&
-            typeof stage.nextStageId !== "string")
+            (typeof stage.nextStageId !== "string" ||
+              !/^[a-z][a-z0-9_]*$/.test(stage.nextStageId)))
         ) {
           throw new Error(`Quest "${questId}" contains an invalid stage.`);
         }
@@ -1187,15 +1195,19 @@ export class ContentRegistry {
             );
           }
         }
+        const branchIds = new Set();
         for (const branch of stage.branches ?? []) {
           if (
             !isRecord(branch) ||
             typeof branch.id !== "string" ||
             !/^[a-z][a-z0-9_]*$/.test(branch.id) ||
-            typeof branch.nextStageId !== "string"
+            branchIds.has(branch.id) ||
+            typeof branch.nextStageId !== "string" ||
+            !/^[a-z][a-z0-9_]*$/.test(branch.nextStageId)
           ) {
             throw new Error(`Stage "${stage.id}" has an invalid branch.`);
           }
+          branchIds.add(branch.id);
           validateConditions(
             branch.conditions ?? [],
             `Branch "${branch.id}" conditions`,
@@ -1242,13 +1254,6 @@ export class ContentRegistry {
         ) {
           throw new Error(`Quest "${questId}" has invalid associated ${label}s.`);
         }
-      }
-      if (
-        (definition.tags ?? []).some(
-          (tag) => typeof tag !== "string" || !tag.trim(),
-        )
-      ) {
-        throw new Error(`Quest "${questId}" has invalid tags.`);
       }
       validateEffects(definition.rewards ?? [], `Quest "${questId}" rewards`);
       validateEffects(
