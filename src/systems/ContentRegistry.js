@@ -1586,37 +1586,61 @@ export class ContentRegistry {
     );
     const validSubActivities = [];
     const subActivityErrors = [];
+    const validId = (value) =>
+      typeof value === "string" && /^[a-z][a-z0-9_]*$/.test(value);
+    const validateActivityText = (definition, label) => {
+      if (
+        !validId(definition?.id) ||
+        typeof definition.name !== "string" ||
+        !definition.name.trim() ||
+        typeof definition.description !== "string" ||
+        !definition.description.trim()
+      ) {
+        throw new Error(`${label} "${definition?.id ?? "unknown"}" has invalid required metadata.`);
+      }
+    };
+    const validateOptionalScene = (definition, label) => {
+      if (
+        definition.sceneId !== undefined &&
+        (typeof definition.sceneId !== "string" || !sceneIds.has(definition.sceneId))
+      ) {
+        throw new Error(
+          `${label} "${definition.id}" references unknown scene "${definition.sceneId}".`,
+        );
+      }
+    };
+    const validateOptionalImage = (definition, label) => {
+      if (
+        definition.image !== undefined &&
+        (typeof definition.image !== "string" ||
+          !definition.image.startsWith("assets/activities/") ||
+          definition.image.includes("..") ||
+          definition.image.includes("\\") ||
+          !/\.(svg|png|jpe?g|webp)$/i.test(definition.image))
+      ) {
+        throw new Error(`${label} "${definition.id}" has an invalid image path.`);
+      }
+    };
 
     for (const subActivity of activities.subActivities) {
       try {
+        validateActivityText(subActivity, "Sub-activity");
         if (
-          typeof subActivity.name !== "string" ||
-          typeof subActivity.description !== "string" ||
           (subActivity.durationMinutes !== undefined &&
             (!Number.isInteger(subActivity.durationMinutes) ||
-              subActivity.durationMinutes < 0))
+              subActivity.durationMinutes < 0)) ||
+          (subActivity.moneyCost !== undefined &&
+            (!Number.isFinite(subActivity.moneyCost) || subActivity.moneyCost < 0)) ||
+          (subActivity.moneyReward !== undefined &&
+            (!Number.isFinite(subActivity.moneyReward) || subActivity.moneyReward < 0))
         ) {
-          throw new Error(`Sub-activity "${subActivity.id}" has invalid content.`);
+          throw new Error(`Sub-activity "${subActivity.id}" has invalid duration or money values.`);
         }
 
         this.validateAvailability(subActivity.availability, subActivity.id);
-        for (const field of ["moneyCost", "moneyReward"]) {
-          if (
-            subActivity[field] !== undefined &&
-            (!Number.isFinite(subActivity[field]) || subActivity[field] < 0)
-          ) {
-            throw new Error(`Sub-activity "${subActivity.id}" has an invalid ${field}.`);
-          }
-        }
         this.validateRequirements(subActivity.requirements ?? {}, subActivity.id);
-        if (
-          subActivity.sceneId !== undefined &&
-          !sceneIds.has(subActivity.sceneId)
-        ) {
-          throw new Error(
-            `Sub-activity "${subActivity.id}" references unknown scene "${subActivity.sceneId}".`,
-          );
-        }
+        validateOptionalScene(subActivity, "Sub-activity");
+        validateOptionalImage(subActivity, "Sub-activity");
         if (!Array.isArray(subActivity.effects)) {
           throw new Error(`Sub-activity "${subActivity.id}" effects must be an array.`);
         }
@@ -1649,13 +1673,15 @@ export class ContentRegistry {
 
     for (const activity of activities.mainActivities) {
       try {
+        validateActivityText(activity, "Main activity");
         if (
-          typeof activity.name !== "string" ||
-          typeof activity.description !== "string" ||
+          (activity.type !== undefined && activity.type !== "pass_time") ||
           (activity.locationId !== null && !locationIds.has(activity.locationId)) ||
-          !Array.isArray(activity.subActivityIds)
+          !Array.isArray(activity.subActivityIds) ||
+          new Set(activity.subActivityIds).size !== activity.subActivityIds.length ||
+          activity.subActivityIds.some((id) => !validId(id))
         ) {
-          throw new Error(`Main activity "${activity.id}" has invalid content.`);
+          throw new Error(`Main activity "${activity.id}" has invalid content or references.`);
         }
         if (
           activity.type === "pass_time" &&
