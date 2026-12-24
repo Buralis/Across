@@ -1001,8 +1001,8 @@ export class App {
                       if (!id || !text) throw new Error("Choice " + (choiceIndex + 1) + " needs an ID and button text.");
                       if (!destinationRaw) throw new Error("Choice " + (choiceIndex + 1) + " needs a destination block.");
                       const destination = JSON.parse(destinationRaw);
-                      if (!destination?.blockId) throw new Error("Choice " + (choiceIndex + 1) + " needs a destination block ID.");
-                      return { id, text, destination };
+                      if (!destination?.blockId || destination.sceneId) throw new Error("Choice " + (choiceIndex + 1) + " must target a block in the current scene.");
+                      return { id, text, destination: { blockId: destination.blockId } };
                     });
                     if (!choices.length) throw new Error("A choice block needs at least one choice.");
                     if (new Set(choices.map((choice) => choice.id)).size !== choices.length) throw new Error("Choice IDs must be unique within a choice block.");
@@ -1123,8 +1123,8 @@ export class App {
 
                 const currentSceneId = String(data.get("id") || "").trim();
                 const validateLocalDestination = (destination, label) => {
+                  if (destination?.sceneId) throw new Error(label + " must target a block in the current scene.");
                   if (!destination?.blockId) return;
-                  if (destination.sceneId) throw new Error(label + " must target a block in the current scene.");
                   if (!blockIds.has(destination.blockId)) {
                     throw new Error(label + ' points to missing block "' + destination.blockId + '".');
                   }
