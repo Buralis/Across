@@ -288,19 +288,30 @@ export function renderSceneDestinationSelect(destination, options = {}, attribut
   const scenes = options.scenes ?? [];
   const currentSceneId = options.currentSceneId ?? "";
   const target = destination && typeof destination === "object" ? destination : {};
+  const allowSceneJump = options.allowSceneJump === true;
+  const currentScene = scenes.find((scene) => scene.id === currentSceneId);
   const targetSceneId = target.sceneId || currentSceneId;
   const targetScene = scenes.find((scene) => scene.id === targetSceneId);
+  const isSceneOnlyTarget = Boolean(target.sceneId && target.sceneId !== currentSceneId && !target.blockId);
   const targetBlockExists = (targetScene?.blocks ?? []).some((block) => block.id === target.blockId);
-  const selected = target.blockId
-    ? JSON.stringify({ ...(targetSceneId && targetSceneId !== currentSceneId ? { sceneId: targetSceneId } : {}), blockId: target.blockId })
-    : "";
+  const selected = isSceneOnlyTarget
+    ? JSON.stringify({ sceneId: target.sceneId })
+    : target.blockId && !target.sceneId
+      ? JSON.stringify({ blockId: target.blockId })
+      : "";
   const values = ['<option value="">Select a destination…</option>'];
-  if (selected && !targetBlockExists) values.push('<option value="' + escapeHtml(selected) + '" selected>Missing destination: ' + escapeHtml([target.sceneId, target.blockId].filter(Boolean).join(" / ")) + '</option>');
-  for (const scene of scenes) {
-    for (const block of scene.blocks ?? []) {
-      const value = JSON.stringify({ ...(scene.id !== currentSceneId ? { sceneId: scene.id } : {}), blockId: block.id });
-      const label = (scene.id === currentSceneId ? "Current scene" : scene.label || scene.id) + " · " + block.id;
-      values.push('<option value="' + escapeHtml(value) + '"' + (value === selected ? " selected" : "") + '>' + escapeHtml(label) + '</option>');
+  if (selected && (isSceneOnlyTarget ? !allowSceneJump || !targetScene : !targetBlockExists)) {
+    values.push('<option value="' + escapeHtml(selected) + '" selected>Unavailable destination: ' + escapeHtml([target.sceneId, target.blockId].filter(Boolean).join(" / ")) + '</option>');
+  }
+  for (const block of currentScene?.blocks ?? []) {
+    const value = JSON.stringify({ blockId: block.id });
+    values.push('<option value="' + escapeHtml(value) + '"' + (value === selected ? " selected" : "") + '>Current scene · ' + escapeHtml(block.id) + '</option>');
+  }
+  if (allowSceneJump) {
+    for (const scene of scenes) {
+      if (scene.id === currentSceneId) continue;
+      const value = JSON.stringify({ sceneId: scene.id });
+      values.push('<option value="' + escapeHtml(value) + '"' + (value === selected ? " selected" : "") + '>Launch scene · ' + escapeHtml(scene.label || scene.id) + '</option>');
     }
   }
   return '<label><span>Destination</span><select ' + attribute + '="' + escapeHtml(key) + '">' + values.join("") + '</select></label>';
@@ -329,7 +340,7 @@ export function renderSceneBlockEditor(block, index = 0, count = 1, options = {}
   else if(type==="condition"){const c=block.condition ?? {};const roots=["player","money","gameVariables","inventory","relationships","questProgress","storyFlags","activeEffects","location","time","scene"];const parts=String(c.path ?? "").split(".");const root=parts.shift() || "player";editor='<div class="scene-block-fields"><label><span>State category</span><select data-block-field="conditionRoot">'+roots.map(item=>'<option value="'+item+'"'+(root===item?' selected':'')+'>'+item+'</option>').join("")+'</select></label>'+field("conditionPathSuffix","Property path (after category)",parts.join("."))+'<p class="content-pack-browser__hint">Use a property path such as attributes.charisma, game variable ID, or flag ID. For story flags, enter only the flag ID.</p><label><span>Operator</span><select data-block-field="conditionOperator">'+["eq","ne","gt","gte","lt","lte","hasFlag","notHasFlag"].map(op=>'<option value="'+op+'"'+(c.operator===op?' selected':'')+'>'+op+'</option>').join("")+'</select></label>'+field("conditionValue","Comparison value (JSON)",c.value===undefined?"":JSON.stringify(c.value))+'</div><h4>If true</h4>'+destinationFields("true",block.trueNext)+'<h4>If false</h4>'+destinationFields("false",block.falseNext);}
   else if(type==="check"){const c=block.check ?? {};const attrs=options.attributes ?? [];const modifiers=Array.isArray(c.modifiers)?c.modifiers:[];editor='<div class="scene-block-fields"><label><span>Attribute</span><select data-block-field="attributeId">'+(c.attributeId&&!attrs.some((item)=>item.id===c.attributeId)?'<option value="'+escapeHtml(c.attributeId)+'" selected>Unknown: '+escapeHtml(c.attributeId)+'</option>':'')+attrs.map((item)=>'<option value="'+escapeHtml(item.id)+'"'+(c.attributeId===item.id?' selected':'')+'>'+escapeHtml(item.label)+'</option>').join('')+'</select></label>'+field("skillId","Skill ID (optional)",c.skillId ?? "")+field("difficulty","Difficulty",c.difficulty ?? 0,"number")+field("context","Context ID (optional)",c.context ?? "")+'</div><section class="scene-block-list"><div class="scene-block-list__heading"><div><strong>Situational bonuses / penalties</strong><p>Adjusts this D100 roll only. Does not change the character.</p></div><button type="button" class="button-secondary" data-check-modifier-add>Add modifier</button></div><div data-check-modifier-list>'+modifiers.map((modifier,index)=>renderCheckModifierEditor(modifier,index)).join("")+'</div></section><h4>On success</h4>'+destinationFields("success",c.successNext)+'<h4>On failure</h4>'+destinationFields("failure",c.failureNext);}
   else if(type==="effect"){const effects=Array.isArray(block.effects)?block.effects:[];editor='<div class="scene-effect-list" data-scene-effect-list>'+effects.map((effect,i)=>renderSceneEffectEditor(effect,i,options)).join("")+'</div><button type="button" class="button-secondary" data-effect-add>Add effect</button>'+jsonField("effectSource","Effect source (optional JSON object)",block.effectSource,{});}
-  else if(type==="jump") editor=destinationFields("destination",block.destination);
+  else if(type==="jump") editor='<div class="scene-block-fields">'+renderSceneDestinationSelect(block.destination,{...options,allowSceneJump:true},"data-block-destination","destination")+'</div>';
   else if(type==="end") editor=field("message","Ending message (optional)",block.message ?? "");
   else editor='<textarea name="sceneBlock" rows="9" spellcheck="false" aria-label="Block JSON">'+escapeHtml(JSON.stringify(block,null,2))+'</textarea>';
   return '<article class="scene-block-editor" data-scene-block data-block-type="'+escapeHtml(type)+'"><div class="scene-block-editor__heading"><strong>Block '+(index+1)+' · '+escapeHtml(type)+'</strong><div><button type="button" class="button-secondary" data-block-up="'+index+'"'+(index===0?' disabled':'')+'>↑</button> <button type="button" class="button-secondary" data-block-down="'+index+'"'+(index===count-1?' disabled':'')+'>↓</button> <button type="button" class="button-secondary" data-block-remove="'+index+'">Remove</button></div></div>'+field("id","Block ID",block.id ?? "")+editor+(['text','media','choice','condition','check','effect','jump','end'].includes(type)?'<details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-block-extra rows="5" spellcheck="false">'+escapeHtml(JSON.stringify(extra,null,2))+'</textarea></details>':'')+'</article>';

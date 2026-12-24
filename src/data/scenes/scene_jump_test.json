@@ -11,8 +11,7 @@
       "id": "jump_to_view",
       "type": "jump",
       "destination": {
-        "sceneId": "scene_mixed_media",
-        "blockId": "mixed_text"
+        "sceneId": "scene_mixed_media"
       }
     }
   ]

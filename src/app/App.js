@@ -716,7 +716,7 @@ export class App {
               condition: { id: "condition_new", type: "condition", condition: {}, trueNext: null, falseNext: null },
               check: { id: "check_new", type: "check", check: {}, successNext: null, failureNext: null },
               effect: { id: "effect_new", type: "effect", effects: [] },
-              jump: { id: "jump_new", type: "jump", destination: { blockId: "" } },
+              jump: { id: "jump_new", type: "jump", destination: null },
               end: { id: "end_new", type: "end" },
             };
             const getSceneEditorOptions = () => {
@@ -753,7 +753,8 @@ export class App {
                 const attribute = select.hasAttribute("data-block-destination") ? "data-block-destination" : "data-choice-destination";
                 const key = select.getAttribute(attribute) || "";
                 const replacement = document.createElement("div");
-                replacement.innerHTML = renderSceneDestinationSelect(destination, options, attribute, key);
+                const allowSceneJump = select.closest('[data-block-type="jump"]') !== null;
+                replacement.innerHTML = renderSceneDestinationSelect(destination, { ...options, allowSceneJump }, attribute, key);
                 select.parentElement.replaceWith(replacement.firstElementChild);
               }
             };
@@ -1009,7 +1010,8 @@ export class App {
                   }
                   if (["condition","check","effect","jump","end"].includes(type)) {
                     const block={id:card.querySelector('[data-block-field="id"]').value.trim(),type};
-                    const destination=(prefix)=>{const raw=card.querySelector('[data-block-destination="'+prefix+'"]')?.value ?? "";if(!raw)return null;const value=JSON.parse(raw);if(!value?.blockId)throw new Error("A destination block ID is required.");return value;};
+                    const destination=(prefix)=>{const raw=card.querySelector('[data-block-destination="'+prefix+'"]')?.value ?? "";if(!raw)return null;const value=JSON.parse(raw);if(!value?.blockId || value.sceneId)throw new Error("A destination block in the current scene is required.");return { blockId: value.blockId };};
+                    const jumpDestination=()=>{const raw=card.querySelector('[data-block-destination="destination"]')?.value ?? "";if(!raw)throw new Error("Choose a destination block or another scene.");const value=JSON.parse(raw);if(value?.sceneId && !value.blockId)return { sceneId: value.sceneId };if(value?.blockId && !value.sceneId)return { blockId: value.blockId };throw new Error("A Jump must target a block in this scene or launch another scene.");};
                     const readJson=(name,fallback,array=false)=>{const input=card.querySelector('[data-block-json="'+name+'"]');if(!input)return fallback;const value=JSON.parse(input.value||JSON.stringify(fallback));if(!value||typeof value!=="object"||(array?!Array.isArray(value):Array.isArray(value)))throw new Error(name+" has an invalid JSON type.");return value;};
                     try {
                       if(type==="condition"){const root=card.querySelector('[data-block-field="conditionRoot"]').value;const suffix=card.querySelector('[data-block-field="conditionPathSuffix"]').value.trim().split(".").filter(Boolean).join(".");const path=[root,suffix].filter(Boolean).join(".");const operator=card.querySelector('[data-block-field="conditionOperator"]').value;const raw=card.querySelector('[data-block-field="conditionValue"]').value.trim();if(["storyFlags"].includes(root)&&!suffix)throw new Error("A flag ID is required for story flag conditions.");if(!path)throw new Error("Condition path is required.");const condition={path,operator};if(!["hasFlag","notHasFlag"].includes(operator)){if(!raw)throw new Error("A comparison value is required.");condition.value=JSON.parse(raw);}block.condition=condition;block.trueNext=destination("true");block.falseNext=destination("false");if(!block.trueNext||!block.falseNext)throw new Error("Both condition destinations need a block ID.");}
@@ -1062,7 +1064,7 @@ export class App {
                         });
                         const source=card.querySelector('[data-block-json="effectSource"]');if(source?.value.trim())block.effectSource=readJson("effectSource",{});
                       }
-                      else if(type==="jump"){block.destination=destination("destination");if(!block.destination)throw new Error("A jump destination block ID is required.");}
+                      else if(type==="jump"){block.destination=jumpDestination();}
                       else if(type==="end"){const message=card.querySelector('[data-block-field="message"]').value.trim();if(message)block.message=message;}
                       const extra=card.querySelector("[data-block-extra]");if(extra){const values=JSON.parse(extra.value||"{}");if(!values||typeof values!=="object"||Array.isArray(values))throw new Error("Additional properties must be a JSON object.");Object.assign(block,values);}return block;
                     } catch(error){throw new Error("Invalid "+type+" block "+(index+1)+": "+error.message);}
@@ -1119,12 +1121,29 @@ export class App {
                   blockIds.add(block.id);
                 }
 
+                const currentSceneId = String(data.get("id") || "").trim();
                 const validateLocalDestination = (destination, label) => {
                   if (!destination?.blockId) return;
-                  if (destination.sceneId && destination.sceneId !== String(data.get("id") || "").trim()) return;
+                  if (destination.sceneId) throw new Error(label + " must target a block in the current scene.");
                   if (!blockIds.has(destination.blockId)) {
                     throw new Error(label + ' points to missing block "' + destination.blockId + '".');
                   }
+                };
+                const knownSceneIds = new Set([
+                  ...(pack.references?.scenes ?? []).map((scene) => scene.id),
+                  ...(pack.categories?.scenes ?? []).map((item) => (item.definition ?? item).id),
+                  currentSceneId,
+                ].filter(Boolean));
+                const validateJumpDestination = (destination, label) => {
+                  if (!destination) throw new Error(label + " needs a destination.");
+                  if (destination.sceneId) {
+                    if (destination.blockId) throw new Error(label + " can launch a scene, but cannot target a block inside another scene.");
+                    if (destination.sceneId === currentSceneId || !knownSceneIds.has(destination.sceneId)) {
+                      throw new Error(label + ' points to an unknown or current scene "' + destination.sceneId + '".');
+                    }
+                    return;
+                  }
+                  validateLocalDestination(destination, label);
                 };
 
                 const configuredStartBlockId = String(data.get("startBlockId") || "").trim();
@@ -1141,7 +1160,7 @@ export class App {
                     validateLocalDestination(block.check?.successNext, label + " success destination");
                     validateLocalDestination(block.check?.failureNext, label + " failure destination");
                   } else if (block.type === "jump") {
-                    validateLocalDestination(block.destination, label + " jump destination");
+                    validateJumpDestination(block.destination, label + " jump destination");
                   } else if (block.type === "choice") {
                     for (const [choiceIndex, choice] of (block.choices ?? []).entries()) {
                       const choiceLabel = label + " response " + (choiceIndex + 1);
