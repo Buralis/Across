@@ -1357,15 +1357,12 @@ export class App {
                 if (data.get("hasInteraction") === "on") {
                   const npcId = String(data.get("interactionNpcId") || "").trim();
                   if (!npcId) throw new Error("An NPC ID is required for an interaction.");
-                  const interaction = { npcId, repeatable: data.get("interactionRepeatable") === "on" };
+                  const repeatableControl = form.querySelector('input[name="interactionRepeatable"]');
+                  const interaction = { npcId, repeatable: Boolean(repeatableControl?.checked) };
                   const title = String(data.get("interactionTitle") || "").trim();
                   if (title) interaction.title = title;
-                  const conditionEntries = [...form.querySelectorAll("[data-scene-interaction-condition-list] [data-quest-entry=\"startingCondition\"]")];
-                  const availableWhen = conditionEntries.map((entry,index) => {
-                    const conditionCard = entry.querySelector("[data-quest-condition]");
-                    if (!conditionCard) throw new Error("Availability condition " + (index + 1) + " is missing its condition fields.");
-                    return parseQuestConditionCard(conditionCard,index);
-                  });
+                  const conditionCards = [...form.querySelectorAll("[data-scene-interaction-condition-list] [data-condition-editor]")];
+                  const availableWhen = conditionCards.map((conditionCard,index) => parseQuestConditionCard(conditionCard,index));
                   if (availableWhen.length) interaction.availableWhen = availableWhen;
                   const initialVariables = {};
                   for (const [index, entry] of [...form.querySelectorAll("[data-scene-variable]")].entries()) {
