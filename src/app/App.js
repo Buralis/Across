@@ -1537,6 +1537,10 @@ export class App {
                       for (const input of card.querySelectorAll("textarea[data-quest-field]")) {
                         const name = input.dataset.questField;
                         if (name === "objectiveIds") continue;
+                        if (name === "description") {
+                          entry.description = input.value;
+                          continue;
+                        }
                         try {
                           const value = JSON.parse(input.value || (name === "conditions" || name === "revealWhen" ? "[]" : "{}"));
                           const arrayFields = ["conditions","revealWhen"];
