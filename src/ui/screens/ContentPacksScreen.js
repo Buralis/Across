@@ -173,45 +173,10 @@ export function renderNpcPresenceEntry(locationId = "", config = {}, pack = {}) 
 }
 
 
-const NPC_EXPRESSIONS = ["normal", "happy", "sad", "angry", "afraid", "attracted"];
-
-export function renderNpcPortraitEntry(entry = {}, pack = {}) {
-  const locations = getReferenceItems(pack, "locations");
-  const locationOptions = '<option value="">Default (all locations)</option>' +
-    locations.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (entry.locationId === item.id ? " selected" : "") + '>' + escapeHtml(item.label) + '</option>').join("");
-  const periods = pack.editorOptions?.periods ?? [];
-  const periodOptions = '<option value="">Default (all periods)</option>' +
-    periods.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (entry.periodId === item.id ? " selected" : "") + '>' + escapeHtml(item.label) + '</option>').join("");
-  const expressionOptions = NPC_EXPRESSIONS.map((id) => '<option value="' + id + '"' + (entry.expression === id ? " selected" : "") + '>' + id.charAt(0).toUpperCase() + id.slice(1) + '</option>').join("");
-  return '<article class="scene-block-editor" data-npc-portrait-entry><div class="scene-block-fields">' +
-    '<label><span>Location</span><select data-portrait-location>' + locationOptions + '</select></label>' +
-    '<label><span>Period</span><select data-portrait-period>' + periodOptions + '</select></label>' +
-    '<label><span>Expression</span><select data-portrait-expression>' + expressionOptions + '</select></label>' +
-    '<label><span>Image path</span><input data-portrait-src value="' + escapeHtml(entry.src ?? "") + '" placeholder="assets/characters/name/expression.png" /></label>' +
-    '</div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-portrait-remove>Remove portrait</button></div></article>';
-}
-
-function renderNpcPortraitEditor(portraits = {}, pack = {}) {
-  const entries = [];
-  const conversation = portraits.conversation ?? {};
-  for (const [locationId, locationData] of Object.entries(conversation)) {
-    if (locationId === "default") {
-      for (const [expression, src] of Object.entries(locationData ?? {})) {
-        if (typeof src === "string") entries.push({ locationId: "", periodId: "", expression, src });
-      }
-      continue;
-    }
-    for (const [periodId, expressions] of Object.entries(locationData ?? {})) {
-      const resolvedPeriod = periodId === "default" ? "" : periodId;
-      for (const [expression, src] of Object.entries(expressions ?? {})) {
-        if (typeof src === "string") entries.push({ locationId, periodId: resolvedPeriod, expression, src });
-      }
-    }
-  }
-  return '<section class="scene-block-list" data-npc-portrait-editor><div class="scene-block-list__heading"><div><h2>Portraits</h2><p>Set the character card image and optional scene portraits by location, period and expression.</p></div></div>' +
-    '<label><span>Character card image</span><input name="portraitCard" value="' + escapeHtml(portraits.card ?? "") + '" placeholder="assets/characters/name/card.png" /></label>' +
-    '<div class="scene-block-list__heading"><div><h3>Scene portraits</h3><p>Leave location and period on Default for a general expression.</p></div><button type="button" class="button-secondary" data-portrait-add>Add portrait</button></div>' +
-    '<div class="scene-block-list__entries" data-portrait-list>' + entries.map((entry) => renderNpcPortraitEntry(entry, pack)).join("") + '</div></section>';
+function renderNpcPortraitEditor(portraits = {}) {
+  const card = typeof portraits === "string" ? portraits : portraits?.card ?? "";
+  return '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h2>Character portrait</h2><p>One standard portrait is used for the character profile and regular character displays. Scene imagery belongs in scene media blocks.</p></div></div>' +
+    '<label><span>Portrait image path</span><input name="portraitCard" value="' + escapeHtml(card) + '" placeholder="assets/characters/character_name/portrait.png" /></label></section>';
 }
 
 function renderNpcPresenceEditor(presence = {}, pack = {}) {
@@ -244,7 +209,7 @@ export function renderNpcEditor(pack, npc = null) {
     '<div class="content-item-editor__grid">' + field("initialEmploymentStatus", "Initial employment status (optional)", definition.initialEmploymentStatus) + '</div>',
     '<label class="content-item-editor__checkbox"><input type="checkbox" name="initiallyKnown"' + (definition.initiallyKnown === false ? "" : " checked") + ' /><span>Character is initially known to the player</span></label>',
     renderNpcPresenceEditor(definition.presence, pack),
-    renderNpcPortraitEditor(definition.portraits, pack),
+    renderNpcPortraitEditor(definition.portraits),
     '<div class="content-item-editor__actions"><button type="submit">' + (npc ? "Save changes" : "Create character") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
   ].join("");

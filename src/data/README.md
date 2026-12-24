@@ -156,14 +156,13 @@ tags. `workplaceId` is optional. `src/config/relationshipRules.json` configures 
 personality and relationship scales, the four independent relationship
 dimensions, and the available non-exclusive status IDs.
 
-Portraits are optional and configured with `portraits.card` for the character
-card and `portraits.conversation` for scene portraits. Conversation portraits
-support a global `default` set of expressions, plus location-specific sets.
-Location-specific sets may define a `default` expression set and additional
-period-specific sets (for example `conversation.location_police_station.morning`).
-The content editor exposes these paths as structured entries: location, period,
-expression, and image path. Image paths are stored as content data and should
-point to local assets included with the game or content pack.
+Each NPC may define one standard portrait using `portraits.card`. This image
+is used for the character profile and other ordinary character displays.
+Additional portrait variants may be introduced later for explicit character
+state or appearance variations, but they are not currently configured here.
+Scene imagery is exclusively controlled by `media` blocks inside scenes; NPC
+expressions, locations, and periods do not select scene images. Portrait paths
+must point to local assets included with the game or content pack.
 
 NPC validation checks identity fields, numeric ranges, unique IDs, and location
 references. Invalid entries are skipped and their error records are retained by
