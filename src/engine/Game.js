@@ -506,22 +506,67 @@ export class Game {
   getContentEditorOptions() {
     const relationshipRules = this.content.getCollection("relationshipRules");
     const labels = { strength: "Strength", endurance: "Endurance", intelligence: "Intelligence", perception: "Perception", charisma: "Charisma", self_control: "Self-control" };
+    const locations = this.content.getCollection("locations");
+    const characters = this.content.getCollection("npcs");
+    const properties = {};
+    const addProperty = (category, path, label, valueType = "string", values = []) => {
+      if (!properties[category]) properties[category] = [];
+      const existing = properties[category].find((entry) => entry.path === path);
+      if (existing) { for (const value of values) if (!existing.values.some((item) => item.value === value.value)) existing.values.push(value); return; }
+      properties[category].push({ path, label, valueType, values: [...values] });
+    };
+    const asOptions = (values) => [...new Set(values.filter((value) => value != null).map(String))].map((value) => ({ value, label: value.replaceAll("_", " ") }));
+    const skillIds = new Set(), variableIds = new Set(), itemIds = new Set(), flagIds = new Set(), sceneVariableIds = new Set(), discoveredConditions = [];
+    const scan = (value) => {
+      if (Array.isArray(value)) { value.forEach(scan); return; }
+      if (!value || typeof value !== "object") return;
+      if (typeof value.path === "string" && typeof value.operator === "string") discoveredConditions.push(value);
+      if (["skill", "skill_modifier"].includes(value.type) && typeof value.target === "string") skillIds.add(value.target);
+      if (value.type === "game_variable" && typeof value.target === "string") variableIds.add(value.target);
+      if (value.type === "item" && typeof value.target === "string") itemIds.add(value.target);
+      if (["story_flag", "remove_story_flag"].includes(value.type) && typeof value.target === "string") flagIds.add(value.target);
+      if (value.initialVariables && typeof value.initialVariables === "object") Object.keys(value.initialVariables).forEach((id) => sceneVariableIds.add(id));
+      Object.values(value).forEach(scan);
+    };
+    scan(this.content.getCollection("scenes")); scan(this.content.getCollection("quests")); scan(this.content.getCollection("activities")); scan(characters);
+    for (const npc of characters) Object.keys(npc.initialSkills ?? {}).forEach((id) => skillIds.add(id));
+    for (const id of CORE_ATTRIBUTE_IDS) addProperty("player", "attributes." + id, labels[id] || id, "number");
+    for (const id of ["mood", "hygiene"]) addProperty("player", id, id[0].toUpperCase() + id.slice(1), "number");
+    for (const id of skillIds) addProperty("player", "skills." + id, "Skill: " + id.replaceAll("_", " "), "number");
+    addProperty("money", "", "Available money", "number");
+    for (const id of variableIds) addProperty("gameVariables", id, id.replaceAll("_", " "), "number");
+    for (const id of itemIds) addProperty("inventory", id, id.replaceAll("_", " "), "number");
+    for (const npc of characters) for (const metric of relationshipRules.metrics) addProperty("relationships", npc.id + "." + metric.id, (npc.firstName ? npc.firstName + " " : "") + metric.label, "number");
+    for (const id of flagIds) addProperty("storyFlags", id, id.replaceAll("_", " "), "boolean", [{ value: "true", label: "True" }, { value: "false", label: "False" }]);
+    addProperty("location", "", "Current location", "string", asOptions(this.content.getCollection("locations").map((entry) => entry.id)));
+    addProperty("time", "periodName", "Period of the day", "string", asOptions(TimeManager.PERIODS));
+    addProperty("time", "weekdayName", "Day of the week", "string", asOptions(TimeManager.WEEKDAYS));
+    addProperty("time", "date.season", "Season", "string", asOptions(TimeManager.SEASONS));
+    addProperty("time", "date.year", "Year", "number"); addProperty("time", "date.dayOfSeason", "Day of the season", "number");
+    addProperty("time", "day", "Day number", "number"); addProperty("time", "periodIndex", "Period index", "number");
+    addProperty("activeEffects", "length", "Number of active effects", "number");
+    for (const id of sceneVariableIds) addProperty("scene", "variables." + id, "Scene variable: " + id.replaceAll("_", " "), "string");
+    for (const condition of discoveredConditions) {
+      const [category, ...segments] = condition.path.split("."); if (!category) continue;
+      const path = segments.join("."), valueType = typeof condition.value === "number" ? "number" : typeof condition.value === "boolean" ? "boolean" : "string";
+      const values = ["string", "boolean"].includes(valueType) && condition.value !== undefined ? [{ value: String(condition.value), label: String(condition.value) }] : [];
+      addProperty(category, path, path ? path.replaceAll(".", " / ").replaceAll("_", " ") : category, valueType, values);
+    }
+    const conditionCategories = [["player","Player"],["money","Money"],["gameVariables","Game variables"],["inventory","Inventory"],["relationships","Relationships"],["questProgress","Quest progress"],["storyFlags","Story flags"],["activeEffects","Active effects"],["location","Location"],["time","Time"],["scene","Scene"]].map(([id,label]) => ({ id, label, properties: properties[id] || [] }));
     return {
       attributes: CORE_ATTRIBUTE_IDS.map((id) => ({ id, label: labels[id] })),
       stats: ["mood", "hygiene"].map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
       influences: this.content.getCollection("influences").map(({ id, name }) => ({ id, label: name || id })),
-      characters: this.content.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
+      characters: characters.map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
       personalityTraits: relationshipRules.personalityTraits.map((id) => ({ id, label: id.replaceAll("_", " ") })),
       relationshipMetrics: relationshipRules.metrics.map(({ id, label }) => ({ id, label })),
       relationshipStatuses: relationshipRules.statuses.map(({ id, label }) => ({ id, label })),
       interactionStatuses: this.content.getCollection("presenceRules").interactionStatuses.map((id) => ({ id, label: id.replaceAll("_", " ") })),
-      weekdays: TimeManager.WEEKDAYS.map((id) => ({ id, label: id })),
-      periods: TimeManager.PERIODS.map((id) => ({ id, label: id })),
+      weekdays: TimeManager.WEEKDAYS.map((id) => ({ id, label: id })), periods: TimeManager.PERIODS.map((id) => ({ id, label: id })),
       seasons: TimeManager.SEASONS.map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
-      questCategories: this.content.getCollection("questCategories").map(({ id, label }) => ({ id, label })),
+      questCategories: this.content.getCollection("questCategories").map(({ id, label }) => ({ id, label })), conditionCategories,
     };
   }
-
   getPackContentView(packId) {
     const editorOptions = this.getContentEditorOptions();
     if (packId === "base_game") {
