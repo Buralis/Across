@@ -1360,7 +1360,12 @@ export class App {
                   const interaction = { npcId, repeatable: data.get("interactionRepeatable") === "on" };
                   const title = String(data.get("interactionTitle") || "").trim();
                   if (title) interaction.title = title;
-                  const availableWhen = [...form.querySelectorAll("[data-scene-interaction-condition-list] [data-quest-condition]")].map((condition,index) => parseQuestConditionCard(condition,index));
+                  const conditionEntries = [...form.querySelectorAll("[data-scene-interaction-condition-list] [data-quest-entry=\"startingCondition\"]")];
+                  const availableWhen = conditionEntries.map((entry,index) => {
+                    const conditionCard = entry.querySelector("[data-quest-condition]");
+                    if (!conditionCard) throw new Error("Availability condition " + (index + 1) + " is missing its condition fields.");
+                    return parseQuestConditionCard(conditionCard,index);
+                  });
                   if (availableWhen.length) interaction.availableWhen = availableWhen;
                   const initialVariables = {};
                   for (const [index, entry] of [...form.querySelectorAll("[data-scene-variable]")].entries()) {
