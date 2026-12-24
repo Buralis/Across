@@ -1141,14 +1141,11 @@ export class Game {
       sceneMedia !== null &&
       (!isRecord(sceneMedia) ||
         !["image", "video"].includes(sceneMedia.type) ||
-        typeof sceneMedia.src !== "string" ||
-        !sceneMedia.src.startsWith("assets/scenes/") ||
-        sceneMedia.src.includes("..") ||
-        sceneMedia.src.includes("\\\\") ||
+        !this.content.isLocalSceneAssetPath(sceneMedia.src) ||
         !(
           sceneMedia.type === "image"
-            ? /\\.(svg|png|jpe?g|webp)$/i.test(sceneMedia.src)
-            : /\\.(mp4|webm)$/i.test(sceneMedia.src)
+            ? /\.(svg|png|jpe?g|webp)$/i.test(sceneMedia.src)
+            : /\.(mp4|webm)$/i.test(sceneMedia.src)
         ) ||
         (sceneMedia.alt !== undefined && typeof sceneMedia.alt !== "string") ||
         (sceneMedia.controls !== undefined &&
