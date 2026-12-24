@@ -1,11 +1,11 @@
 import { escapeHtml } from "../components/escapeHtml.js";
 
-function getReferenceItems(pack, category) {
+export function getReferenceItems(pack, category) {
   const referenceItems = pack.references?.[category] ?? pack.categories?.[category] ?? [];
   return referenceItems.map((item) => ({ id: item.id, label: item.label || item.title || item.subtitle || item.id }));
 }
 
-function renderReferenceSelect(name, label, items, value, { optional = false, wildcard = false } = {}) {
+export function renderReferenceSelect(name, label, items, value, { optional = false, wildcard = false } = {}) {
   const options = [];
   if (optional) options.push('<option value="">None</option>');
   if (wildcard) options.push('<option value="*"' + (value === "*" ? " selected" : "") + '>Any character</option>');
