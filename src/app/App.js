@@ -949,7 +949,9 @@ export class App {
               const data = new FormData(form);
               const advanced = isNpc
                 ? { ...(definition ?? {}), availability: definition?.availability ?? { schedule: "not_configured" } }
-                : JSON.parse(String(data.get("advanced") || "{}"));
+                : isLocation
+                  ? {}
+                  : JSON.parse(String(data.get("advanced") || "{}"));
               if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) throw new Error("Advanced data must be an object.");
               if (isNpc) {
                 for (const key of ["source", "id", "firstName", "lastName", "age", "gender", "occupation", "description", "residenceId", "workplaceId", "personality", "initialAttributes", "initialSkills", "initialRelationships", "tags", "initialStatuses", "initiallyKnown", "initialEmploymentStatus", "presence", "portraits"]) delete advanced[key];
@@ -1243,7 +1245,6 @@ export class App {
                 for (const field of ["firstName", "lastName", "gender", "occupation", "description", "residenceId"]) if (!definition[field]) throw new Error(field + " is required.");
               } else if (isLocation) {
                 definition = {
-                  ...advanced,
                   id,
                   name: String(data.get("name") || "").trim(),
                   description: String(data.get("description") || "").trim(),
