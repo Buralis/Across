@@ -1002,6 +1002,11 @@ export class App {
                           if(effectType==="story_flag") effect.value=value("booleanValue")==="true";
                           else if(!["remove_story_flag"].includes(effectType)) effect.value=number("value");
                           if(["influence","game_variable"].includes(effectType)) effect.operation=value("operation")||"add";
+                          if(effectCard.querySelector('[data-effect-field="durationType"]') && !EFFECT_MODIFIER_TYPES_FOR_EDITOR.has(effectType) && effectType!=="influence"){
+                            const durationType=value("durationType")||"permanent";
+                            effect.duration={type:durationType};
+                            if(durationType==="temporary")effect.duration.days=number("durationDays");
+                          }
                           if(EFFECT_MODIFIER_TYPES_FOR_EDITOR.has(effectType)){
                             effect.duration={type:value("durationType")||"permanent"};
                             if(effect.duration.type==="temporary") effect.duration.days=number("durationDays");

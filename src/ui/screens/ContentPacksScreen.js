@@ -235,7 +235,7 @@ export function renderSceneChoiceEditor(choice, index, options = {}) {
     '<div class="scene-block-fields">' +
     '<label><span>Choice ID</span><input data-choice-field="id" value="' + escapeHtml(choice.id ?? "") + '" /></label>' +
     '<label><span>Button text</span><input data-choice-field="text" value="' + escapeHtml(choice.text ?? "") + '" /></label>' +
-    '<label><span>Destination</span>' + renderSceneDestinationSelect(choice.destination, options, "data-choice-destination", "destination") + '</label>' +
+    renderSceneDestinationSelect(choice.destination, options, "data-choice-destination", "destination") +
     '</div></article>';
 }
 
@@ -273,7 +273,7 @@ export function renderSceneEffectEditor(effect = {}, index = 0, options = {}) {
   else if (type === "scene_variable") fields = field("key","Scene variable ID",effect.key ?? "")+'<label><span>Value type</span><select data-effect-field="valueType"><option value="string"'+(typeof effect.value==="string"?' selected':'')+'>Text</option><option value="number"'+(typeof effect.value==="number"?' selected':'')+'>Number</option><option value="boolean"'+(typeof effect.value==="boolean"?' selected':'')+'>True / false</option></select></label>'+field("sceneValue","Value",effect.value ?? "");
   else if (type === "relationship" || type === "relationship_modifier") fields = select("characterId","Character",characters,effect.target?.characterId)+select("metric","Relationship metric",metrics,effect.target?.metric || metrics[0]?.id)+field("value","Value",effect.value ?? 0,"number","any")+(type==="relationship_modifier"?modifierFields(effect):"");
   else fields = '<p class="content-pack-browser__hint">Unsupported effect type. Its data is preserved in the additional properties JSON.</p>';
-  return '<article class="scene-effect-editor" data-scene-effect><div class="scene-effect-editor__heading"><strong>Effect '+(index+1)+'</strong><button type="button" class="button-secondary" data-effect-remove>Remove effect</button></div><label><span>Effect type</span><select data-effect-type>'+EFFECT_TYPE_OPTIONS.map(([id,label])=>'<option value="'+id+'"'+(id===type?' selected':'')+'>'+label+'</option>').join("")+(EFFECT_TYPE_OPTIONS.some(([id])=>id===type)?"":'<option value="'+escapeHtml(type)+'" selected>Unsupported: '+escapeHtml(type)+'</option>')+'</select></label><div class="scene-effect-editor__fields">'+fields+'</div><details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-effect-extra rows="4" spellcheck="false">'+escapeHtml(JSON.stringify(extra,null,2))+'</textarea></details></article>';
+  return '<article class="scene-effect-editor" data-scene-effect><div class="scene-effect-editor__heading"><strong>Effect '+(index+1)+'</strong><button type="button" class="button-secondary" data-effect-remove>Remove effect</button></div><label><span>Effect type</span><select data-effect-type>'+EFFECT_TYPE_OPTIONS.map(([id,label])=>'<option value="'+id+'"'+(id===type?' selected':'')+'>'+label+'</option>').join("")+(EFFECT_TYPE_OPTIONS.some(([id])=>id===type)?"":'<option value="'+escapeHtml(type)+'" selected>Unsupported: '+escapeHtml(type)+'</option>')+'</select></label><div class="scene-effect-editor__fields">'+fields+(effect.duration && type !== "influence" && !EFFECT_MODIFIER_TYPES_FOR_EDITOR.has(type) && type !== "scene_variable" ? durationFields(effect) : "")+'</div><details class="scene-block-extra"><summary>Additional properties (JSON)</summary><textarea data-effect-extra rows="4" spellcheck="false">'+escapeHtml(JSON.stringify(extra,null,2))+'</textarea></details></article>';
 }
 function durationFields(effect, allowInstant = true) {
   const duration = effect.duration ?? { type: "permanent" };
@@ -365,7 +365,6 @@ export function renderSceneEditor(pack, scene = null) {
     '<label><span>Scene ID</span><input name="id" type="text" value="'+escapeHtml(definition.id)+'"'+(scene?' readonly':'')+' required /></label>',
     '<label><span>Title</span><input name="title" type="text" value="'+escapeHtml(definition.title)+'" required /></label>',
     '<label><span>Starting block</span><select name="startBlockId">'+startBlockOptions+'</select></label>',
-,
     '</div>',
     '<section class="scene-interaction-editor"><div class="scene-block-list__heading"><div><h2>NPC interaction</h2><p>Turn this scene into an interaction available from an NPC profile.</p></div><label class="scene-block-checkbox"><input type="checkbox" name="hasInteraction"'+(definition.interaction?" checked":"")+' /> Enable interaction</label></div>',
     '<div class="content-item-editor__grid">' + renderReferenceSelect("interactionNpcId", "Character", npcOptions, interaction.npcId, { wildcard: true }) + '<label><span>Interaction title</span><input name="interactionTitle" type="text" value="' + escapeHtml(interaction.title ?? "") + '" /></label><label class="scene-block-checkbox"><input type="checkbox" name="interactionRepeatable"' + (interaction.repeatable===false?"":" checked") + ' /> Repeatable</label></div>',
