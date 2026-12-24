@@ -901,8 +901,26 @@ export class ContentRegistry {
       if (!isRecord(match)) {
         throw new Error(`${label} must be an object.`);
       }
+      const referenceCollections = {
+        npcId: { ids: npcIds, label: "NPC", allowWildcard: true },
+        sceneId: { ids: sceneIds, label: "scene", allowWildcard: false },
+        locationId: { ids: locationIds, label: "location", allowWildcard: false },
+      };
       for (const [path, value] of Object.entries(match)) {
         validatePayloadPath(path, label);
+        const reference = referenceCollections[path];
+        if (reference) {
+          if (
+            typeof value !== "string" ||
+            (!reference.allowWildcard || value !== "*") &&
+              !reference.ids.has(value)
+          ) {
+            throw new Error(
+              `${label} references an unknown ${reference.label} "${String(value)}".`,
+            );
+          }
+          continue;
+        }
         if (isRecord(value)) {
           validateMatch(value, label);
         } else if (
