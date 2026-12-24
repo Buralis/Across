@@ -1,12 +1,8 @@
 {
-  "id": "scene_shower_routine",
-  "title": "A Quiet Morning",
-  "startBlockId": "shower_intro",
   "blocks": [
     {
       "id": "shower_intro",
       "type": "text",
-      "speaker": "Narration",
       "content": "Warm water fills the small bathroom with steam. For a few minutes, the day can wait."
     },
     {
@@ -14,25 +10,20 @@
       "type": "choice",
       "choices": [
         {
-          "id": "shower_relax",
+          "id": "shower_relax_effect",
           "text": "Take a moment and enjoy the warmth.",
           "destination": {
             "blockId": "shower_relax_effect"
           }
         },
         {
-          "id": "shower_hurry",
+          "id": "shower_hurry_continue",
           "text": "Keep it brief and get ready.",
           "destination": {
-            "blockId": "shower_hurry_effect"
+            "blockId": "rush_shower"
           }
         }
       ]
-    },
-    {
-      "id": "shower_finish",
-      "type": "text",
-      "content": "You dry off and feel a little more prepared to face the day."
     },
     {
       "id": "shower_relax_effect",
@@ -45,38 +36,40 @@
           "duration": {
             "type": "instant"
           }
-        },
-        {
-          "type": "scene_variable",
-          "key": "showerApproach",
-          "value": "relaxed"
         }
-      ]
+      ],
+      "effectSource": {}
     },
     {
-      "id": "shower_relax_continue",
+      "id": "text_6",
+      "type": "text",
+      "content": "A good time",
+      "speaker": "narrator"
+    },
+    {
+      "id": "jump_7",
       "type": "jump",
       "destination": {
         "blockId": "shower_finish"
       }
     },
     {
-      "id": "shower_hurry_effect",
-      "type": "effect",
-      "effects": [
-        {
-          "type": "scene_variable",
-          "key": "showerApproach",
-          "value": "brief"
-        }
-      ]
+      "id": "rush_shower",
+      "type": "text",
+      "content": "Rush Rush Rush !",
+      "speaker": "narrator"
     },
     {
-      "id": "shower_hurry_continue",
-      "type": "jump",
-      "destination": {
-        "blockId": "shower_finish"
-      }
+      "id": "shower_finish",
+      "type": "text",
+      "content": "You dry off and feel a little more prepared to face the day."
+    },
+    {
+      "id": "end_8",
+      "type": "end"
     }
-  ]
+  ],
+  "id": "scene_shower_routine",
+  "title": "A Quiet Morning",
+  "startBlockId": "shower_intro"
 }
