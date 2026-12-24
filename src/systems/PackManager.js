@@ -245,6 +245,21 @@ export class PackManager {
               ) ||
               !Number.isInteger(npc.age) ||
               npc.age < 1 ||
+              (npc.tags !== undefined &&
+                (!Array.isArray(npc.tags) ||
+                  npc.tags.some((tag) => typeof tag !== "string" || !tag.trim()) ||
+                  new Set(npc.tags).size !== npc.tags.length)) ||
+              (npc.portraits !== undefined &&
+                (!npc.portraits ||
+                  typeof npc.portraits !== "object" ||
+                  Array.isArray(npc.portraits) ||
+                  Object.keys(npc.portraits).some((key) => key !== "card") ||
+                  (npc.portraits.card !== undefined &&
+                    (typeof npc.portraits.card !== "string" ||
+                      !npc.portraits.card.startsWith("assets/characters/") ||
+                      npc.portraits.card.includes("..") ||
+                      npc.portraits.card.includes("\\") ||
+                      !/\.(png|jpe?g|webp)$/i.test(npc.portraits.card)))) ||
               !matchesContentFilename(file.filename, npc.id)
             ) {
               pack.errors.push(

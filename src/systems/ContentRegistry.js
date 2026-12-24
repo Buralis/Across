@@ -449,7 +449,17 @@ export class ContentRegistry {
         typeof entry.name !== "string" ||
         !entry.name.trim() ||
         typeof entry.description !== "string" ||
-        !entry.description.trim()
+        !entry.description.trim() ||
+        (entry.image !== undefined &&
+          (typeof entry.image !== "string" ||
+            !entry.image.startsWith("assets/locations/") ||
+            entry.image.includes("..") ||
+            entry.image.includes("\\") ||
+            !/\.(svg|png|jpe?g|webp)$/i.test(entry.image))) ||
+        (entry.tags !== undefined &&
+          (!Array.isArray(entry.tags) ||
+            entry.tags.some((tag) => typeof tag !== "string" || !tag.trim()) ||
+            new Set(entry.tags).size !== entry.tags.length))
       ) {
         this.recordContentError(contentErrors.locations, entry, "Invalid location definition.");
         return false;
@@ -1371,14 +1381,24 @@ export class ContentRegistry {
       !isRecord(definition.availability ?? {}) ||
       (definition.tags !== undefined &&
         (!Array.isArray(definition.tags) ||
-          definition.tags.some((tag) => typeof tag !== "string" || !tag.trim()))) ||
+          definition.tags.some((tag) => typeof tag !== "string" || !tag.trim()) ||
+          new Set(definition.tags).size !== definition.tags.length)) ||
       (definition.initialEmploymentStatus !== undefined &&
         (typeof definition.initialEmploymentStatus !== "string" ||
           !definition.initialEmploymentStatus.trim())) ||
       (definition.initiallyKnown !== undefined &&
-        typeof definition.initiallyKnown !== "boolean")
+        typeof definition.initiallyKnown !== "boolean") ||
+      (definition.portraits !== undefined &&
+        (!isRecord(definition.portraits) ||
+          (definition.portraits.card !== undefined &&
+            (typeof definition.portraits.card !== "string" ||
+              !definition.portraits.card.startsWith("assets/characters/") ||
+              definition.portraits.card.includes("..") ||
+              definition.portraits.card.includes("\\") ||
+              !/\.(png|jpe?g|webp)$/i.test(definition.portraits.card))) ||
+          Object.keys(definition.portraits).some((key) => key !== "card")))
     ) {
-      throw new Error(`NPC "${definition.id}" has invalid availability, tags, or visibility.`);
+      throw new Error(`NPC "${definition.id}" has invalid availability, tags, portrait, or visibility.`);
     }
     if (definition.presence !== undefined) {
       this.validateNpcPresence(definition.id, definition.presence, {
