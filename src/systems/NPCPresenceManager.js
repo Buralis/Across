@@ -249,16 +249,44 @@ export class NPCPresenceManager {
     return this.getPresenceEntries().map((entry) => entry.npcId);
   }
 
+  getEffectiveInteractionAvailability(npcId) {
+    const presence = this.getActivityPresence();
+    if (!presence?.locationId) {
+      return null;
+    }
+
+    const isPresent = presence.npcs.some((entry) => entry.npcId === npcId);
+    if (!isPresent) {
+      return null;
+    }
+
+    const state = this.getGameState();
+    const configuration =
+      this.getPresenceConfiguration(npcId, presence.locationId) ?? {};
+
+    return this.getInteractionAvailability(
+      npcId,
+      configuration,
+      state,
+      state.time,
+    );
+  }
+
   getAvailableNpcIds() {
     return this.getPresenceEntries()
-      .filter((entry) => entry.interactionAvailability === "available")
+      .filter(
+        (entry) =>
+          this.getEffectiveInteractionAvailability(entry.npcId) === "available",
+      )
       .map((entry) => entry.npcId);
   }
 
   getUnavailableNpcIds() {
     return this.getPresenceEntries()
       .filter((entry) =>
-        ["busy", "unavailable"].includes(entry.interactionAvailability),
+        ["busy", "unavailable"].includes(
+          this.getEffectiveInteractionAvailability(entry.npcId),
+        ),
       )
       .map((entry) => entry.npcId);
   }
@@ -286,10 +314,7 @@ export class NPCPresenceManager {
   }
 
   getNpcInteractionAvailability(npcId) {
-    return (
-      this.getPresenceEntries().find((entry) => entry.npcId === npcId)
-        ?.interactionAvailability ?? null
-    );
+    return this.getEffectiveInteractionAvailability(npcId);
   }
 
   isNpcPresent(npcId) {
