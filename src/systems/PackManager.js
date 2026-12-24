@@ -209,7 +209,8 @@ export class PackManager {
                   !/\.(svg|png|jpe?g|webp)$/i.test(location.image))) ||
               (location.tags !== undefined &&
                 (!Array.isArray(location.tags) ||
-                  location.tags.some((tag) => typeof tag !== "string" || !tag.trim()))) ||
+                  location.tags.some((tag) => typeof tag !== "string" || !tag.trim()) ||
+                  new Set(location.tags).size !== location.tags.length)) ||
               !matchesContentFilename(file.filename, location.id)
             ) {
               pack.errors.push(`Location file "${file.filename}": Invalid location definition.`);

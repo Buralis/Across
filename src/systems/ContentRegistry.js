@@ -142,33 +142,38 @@ export class ContentRegistry {
             throw new Error(`Media block "${block.id}" in scene "${scene.id}" has an invalid action.`);
           }
           if (block.action === "hide") {
-            if (block.mediaType !== undefined || block.src !== undefined) {
-              throw new Error(`Media hide block "${block.id}" in scene "${scene.id}" cannot define a media source.`);
+            if (
+              ["mediaType", "src", "alt", "controls", "autoplay"].some((key) =>
+                Object.hasOwn(block, key),
+              )
+            ) {
+              throw new Error(
+                `Media hide block "${block.id}" in scene "${scene.id}" cannot define media properties.`,
+              );
             }
-            continue;
-          }
+          } else {
+            if (
+              !["image", "video"].includes(block.mediaType) ||
+              !this.isLocalSceneAssetPath(block.src) ||
+              (block.mediaType === "image" && !/\.(svg|png|jpe?g|webp)$/i.test(block.src)) ||
+              (block.mediaType === "video" && !/\.(mp4|webm)$/i.test(block.src))
+            ) {
+              throw new Error(
+                `Media block "${block.id}" in scene "${scene.id}" has an invalid media definition.`,
+              );
+            }
 
-          if (
-            !["image", "video"].includes(block.mediaType) ||
-            !this.isLocalSceneAssetPath(block.src) ||
-            (block.mediaType === "image" && !/\.(svg|png|jpe?g|webp)$/i.test(block.src)) ||
-            (block.mediaType === "video" && !/\.(mp4|webm)$/i.test(block.src))
-          ) {
-            throw new Error(
-              `Media block "${block.id}" in scene "${scene.id}" has an invalid media definition.`,
-            );
-          }
-
-          if (
-            (block.alt !== undefined && typeof block.alt !== "string") ||
-            (block.controls !== undefined &&
-              typeof block.controls !== "boolean") ||
-            (block.autoplay !== undefined &&
-              typeof block.autoplay !== "boolean")
-          ) {
-            throw new Error(
-              `Media block "${block.id}" in scene "${scene.id}" has invalid options.`,
-            );
+            if (
+              (block.alt !== undefined && typeof block.alt !== "string") ||
+              (block.controls !== undefined &&
+                typeof block.controls !== "boolean") ||
+              (block.autoplay !== undefined &&
+                typeof block.autoplay !== "boolean")
+            ) {
+              throw new Error(
+                `Media block "${block.id}" in scene "${scene.id}" has invalid options.`,
+              );
+            }
           }
         }
 
