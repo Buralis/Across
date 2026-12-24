@@ -24,6 +24,7 @@ function parseQuestConditionCard(card, index) {
   const suffix = card.querySelector("[data-condition-path]")?.value.trim() ?? "";
   const operator = card.querySelector("[data-condition-operator]")?.value ?? "";
   if (!root || !operator) throw new Error("Condition " + (index + 1) + " is incomplete.");
+  if (!suffix && !["money", "location"].includes(root)) throw new Error("Choose a property for condition " + (index + 1) + ".");
   const path = suffix ? root + "." + suffix : root;
   const condition = { path, operator };
   if (!["hasFlag", "notHasFlag"].includes(operator)) {
@@ -461,11 +462,14 @@ export class App {
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
           this.root.querySelector(".content-item-editor").addEventListener("change", (event) => {
             const categorySelect = event.target.closest("[data-condition-root]");
-            if (!categorySelect) return;
-            const editor = categorySelect.closest("[data-condition-editor]");
+            const propertySelect = event.target.closest("[data-condition-path]");
+            if (!categorySelect && !propertySelect) return;
+            const editor = event.target.closest("[data-condition-editor]");
             if (!editor) return;
-            const category = categorySelect.value;
-            editor.outerHTML = renderConditionFields({ path: category, ...(category === "storyFlags" ? { operator: "hasFlag" } : {}) }, pack.editorOptions);
+            const category = editor.querySelector("[data-condition-root]")?.value ?? "";
+            const property = propertySelect?.value ?? "";
+            const path = propertySelect ? [category, property].filter(Boolean).join(".") : category;
+            editor.outerHTML = renderConditionFields({ path, ...(category === "storyFlags" ? { operator: "hasFlag" } : {}) }, pack.editorOptions);
           });
           const activityTypeSelect = this.root.querySelector('select[name="contentType"]');
           if (activityTypeSelect && this.packEditorMode === "create") {
@@ -1162,7 +1166,7 @@ export class App {
                     const jumpDestination=()=>{const raw=card.querySelector('[data-block-destination="destination"]')?.value ?? "";if(!raw)throw new Error("Choose a destination block or another scene.");const value=JSON.parse(raw);if(value?.sceneId && !value.blockId)return { sceneId: value.sceneId };if(value?.blockId && !value.sceneId)return { blockId: value.blockId };throw new Error("A Jump must target a block in this scene or launch another scene.");};
                     const readJson=(name,fallback,array=false)=>{const input=card.querySelector('[data-block-json="'+name+'"]');if(!input)return fallback;const value=JSON.parse(input.value||JSON.stringify(fallback));if(!value||typeof value!=="object"||(array?!Array.isArray(value):Array.isArray(value)))throw new Error(name+" has an invalid JSON type.");return value;};
                     try {
-                      if(type==="condition"){const root=card.querySelector('[data-condition-root]').value;const suffix=card.querySelector('[data-condition-path]').value;const path=[root,suffix].filter(Boolean).join(".");const operator=card.querySelector('[data-condition-operator]').value;const control=card.querySelector('[data-condition-value]');const raw=control?.value??"";if(!path)throw new Error("Choose a condition property.");const condition={path,operator};if(!["hasFlag","notHasFlag"].includes(operator)){if(raw==="")throw new Error("Choose a comparison value.");condition.value=control.type==="number"?Number(raw):control.tagName==="SELECT"&&["true","false"].includes(raw)?raw==="true":raw;}block.condition=condition;block.trueNext=destination("true");block.falseNext=destination("false");if(!block.trueNext||!block.falseNext)throw new Error("Both condition destinations need a block ID.");}
+                      if(type==="condition"){const root=card.querySelector('[data-condition-root]').value;const suffix=card.querySelector('[data-condition-path]').value;if(!suffix&&!["money","location"].includes(root))throw new Error("Choose a condition property.");const path=[root,suffix].filter(Boolean).join(".");const operator=card.querySelector('[data-condition-operator]').value;const control=card.querySelector('[data-condition-value]');const raw=control?.value??"";if(!path)throw new Error("Choose a condition property.");const condition={path,operator};if(!["hasFlag","notHasFlag"].includes(operator)){if(raw==="")throw new Error("Choose a comparison value.");condition.value=control.type==="number"?Number(raw):control.tagName==="SELECT"&&["true","false"].includes(raw)?raw==="true":raw;}block.condition=condition;block.trueNext=destination("true");block.falseNext=destination("false");if(!block.trueNext||!block.falseNext)throw new Error("Both condition destinations need a block ID.");}
                       else if(type==="check"){const attributeId=card.querySelector('[data-block-field="attributeId"]').value.trim();const skillId=card.querySelector('[data-block-field="skillId"]').value.trim();const difficulty=Number(card.querySelector('[data-block-field="difficulty"]').value);if(!(pack.editorOptions?.attributes ?? []).some((item)=>item.id===attributeId)||!Number.isFinite(difficulty))throw new Error("A check needs a configured attribute and a numeric difficulty.");const modifiers=[...card.querySelectorAll("[data-check-modifier]")].map((modifier,index)=>{const id=modifier.querySelector('[data-check-modifier-field="id"]').value.trim();const raw=modifier.querySelector('[data-check-modifier-field="value"]').value;const value=Number(raw);if(!id||raw===""||!Number.isFinite(value))throw new Error("Modifier "+(index+1)+" needs an ID and a numeric value.");return {id,value};});const check={attributeId,difficulty,modifiers,successNext:destination("success"),failureNext:destination("failure")};if(skillId)check.skillId=skillId;const context=card.querySelector('[data-block-field="context"]').value.trim();if(context)check.context=context;if(!check.successNext||!check.failureNext)throw new Error("Both check destinations need a block ID.");block.check=check;}
                       else if(type==="effect"){
                         block.effects=[...card.querySelectorAll("[data-scene-effect]")].map((effectCard,effectIndex)=>{
