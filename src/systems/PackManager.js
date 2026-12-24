@@ -124,6 +124,14 @@ export class PackManager {
           }
         }
 
+        if (id !== undefined && !/^[a-z][a-z0-9_]*$/.test(id)) {
+          errors.push("Invalid field: id");
+        }
+
+        if (version !== undefined && !parseVersion(version)) {
+          errors.push("Invalid field: version");
+        }
+
         if (minimumGameVersion !== undefined) {
           if (!parseVersion(minimumGameVersion)) {
             errors.push("Invalid field: minimumGameVersion");
@@ -182,7 +190,28 @@ export class PackManager {
           const files = await this.storage.listLocations(pack.directory);
           for (const file of files) {
             const location = file.location;
-            if (file.error || !location || typeof location !== "object" || Array.isArray(location) || typeof location.id !== "string" || !/^[a-z][a-z0-9_]*$/.test(location.id) || typeof location.name !== "string" || !location.name.trim() || typeof location.description !== "string" || !location.description.trim() || !matchesContentFilename(file.filename, location.id)) {
+            if (
+              file.error ||
+              !location ||
+              typeof location !== "object" ||
+              Array.isArray(location) ||
+              typeof location.id !== "string" ||
+              !/^[a-z][a-z0-9_]*$/.test(location.id) ||
+              typeof location.name !== "string" ||
+              !location.name.trim() ||
+              typeof location.description !== "string" ||
+              !location.description.trim() ||
+              (location.image !== undefined &&
+                (typeof location.image !== "string" ||
+                  !location.image.startsWith("assets/locations/") ||
+                  location.image.includes("..") ||
+                  location.image.includes("\\") ||
+                  !/\.(svg|png|jpe?g|webp)$/i.test(location.image))) ||
+              (location.tags !== undefined &&
+                (!Array.isArray(location.tags) ||
+                  location.tags.some((tag) => typeof tag !== "string" || !tag.trim()))) ||
+              !matchesContentFilename(file.filename, location.id)
+            ) {
               pack.errors.push(`Location file "${file.filename}": Invalid location definition.`);
               continue;
             }
