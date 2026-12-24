@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-labelledby="title">
+  <title id="title">Sunlight across a windowsill</title>
+  <rect width="1280" height="720" fill="#e7ddd0"/>
+  <rect x="110" y="85" width="1060" height="475" rx="18" fill="#b9c9c1"/>
+  <rect x="150" y="120" width="980" height="395" fill="#e9c994"/>
+  <path d="M640 120v395M150 320h980" stroke="#718982" stroke-width="24"/>
+  <path d="m210 515 330-395 215 395M765 515l244-395 117 395" fill="#f4e3bd" opacity=".55"/>
+  <rect x="0" y="560" width="1280" height="160" fill="#826b58"/>
+  <path d="M480 560h320l-50 160H530z" fill="#52766b"/>
+  <ellipse cx="640" cy="548" rx="180" ry="35" fill="#d6b38b"/>
+</svg>

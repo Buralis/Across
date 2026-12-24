@@ -1,0 +1,9 @@
+{
+  "id": "sub_activity_practice_observation",
+  "name": "Practice Observation",
+  "description": "Try a short perception check while studying a faded note.",
+  "sceneId": "scene_d100_check_demo",
+  "durationMinutes": 15,
+  "requirements": {},
+  "effects": []
+}

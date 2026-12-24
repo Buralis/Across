@@ -1,0 +1,15 @@
+{
+  "id": "sub_activity_cycling",
+  "name": "Cycling",
+  "description": "Ride at a comfortable pace and keep moving.",
+  "durationMinutes": 45,
+  "moneyCost": 0,
+  "requirements": {},
+  "effects": [
+    {
+      "type": "influence",
+      "target": "fatigue",
+      "value": 12
+    }
+  ]
+}

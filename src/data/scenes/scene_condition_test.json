@@ -1,0 +1,33 @@
+{
+  "id": "scene_condition_test",
+  "title": "A Moment of Observation",
+  "blocks": [
+    {
+      "id": "condition_check",
+      "type": "condition",
+      "condition": {
+        "path": "player.attributes.perception",
+        "operator": "gte",
+        "value": 5.5
+      },
+      "trueNext": {
+        "blockId": "condition_success"
+      },
+      "falseNext": {
+        "blockId": "condition_otherwise"
+      }
+    },
+    {
+      "id": "condition_success",
+      "type": "text",
+      "next": null,
+      "content": "You notice a small detail that others might have missed."
+    },
+    {
+      "id": "condition_otherwise",
+      "type": "text",
+      "next": null,
+      "content": "Nothing immediately stands out, so you decide to look again later."
+    }
+  ]
+}

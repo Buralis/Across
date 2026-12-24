@@ -1,0 +1,18 @@
+{
+  "id": "sub_activity_watch_television",
+  "name": "Watch Television",
+  "description": "Unwind with a favorite show.",
+  "durationMinutes": 60,
+  "moneyCost": 0,
+  "requirements": {},
+  "effects": [
+    {
+      "type": "stat",
+      "target": "mood",
+      "value": 4,
+      "duration": {
+        "type": "instant"
+      }
+    }
+  ]
+}

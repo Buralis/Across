@@ -1,0 +1,15 @@
+{
+  "id": "sub_activity_treadmill",
+  "name": "Treadmill",
+  "description": "Build endurance with a steady run.",
+  "durationMinutes": 30,
+  "moneyCost": 0,
+  "requirements": {},
+  "effects": [
+    {
+      "type": "influence",
+      "target": "fatigue",
+      "value": 15
+    }
+  ]
+}

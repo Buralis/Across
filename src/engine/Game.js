@@ -1,0 +1,2211 @@
+import { EventBus } from "./EventBus.js";
+import { GameState } from "./GameState.js";
+import { TimeManager } from "./TimeManager.js";
+import { ContentRegistry } from "../systems/ContentRegistry.js";
+import { CharacterCreation } from "../systems/CharacterCreation.js";
+import { ActivityManager } from "./ActivityManager.js";
+import { EffectManager } from "./EffectManager.js";
+import { DiceManager } from "./DiceManager.js";
+import { SceneManager } from "../systems/SceneManager.js";
+import { SaveManager } from "../systems/SaveManager.js";
+import { ElectronSaveAdapter } from "../systems/ElectronSaveAdapter.js";
+import { NpcManager } from "../systems/NpcManager.js";
+import { RelationshipManager } from "../systems/RelationshipManager.js";
+import { NPCPresenceManager } from "../systems/NPCPresenceManager.js";
+import { QuestManager } from "../systems/QuestManager.js";
+import { PortraitManager } from "../systems/PortraitManager.js";
+import { NpcPortraitManager } from "../systems/NpcPortraitManager.js";
+import { PackManager } from "../systems/PackManager.js";
+import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validateNumericRecord(value, label) {
+  if (
+    !isRecord(value) ||
+    Object.values(value).some((entry) => !Number.isFinite(entry))
+  ) {
+    throw new Error(`Saved ${label} must contain numeric values.`);
+  }
+}
+
+function validateBoundedNumericRecord(value, label, minimum, maximum) {
+  validateNumericRecord(value, label);
+  if (
+    Object.values(value).some(
+      (entry) => entry < minimum || entry > maximum,
+    )
+  ) {
+    throw new Error(`Saved ${label} must stay within its configured range.`);
+  }
+}
+
+const CORE_ATTRIBUTE_IDS = [
+  "strength",
+  "endurance",
+  "intelligence",
+  "perception",
+  "charisma",
+  "self_control",
+];
+
+const MAX_AUTOMATIC_PASS_TIME_PERIODS =
+  TimeManager.PERIODS.length * TimeManager.WEEKDAYS.length;
+
+export class Game {
+  constructor({
+    random = Math.random,
+    saveStorage = new ElectronSaveAdapter(),
+    autosaveEnabled = true,
+    now,
+    idFactory,
+  } = {}) {
+    this.events = new EventBus();
+    this.state = new GameState();
+    this.time = new TimeManager(this.state.getSnapshot().time);
+    this.content = new ContentRegistry();
+    this.packManager = new PackManager({
+      storage: new ElectronPackStorage(),
+    });
+    this.characterCreation = new CharacterCreation();
+    this.random = random;
+    this.periodTransitionInProgress = false;
+    this.passTimeInProgress = false;
+    this.effectManager = new EffectManager({
+      getGameState: () => this.getSnapshot(),
+      applyState: (effectState) => {
+        this.state.applyEffectState(effectState);
+        this.events.emit("game:state-changed", this.getSnapshot());
+      },
+      getTime: () => this.time.getSnapshot(),
+      getInfluenceDefinitions: () =>
+        this.content.getCollection("influences"),
+      events: this.events,
+    });
+    this.diceManager = null;
+    this.activityManager = null;
+    this.npcManager = null;
+    this.relationshipManager = null;
+    this.npcPresenceManager = null;
+    this.questManager = null;
+    this.portraitManager = null;
+    this.npcPortraitManager = null;
+    this.events.subscribe("effect:applied", (entry) => {
+      const effect = entry.effect;
+      this.emitDomainEvent("effect.applied", {
+        effect,
+        source: entry.source,
+      });
+      if (effect.type === "relationship" && entry.relationshipChange) {
+        this.emitDomainEvent("relationship.changed", {
+          characterId: effect.target.characterId,
+          metric: effect.target.metric,
+          change: entry.relationshipChange.delta,
+          source: entry.source,
+        });
+      } else if (effect.type === "item" && effect.value > 0) {
+        this.emitDomainEvent("item.obtained", {
+          itemId: effect.target,
+          count: effect.value,
+          source: entry.source,
+        });
+      }
+    });
+    this.sceneManager = new SceneManager({
+      contentRegistry: this.content,
+      getGameState: () => this.getSnapshot(),
+      updateSceneState: (sceneState) => this.state.updateScene(sceneState),
+      applyEffects: (effects, source) =>
+        this.applySceneEffects(effects, source),
+      resolveCheck: (configuration) => this.performCheck(configuration),
+      events: this.events,
+    });
+    this.state.updateTime(this.time.getSnapshot());
+    this.saveManager = new SaveManager({
+      storage: saveStorage,
+      getGameState: () => this.getSnapshot(),
+      validateGameState: (snapshot) => this.validateSnapshot(snapshot),
+      restoreGameState: (snapshot) => this.restoreSnapshot(snapshot),
+      getLocationName: (locationId) =>
+        this.content
+          .getCollection("locations")
+          .find((location) => location.id === locationId)?.name ?? locationId,
+      events: this.events,
+      autosaveEnabled,
+      ...(now ? { now } : {}),
+      ...(idFactory ? { idFactory } : {}),
+    });
+    this.events.subscribe("scene:started", (view) => {
+      this.emitDomainEvent("scene.started", {
+        sceneId: view.rootSceneId ?? view.scene?.id ?? view.sceneId,
+        npcId: view.source?.type === "npc" ? view.source.npcId : null,
+        source: view.source ?? null,
+      });
+    });
+    this.events.subscribe("scene:choice-selected", (entry) => {
+      const source = this.getSnapshot().scene.source;
+      this.emitDomainEvent("scene.choice-selected", {
+        ...entry,
+        npcId: source?.type === "npc" ? source.npcId : null,
+        source: source ?? null,
+      });
+    });
+    this.pendingContentReload = false;
+    this.events.subscribe("scene:completed", (result) => {
+      this.completePendingSubActivity(result);
+      this.emitDomainEvent("scene.completed", result);
+      if (!this.passTimeInProgress) {
+        this.processPendingQuestTriggers();
+      }
+    });
+    this.events.subscribe("scene:completed", () => {
+      if (!this.pendingContentReload) return;
+      this.pendingContentReload = false;
+      Promise.resolve()
+        .then(() => this.refreshPackContent({ discoverPacks: false }))
+        .catch((error) => {
+          this.events.emit("game:notification", {
+            success: false,
+            message: error.message || "Unable to reload updated content.",
+          });
+        });
+    });
+    this.events.subscribe("quest:trigger-requested", (trigger) =>
+      this.scheduleQuestTrigger(trigger),
+    );
+  }
+
+  async initialize() {
+    await this.packManager.discoverPacks();
+
+    const additionalLocations = this.packManager.getLocations();
+    const additionalNpcs = this.packManager.getNpcs();
+    const additionalScenes = this.packManager.getScenes();
+    const additionalMainActivities = this.packManager.getMainActivities();
+    const additionalSubActivities = this.packManager.getSubActivities();
+    const additionalQuests = this.packManager.getQuests();
+    const baseOverrides = await this.packManager.storage.listBaseOverrides();
+
+    await this.content.load({
+      additionalLocations,
+      additionalNpcs,
+      additionalScenes,
+      additionalMainActivities,
+      additionalSubActivities,
+      additionalQuests,
+      baseOverrides,
+    });
+
+    for (const [collection, label] of [
+      ["locationContentErrors", "Location"],
+      ["npcContentErrors", "NPC"],
+      ["sceneContentErrors", "Scene"],
+      ["mainActivityContentErrors", "Main activity"],
+      ["subActivityContentErrors", "Sub-activity"],
+      ["questContentErrors", "Quest"],
+    ]) {
+      this.packManager.addContentValidationErrors(
+        this.content.getCollection(collection),
+        label,
+      );
+    }
+
+    const relationshipRules = this.content.getCollection("relationshipRules");
+    this.effectManager.setRelationshipScale(
+      relationshipRules.relationshipScale,
+    );
+    this.effectManager.setRelationshipMetrics(
+      relationshipRules.metrics.map((metric) => metric.id),
+    );
+    this.activityManager = new ActivityManager({
+      contentRegistry: this.content,
+    });
+    this.diceManager = new DiceManager({
+      getGameState: () => this.getSnapshot(),
+      random: this.random,
+      rules: this.content.getCollection("d100Rules"),
+      events: this.events,
+      getInfluenceDefinitions: () =>
+        this.content.getCollection("influences"),
+    });
+    this.events.subscribe("check:resolved", (result) => {
+      this.emitDomainEvent("skill-check.resolved", result);
+    });
+    this.npcManager = new NpcManager({
+      contentRegistry: this.content,
+      getGameState: () => this.getSnapshot(),
+      updateNpcRuntimeStates: (npcStates) => {
+        this.state.updateNpcRuntimeStates(npcStates);
+        this.events.emit("game:state-changed", this.getSnapshot());
+      },
+      updateGameState: (snapshot) => {
+        this.effectManager.recalculateEffectiveValues(snapshot);
+        this.state.restoreSnapshot(snapshot);
+        this.events.emit("game:state-changed", this.getSnapshot());
+      },
+      events: this.events,
+    });
+    this.relationshipManager = new RelationshipManager({
+      npcManager: this.npcManager,
+      getGameState: () => this.getSnapshot(),
+      applyEffects: (effects, source) => this.applyEffects(effects, source),
+      updateStatuses: (npcId, statuses, historyEntry) => {
+        const time = this.time.getSnapshot();
+        this.state.updateRelationshipStatuses(npcId, statuses, {
+          ...historyEntry,
+          day: time.day,
+          periodIndex: time.periodIndex,
+        });
+        this.events.emit("game:state-changed", this.getSnapshot());
+      },
+      rules: relationshipRules,
+      events: this.events,
+    });
+    this.npcPresenceManager = new NPCPresenceManager({
+      contentRegistry: this.content,
+      getGameState: () => this.getSnapshot(),
+      getRelationshipValues: (npcId) =>
+        this.relationshipManager.getValues(npcId),
+      npcManager: this.npcManager,
+      random: this.random,
+    });
+    this.questManager = new QuestManager({
+      contentRegistry: this.content,
+      getGameState: () => this.getSnapshot(),
+      getTime: () => this.time.getSnapshot(),
+      updateQuestProgress: (progress) => {
+        this.state.updateQuestProgress(progress);
+        this.events.emit("game:state-changed", this.getSnapshot());
+      },
+      applyEffects: (effects, source) => this.applyEffects(effects, source),
+      events: this.events,
+      emitDomainEvent: (type, payload) =>
+        this.emitDomainEvent(type, payload),
+      scheduleTrigger: (trigger) => this.scheduleQuestTrigger(trigger),
+    });
+    this.portraitManager = new PortraitManager({
+      contentRegistry: this.content,
+    });
+    this.npcPortraitManager = new NpcPortraitManager({
+      contentRegistry: this.content,
+    });
+    const initializedState = this.npcManager.reconcileSnapshot(
+      this.getSnapshot(),
+    );
+    this.effectManager.recalculateEffectiveValues(initializedState);
+    this.state.restoreSnapshot(initializedState);
+    this.events.emit("game:initialized", this.getSnapshot());
+  }
+
+  async refreshPackContent({ discoverPacks = true } = {}) {
+    if (discoverPacks) {
+      await this.packManager.discoverPacks();
+    }
+
+    if (this.getSnapshot().scene.active) {
+      this.pendingContentReload = true;
+      return { deferred: true };
+    }
+
+    const baseOverrides = await this.packManager.storage.listBaseOverrides();
+    await this.content.load({
+      baseOverrides,
+      additionalLocations: this.packManager.getLocations(),
+      additionalNpcs: this.packManager.getNpcs(),
+      additionalScenes: this.packManager.getScenes(),
+      additionalMainActivities: this.packManager.getMainActivities(),
+      additionalSubActivities: this.packManager.getSubActivities(),
+      additionalQuests: this.packManager.getQuests(),
+    });
+
+    for (const [collection, label] of [
+      ["locationContentErrors", "Location"],
+      ["npcContentErrors", "NPC"],
+      ["sceneContentErrors", "Scene"],
+      ["mainActivityContentErrors", "Main activity"],
+      ["subActivityContentErrors", "Sub-activity"],
+      ["questContentErrors", "Quest"],
+    ]) {
+      this.packManager.addContentValidationErrors(
+        this.content.getCollection(collection),
+        label,
+      );
+    }
+
+    const relationshipRules = this.content.getCollection("relationshipRules");
+    this.effectManager.setRelationshipScale(relationshipRules.relationshipScale);
+    this.effectManager.setRelationshipMetrics(
+      relationshipRules.metrics.map((metric) => metric.id),
+    );
+
+    this.diceManager = new DiceManager({
+      getGameState: () => this.getSnapshot(),
+      random: this.random,
+      rules: this.content.getCollection("d100Rules"),
+      events: this.events,
+      getInfluenceDefinitions: () => this.content.getCollection("influences"),
+    });
+
+    if (this.npcManager) {
+      const reconciledState = this.npcManager.reconcileSnapshot(this.getSnapshot());
+      this.effectManager.recalculateEffectiveValues(reconciledState);
+      this.state.restoreSnapshot(reconciledState);
+    }
+
+    // Content packs can add or modify NPCs while an activity is already selected.
+    // Rebuild its presence so newly loaded characters are immediately eligible.
+    const activeActivityId = this.getSnapshot().activity?.mainActivityId;
+    const activeActivity = activeActivityId
+      ? this.activityManager?.getMainActivityById(activeActivityId)
+      : null;
+    if (activeActivity && activeActivity.type !== "pass_time") {
+      this.state.setActivityPresence(
+        this.npcPresenceManager.generateActivityPresence(
+          activeActivity,
+          this.time.getSnapshot(),
+        ),
+      );
+    }
+
+    this.questManager?.assignEligibleQuests();
+    this.events.emit("game:content-reloaded", this.getSnapshot());
+    this.events.emit("game:state-changed", this.getSnapshot());
+    return { deferred: false };
+  }
+
+  getSnapshot() {
+    return this.state.getSnapshot();
+  }
+
+  async createContentPack(manifest) {
+    return this.packManager.createPack(manifest);
+  }
+
+  async exportContentPack(packId) {
+    const pack = this.packManager.getPacks().find(
+      (entry) => (entry.manifest?.id ?? entry.directory) === packId,
+    );
+    if (!pack) throw new Error(`Content pack "${packId}" was not found.`);
+    return this.packManager.exportPack(pack.directory);
+  }
+
+  async importContentPack() {
+    const result = await this.packManager.importPack();
+    if (!result.canceled) {
+      await this.refreshPackContent({ discoverPacks: false });
+    }
+    return result;
+  }
+
+  async deleteContentPack(packId) {
+    const pack = this.packManager.getPacks().find(
+      (entry) => (entry.manifest?.id ?? entry.directory) === packId,
+    );
+    if (!pack) throw new Error(`Content pack "${packId}" was not found.`);
+    const result = await this.packManager.deletePack(pack.directory);
+    await this.refreshPackContent({ discoverPacks: false });
+    return result;
+  }
+
+  async savePackManifest(packId, manifest) {
+    const pack = this.packManager.getPacks().find(
+      (entry) => (entry.manifest?.id ?? entry.directory) === packId,
+    );
+    if (!pack) throw new Error('Content pack "' + packId + '" was not found.');
+    return this.packManager.savePackManifest(pack.directory, manifest);
+  }
+
+  async getApplicationVersion() {
+    return this.packManager.storage.getGameVersion();
+  }
+  getPackView() {
+    const base = {
+      locations: this.content.getCollection("locations").filter((entry) => entry.source?.packId === "base_game"),
+      npcs: this.content.getCollection("npcs").filter((entry) => entry.source?.packId === "base_game"),
+      scenes: this.content.getCollection("scenes").filter((entry) => entry.source?.packId === "base_game"),
+      mainActivities: this.content.getCollection("activities").mainActivities.filter((entry) => entry.source?.packId === "base_game"),
+      subActivities: this.content.getCollection("activities").subActivities.filter((entry) => entry.source?.packId === "base_game"),
+      quests: this.content.getCollection("quests").filter((entry) => entry.source?.packId === "base_game"),
+    };
+    return [{
+      id: "base_game", directory: null, name: "Across — Base Game", author: "Across",
+      description: "Built-in content. Your edits are stored separately and never change the original game files.",
+      version: null, valid: true, errors: [], isBaseGame: true,
+      locationCount: base.locations.length, npcCount: base.npcs.length, sceneCount: base.scenes.length,
+      mainActivityCount: base.mainActivities.length, subActivityCount: base.subActivities.length, questCount: base.quests.length,
+    }, ...this.packManager.getPacks().map((pack) => ({
+      id: pack.manifest?.id ?? pack.directory,
+      directory: pack.directory,
+      name: pack.manifest?.name ?? pack.directory,
+      author: pack.manifest?.author ?? "Unknown",
+      description: pack.manifest?.description ?? "",
+      version: pack.manifest?.version ?? null,
+      valid: pack.valid,
+      errors: [...pack.errors],
+      locationCount: this.packManager
+        .getLocations()
+        .filter((location) => location.source.packId === pack.manifest?.id)
+        .length,
+      npcCount: this.packManager
+        .getNpcs()
+        .filter((npc) => npc.source.packId === pack.manifest?.id)
+        .length,
+      sceneCount: this.packManager
+        .getScenes()
+        .filter((scene) => scene.source.packId === pack.manifest?.id)
+        .length,
+      mainActivityCount: this.packManager
+        .getMainActivities()
+        .filter((entry) => entry.source.packId === pack.manifest?.id)
+        .length,
+      subActivityCount: this.packManager
+        .getSubActivities()
+        .filter((entry) => entry.source.packId === pack.manifest?.id)
+        .length,
+      questCount: this.packManager
+        .getQuests()
+        .filter((entry) => entry.source.packId === pack.manifest?.id)
+        .length,
+    }))];
+  }
+
+  async savePackContent(packId, contentType, definition) {
+    if (packId === "base_game") {
+      const current = this.getPackContentView("base_game");
+      if (!Object.values(current.categories).some((items) => items.some((item) => item.id === definition.id))) throw new Error("Only existing base-game content can be overridden.");
+      const result = await this.packManager.storage.saveBaseOverride(contentType, definition);
+      await this.refreshPackContent({ discoverPacks: false });
+      return result;
+    }
+    const result = await this.packManager.saveContent(packId, contentType, definition);
+    await this.refreshPackContent({ discoverPacks: false });
+    return result;
+  }
+
+  async deletePackContent(packId, contentType, contentId) {
+    if (packId === "base_game") {
+      const result = await this.packManager.storage.deleteBaseOverride(contentType, contentId);
+      await this.refreshPackContent({ discoverPacks: false });
+      return result;
+    }
+    const pack = this.packManager.getPacks().find(
+      (entry) => (entry.manifest?.id ?? entry.directory) === packId,
+    );
+    if (!pack) throw new Error(`Content pack "${packId}" was not found.`);
+    const result = await this.packManager.deleteContent(
+      pack.directory,
+      contentType,
+      contentId,
+    );
+    await this.refreshPackContent({ discoverPacks: false });
+    return result;
+  }
+
+  getContentEditorOptions() {
+    const relationshipRules = this.content.getCollection("relationshipRules");
+    const labels = { strength: "Strength", endurance: "Endurance", intelligence: "Intelligence", perception: "Perception", charisma: "Charisma", self_control: "Self-control" };
+    return {
+      attributes: CORE_ATTRIBUTE_IDS.map((id) => ({ id, label: labels[id] })),
+      stats: ["mood", "hygiene"].map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
+      influences: this.content.getCollection("influences").map(({ id, name }) => ({ id, label: name || id })),
+      characters: this.content.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
+      personalityTraits: relationshipRules.personalityTraits.map((id) => ({ id, label: id.replaceAll("_", " ") })),
+      relationshipMetrics: relationshipRules.metrics.map(({ id, label }) => ({ id, label })),
+      relationshipStatuses: relationshipRules.statuses.map(({ id, label }) => ({ id, label })),
+      interactionStatuses: this.content.getCollection("presenceRules").interactionStatuses.map((id) => ({ id, label: id.replaceAll("_", " ") })),
+      weekdays: TimeManager.WEEKDAYS.map((id) => ({ id, label: id })),
+      periods: TimeManager.PERIODS.map((id) => ({ id, label: id })),
+      seasons: TimeManager.SEASONS.map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
+      questCategories: this.content.getCollection("questCategories").map(({ id, label }) => ({ id, label })),
+    };
+  }
+
+  getPackContentView(packId) {
+    const editorOptions = this.getContentEditorOptions();
+    if (packId === "base_game") {
+      const mapItems = (entries, title, subtitle = () => "") => entries.filter((entry) => entry.source?.packId === "base_game").map((entry) => ({
+        id: entry.id, title: title(entry) || entry.id, subtitle: subtitle(entry), filename: entry.source.filename,
+        definition: { ...entry }, isOverridden: entry.source.isOverridden,
+      }));
+      const activities = this.content.getCollection("activities");
+      return {
+        id: "base_game", name: "Across — Base Game", description: "Built-in game content", isBaseGame: true,
+        categories: {
+          characters: mapItems(this.content.getCollection("npcs"), (entry) => [entry.firstName, entry.lastName].filter(Boolean).join(" "), (entry) => entry.occupation),
+          locations: mapItems(this.content.getCollection("locations"), (entry) => entry.name, (entry) => entry.description),
+          scenes: mapItems(this.content.getCollection("scenes"), (entry) => entry.title),
+          activities: [
+            ...mapItems(activities.mainActivities, (entry) => entry.name, () => "Main activity").map((item) => ({ ...item, contentType: "mainActivity" })),
+            ...mapItems(activities.subActivities, (entry) => entry.name, () => "Sub-activity").map((item) => ({ ...item, contentType: "subActivity" })),
+          ],
+          quests: mapItems(this.content.getCollection("quests"), (entry) => entry.title, (entry) => entry.description),
+        },
+        editorOptions,
+        references: {
+          characters: this.content.getCollection("npcs").map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
+          locations: this.content.getCollection("locations").map((entry) => ({ id: entry.id, label: entry.name || entry.id })),
+          scenes: this.content.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id, blocks: (entry.blocks ?? []).map((block) => ({ id: block.id })) })),
+          activities: [...activities.mainActivities.map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "mainActivity" })), ...activities.subActivities.map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "subActivity" }))],
+        },
+      };
+    }
+    const pack = this.packManager.getPacks().find(
+      (entry) => (entry.manifest?.id ?? entry.directory) === packId,
+    );
+    if (!pack) return null;
+
+    const belongsToPack = (entry) => entry.source?.packId === packId;
+    const mapItems = (entries, getTitle, getSubtitle = () => "") =>
+      entries.filter(belongsToPack).map((entry) => ({
+        id: entry.id,
+        title: getTitle(entry) || entry.id,
+        subtitle: getSubtitle(entry),
+        filename: entry.source?.filename ?? entry.id + ".json",
+        definition: { ...entry },
+      }));
+
+    const activities = this.content.getCollection("activities");
+    const allNpcs = [...this.content.getCollection("npcs"), ...this.packManager.getNpcs()];
+    const uniqueNpcs = [...new Map(allNpcs.map((entry) => [entry.id, entry])).values()];
+    const references = {
+      characters: uniqueNpcs.map((entry) => ({ id: entry.id, label: [entry.firstName, entry.lastName].filter(Boolean).join(" ") || entry.id })),
+      locations: this.content.getCollection("locations").map((entry) => ({ id: entry.id, label: entry.name || entry.id })),
+      scenes: this.content.getCollection("scenes").map((entry) => ({ id: entry.id, label: entry.title || entry.id, blocks: (entry.blocks ?? []).map((block) => ({ id: block.id })) })),
+      activities: [
+        ...(activities?.mainActivities ?? []).map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "mainActivity" })),
+        ...(activities?.subActivities ?? []).map((entry) => ({ id: entry.id, label: entry.name || entry.id, contentType: "subActivity" })),
+      ],
+    };
+
+    return {
+      id: packId,
+      manifest: { ...pack.manifest },
+      name: pack.manifest?.name ?? pack.directory,
+      description: pack.manifest?.description ?? "",
+      categories: {
+        characters: mapItems(this.packManager.getNpcs(), (entry) => entry.firstName + " " + entry.lastName, (entry) => entry.occupation),
+        locations: mapItems(this.packManager.getLocations(), (entry) => entry.name, (entry) => entry.description),
+        scenes: mapItems(this.packManager.getScenes(), (entry) => entry.title),
+        activities: [
+          ...mapItems(this.packManager.getMainActivities(), (entry) => entry.name, () => "Main activity").map((item) => ({ ...item, contentType: "mainActivity" })),
+          ...mapItems(this.packManager.getSubActivities(), (entry) => entry.name, () => "Sub-activity").map((item) => ({ ...item, contentType: "subActivity" })),
+        ],
+        quests: mapItems(this.packManager.getQuests(), (entry) => entry.title, (entry) => entry.description),
+      },
+      references,
+      editorOptions,
+    };
+  }
+
+  getPortraitView() {
+    if (!this.portraitManager) {
+      throw new Error("Game content must be loaded before requesting a portrait.");
+    }
+
+    const appearance = this.getSnapshot().player?.appearance;
+
+    if (!appearance) {
+      throw new Error("Player appearance is unavailable.");
+    }
+
+    return this.portraitManager.select(appearance);
+  }
+
+  updatePlayerAppearance(appearance) {
+    if (!this.portraitManager) {
+      throw new Error("Game content must be loaded before changing appearance.");
+    }
+
+    this.portraitManager.validateAppearance(appearance);
+    this.state.updatePlayerAppearance(appearance);
+
+    const state = this.getSnapshot();
+
+    this.events.emit("game:state-changed", state);
+
+    const portrait = this.portraitManager.select(
+      state.player.appearance,
+    );
+
+    this.events.emit("player:appearance-changed", portrait);
+
+    return portrait;
+  }
+
+  setTemporaryPlayerAppearance(changes) {
+    if (
+      !changes ||
+      typeof changes !== "object" ||
+      Array.isArray(changes)
+    ) {
+      throw new Error("Temporary appearance changes must be an object.");
+    }
+
+    const appearance = this.getSnapshot().player?.appearance;
+
+    if (!appearance) {
+      throw new Error("Player appearance is unavailable.");
+    }
+
+    const nextAppearance = {
+      ...appearance,
+      temporary: {
+        ...(appearance.temporary ?? {}),
+        ...structuredClone(changes),
+      },
+    };
+
+    return this.updatePlayerAppearance(nextAppearance);
+  }
+
+  clearTemporaryPlayerAppearance() {
+    const appearance = this.getSnapshot().player?.appearance;
+
+    if (!appearance) {
+      throw new Error("Player appearance is unavailable.");
+    }
+
+    return this.updatePlayerAppearance({
+      ...appearance,
+      temporary: null,
+    });
+  }
+
+  updateOriginalPlayerAppearance(changes) {
+    if (
+      !changes ||
+      typeof changes !== "object" ||
+      Array.isArray(changes)
+    ) {
+      throw new Error("Original appearance changes must be an object.");
+    }
+
+    const appearance = this.getSnapshot().player?.appearance;
+
+    if (!appearance) {
+      throw new Error("Player appearance is unavailable.");
+    }
+
+    return this.updatePlayerAppearance({
+      ...appearance,
+      original: {
+        ...appearance.original,
+        ...structuredClone(changes),
+      },
+    });
+  }
+
+  getInfluenceView() {
+    const state = this.getSnapshot();
+    const time = state.time;
+    const absolutePeriod = (marker) =>
+      (marker.day - 1) * TimeManager.PERIODS.length + marker.periodIndex;
+    return this.content
+      .getCollection("influences")
+      .map((definition) => {
+        const influence = state.influences[definition.id];
+        if (
+          !influence ||
+          influence.intensity < definition.activeThreshold
+        ) {
+          return null;
+        }
+        const severity = [...definition.severityLabels]
+          .reverse()
+          .find((entry) => influence.intensity >= entry.minimum);
+        const remainingPeriods = influence.expiresAt
+          ? Math.max(
+            0,
+            absolutePeriod(influence.expiresAt) -
+            absolutePeriod(time),
+          )
+          : null;
+        return {
+          id: definition.id,
+          name: definition.name,
+          icon: definition.icon ?? null,
+          description: definition.description ?? "",
+          severity: severity?.label ?? null,
+          remainingPeriods,
+        };
+      })
+      .filter(Boolean);
+  }
+
+  emitDomainEvent(type, payload = {}) {
+    if (typeof type !== "string" || !type) {
+      throw new Error("A domain event type is required.");
+    }
+    const event = {
+      eventId: this.state.nextDomainEventId(),
+      type,
+      payload: structuredClone(payload),
+      time: this.time.getSnapshot(),
+    };
+    this.events.emit("game:domain-event", event);
+    return event;
+  }
+
+  getQuestJournalView() {
+    if (!this.questManager) {
+      throw new Error("Game content must be loaded before requesting the quest journal.");
+    }
+    const npcs = new Map(
+      this.content
+        .getCollection("npcs")
+        .map((npc) => [npc.id, `${npc.firstName} ${npc.lastName}`]),
+    );
+    const locations = new Map(
+      this.content
+        .getCollection("locations")
+        .map((location) => [location.id, location.name]),
+    );
+    return this.questManager.getJournalView().map((quest) => ({
+      ...quest,
+      associatedNpcs: quest.associatedNpcIds.map(
+        (id) => npcs.get(id) ?? id,
+      ),
+      associatedLocations: quest.associatedLocations.map(
+        (id) => locations.get(id) ?? id,
+      ),
+      deadline: quest.deadline
+        ? {
+          ...quest.deadline,
+          periodName: TimeManager.PERIODS[quest.deadline.periodIndex],
+        }
+        : null,
+    }));
+  }
+
+  scheduleQuestTrigger(trigger) {
+    queueMicrotask(() => this.executeQuestTrigger(trigger));
+  }
+
+  executeQuestTrigger(trigger) {
+    if (!this.questManager) {
+      return;
+    }
+
+    const state = this.getSnapshot();
+
+    if (
+      state.scene.active ||
+      !state.questProgress.pendingTriggers.some(
+        (pending) => pending.id === trigger.id,
+      )
+    ) {
+      return;
+    }
+
+    let result;
+
+    this.questManager.finishTrigger(trigger.id);
+
+    if (trigger.type === "scene") {
+      result = this.launchScene(trigger.sceneId, {
+        source: {
+          type: "quest",
+          questId: trigger.questId,
+          stageId: trigger.stageId,
+        },
+      });
+    } else {
+      result = {
+        success: false,
+        message: "The quest scene could not be started.",
+      };
+    }
+
+    if (result.success) {
+      return;
+    }
+
+    this.questManager.restoreTrigger(trigger);
+
+    const failure = {
+      success: false,
+      message: result.message ?? "The quest scene could not be started.",
+    };
+
+    this.events.emit("quest:trigger-failed", {
+      trigger,
+      message: failure.message,
+    });
+    this.events.emit("game:notification", failure);
+  }
+
+  processPendingQuestTriggers() {
+    this.questManager?.resumePendingTriggers();
+  }
+
+  restoreSnapshot(snapshot) {
+    const restoredTime = this.validateSnapshot(snapshot);
+    const restoredSnapshot = this.npcManager
+      ? this.npcManager.reconcileSnapshot(snapshot)
+      : structuredClone(snapshot);
+    this.effectManager.recalculateEffectiveValues(restoredSnapshot);
+    this.sceneManager.clearCompletionCallback();
+    this.state.restoreSnapshot(restoredSnapshot);
+    this.time = restoredTime;
+    this.state.updateTime(restoredTime.getSnapshot());
+    if (!this.getSnapshot().activity.mainActivityId) {
+      this.ensureActivitySelection();
+    }
+    const state = this.getSnapshot();
+
+    this.events.emit("game:state-restored", state);
+    this.events.emit("game:state-changed", state);
+    return state;
+  }
+
+  validateSnapshot(snapshot) {
+    if (!this.activityManager) {
+      throw new Error("Game content must be loaded before restoring a save.");
+    }
+    if (
+      !isRecord(snapshot) ||
+      !snapshot.player ||
+      !isRecord(snapshot.time) ||
+      !isRecord(snapshot.activity) ||
+      !isRecord(snapshot.scene) ||
+      !(snapshot.activityPresence === null || isRecord(snapshot.activityPresence)) ||
+      !isRecord(snapshot.inventory) ||
+      !isRecord(snapshot.influences) ||
+      !Number.isInteger(snapshot.nextInfluenceSequence) ||
+      snapshot.nextInfluenceSequence < 1 ||
+      !isRecord(snapshot.storyFlags) ||
+      !isRecord(snapshot.questProgress) ||
+      !Number.isInteger(snapshot.nextDomainEventSequence) ||
+      snapshot.nextDomainEventSequence < 1 ||
+      !Array.isArray(snapshot.activeEffects) ||
+      !isRecord(snapshot.npcStates) ||
+      !isRecord(snapshot.relationshipStatuses) ||
+      !Array.isArray(snapshot.relationshipHistory)
+    ) {
+      throw new Error("Save data does not contain a player game state.");
+    }
+    this.questManager?.validateProgress(
+      snapshot.questProgress,
+      snapshot.nextDomainEventSequence,
+    );
+    if (
+      !Number.isInteger(snapshot.time.day) ||
+      snapshot.time.day < 1 ||
+      !Number.isInteger(snapshot.time.periodIndex) ||
+      !Number.isInteger(snapshot.time.minutesConsumed) ||
+      !Number.isInteger(snapshot.time.minutesRemaining) ||
+      !isRecord(snapshot.time.date) ||
+      !Number.isInteger(snapshot.time.weekdayIndex)
+    ) {
+      throw new Error("Save data has invalid in-game time.");
+    }
+
+    const restoredTime = new TimeManager(
+      snapshot.time,
+      this.content.getCollection("time"),
+    );
+    const restoredTimeSnapshot = restoredTime.getSnapshot();
+    if (
+      snapshot.time.periodDurationMinutes !==
+      restoredTimeSnapshot.periodDurationMinutes ||
+      snapshot.time.minutesRemaining !== restoredTimeSnapshot.minutesRemaining ||
+      snapshot.time.periodName !== restoredTimeSnapshot.periodName ||
+      snapshot.time.weekdayName !== restoredTimeSnapshot.weekdayName ||
+      snapshot.time.day < 1
+    ) {
+      throw new Error("Save data has inconsistent in-game time.");
+    }
+
+    const { player } = snapshot;
+    if (
+      typeof player.firstName !== "string" ||
+      player.firstName.trim().length === 0 ||
+      typeof player.lastName !== "string" ||
+      player.lastName.trim().length === 0
+    ) {
+      throw new Error("Save data has an invalid player identity.");
+    }
+    if (
+      ["health", "maxHealth", "energy", "maxEnergy"].some((field) =>
+        Object.hasOwn(player, field),
+      )
+    ) {
+      throw new Error("Save data contains obsolete Health or Energy resources.");
+    }
+    for (const field of ["mood", "hygiene"]) {
+      if (!Number.isFinite(player[field])) {
+        throw new Error(`Save data has an invalid player value for ${field}.`);
+      }
+    }
+    for (const field of [
+      "baseStats",
+      "baseAttributes",
+      "attributes",
+      "baseSkills",
+      "skills",
+    ]) {
+      validateNumericRecord(player[field], `player ${field}`);
+    }
+    for (const field of ["baseAttributes", "attributes"]) {
+      validateBoundedNumericRecord(
+        player[field],
+        `player ${field}`,
+        0,
+        10,
+      );
+      if (CORE_ATTRIBUTE_IDS.some((id) => !Object.hasOwn(player[field], id))) {
+        throw new Error(`Save data has incomplete player ${field}.`);
+      }
+    }
+    if (!isRecord(player.appearance)) {
+      throw new Error("Save data has an invalid player appearance.");
+    }
+
+    this.portraitManager.validateAppearance(player.appearance);
+
+    if (
+      !Number.isFinite(snapshot.money) ||
+      snapshot.money < 0 ||
+      typeof snapshot.location !== "string" ||
+      !this.content
+        .getCollection("locations")
+        .some((location) => location.id === snapshot.location)
+    ) {
+      throw new Error("Save data has invalid money or location state.");
+    }
+    if (
+      Object.entries(snapshot.inventory).some(
+        ([itemId, count]) =>
+          !/^[a-z][a-z0-9_]*$/.test(itemId) ||
+          !Number.isInteger(count) ||
+          count < 0,
+      )
+    ) {
+      throw new Error("Save data has invalid inventory counts.");
+    }
+
+    if (
+      !isRecord(snapshot.activity) ||
+      typeof snapshot.activity.isFinished !== "boolean" ||
+      (snapshot.activity.mainActivityId !== null &&
+        !this.activityManager.getMainActivityById(
+          snapshot.activity.mainActivityId,
+        )) ||
+      (snapshot.activity.pendingSubActivityId !== null &&
+        !this.activityManager.getSubActivityById(
+          snapshot.activity.pendingSubActivityId,
+        ))
+    ) {
+      throw new Error("Save data has invalid activity state.");
+    }
+    const activeActivity = snapshot.activity.mainActivityId
+      ? this.activityManager.getMainActivityById(
+        snapshot.activity.mainActivityId,
+      )
+      : null;
+    if (
+      (!activeActivity && snapshot.activityPresence !== null) ||
+      (activeActivity && !snapshot.activityPresence) ||
+      (snapshot.activityPresence &&
+        (snapshot.activityPresence.mainActivityId !== activeActivity?.id ||
+          snapshot.activityPresence.locationId !==
+          (activeActivity?.locationId ?? null) ||
+          !isRecord(snapshot.activityPresence.generatedAt) ||
+          snapshot.activityPresence.generatedAt.day !== snapshot.time.day ||
+          snapshot.activityPresence.generatedAt.periodIndex !==
+          snapshot.time.periodIndex ||
+          !Array.isArray(snapshot.activityPresence.npcs)))
+    ) {
+      throw new Error("Save data has invalid activity presence state.");
+    }
+    if (snapshot.activityPresence) {
+      const statuses = new Set(
+        this.content.getCollection("presenceRules").interactionStatuses,
+      );
+      const npcIds = new Set();
+      for (const entry of snapshot.activityPresence.npcs) {
+        if (
+          !isRecord(entry) ||
+          typeof entry.npcId !== "string" ||
+          !entry.npcId ||
+          npcIds.has(entry.npcId) ||
+          !statuses.has(entry.interactionAvailability) ||
+          (entry.activityLabel !== null &&
+            typeof entry.activityLabel !== "string")
+        ) {
+          throw new Error("Save data has an invalid NPC activity presence entry.");
+        }
+        npcIds.add(entry.npcId);
+      }
+    }
+    if (
+      snapshot.activity.mainActivityId === null &&
+      (snapshot.activity.isFinished ||
+        snapshot.activity.pendingSubActivityId !== null)
+    ) {
+      throw new Error("Save data has inconsistent activity progress.");
+    }
+    if (
+      snapshot.activity.pendingSubActivityId &&
+      (!snapshot.scene?.active ||
+        !this.activityManager
+          .getMainActivityById(snapshot.activity.mainActivityId)
+          ?.subActivityIds.includes(snapshot.activity.pendingSubActivityId) ||
+        snapshot.scene.source?.type !== "activity" ||
+        snapshot.scene.source.subActivityId !==
+        snapshot.activity.pendingSubActivityId)
+    ) {
+      throw new Error("Save data has an incomplete pending activity scene.");
+    }
+
+    if (
+      !isRecord(snapshot.scene) ||
+      typeof snapshot.scene.active !== "boolean" ||
+      typeof snapshot.scene.completed !== "boolean" ||
+      !Array.isArray(snapshot.scene.choices) ||
+      !Array.isArray(snapshot.scene.history) ||
+      !isRecord(snapshot.scene.usedChoices) ||
+      !isRecord(snapshot.scene.variables) ||
+      (snapshot.scene.lastResponseText !== null &&
+        typeof snapshot.scene.lastResponseText !== "string") ||
+      !Number.isInteger(snapshot.scene.stepCount) ||
+      snapshot.scene.stepCount < 0
+    ) {
+      throw new Error("Save data has invalid scene state.");
+    }
+    if (
+      snapshot.scene.choices.some(
+        (choice) =>
+          !isRecord(choice) ||
+          typeof choice.sceneId !== "string" ||
+          typeof choice.blockId !== "string" ||
+          typeof choice.choiceId !== "string",
+      ) ||
+      Object.values(snapshot.scene.variables).some(
+        (value) =>
+          !["boolean", "string", "number"].includes(typeof value) ||
+          (typeof value === "number" && !Number.isFinite(value)),
+      )
+    ) {
+      throw new Error("Save data has invalid scene progress.");
+    }
+    if (
+      snapshot.scene.sceneId !== null &&
+      !this.content
+        .getCollection("scenes")
+        .some((entry) => entry.id === snapshot.scene.sceneId)
+    ) {
+      throw new Error("Save data references an unknown scene.");
+    }
+    if (snapshot.scene.active) {
+      const scene = this.content
+        .getCollection("scenes")
+        .find((entry) => entry.id === snapshot.scene.sceneId);
+      if (
+        !scene ||
+        !scene.blocks.some((block) => block.id === snapshot.scene.blockId) ||
+        (snapshot.scene.rootSceneId &&
+          !this.content
+            .getCollection("scenes")
+            .some((entry) => entry.id === snapshot.scene.rootSceneId))
+      ) {
+        throw new Error("Save data points to an invalid active scene block.");
+      }
+    }
+
+    if (
+      !Array.isArray(snapshot.activeEffects) ||
+      !Number.isInteger(snapshot.nextEffectSequence) ||
+      snapshot.nextEffectSequence < 1
+    ) {
+      throw new Error("Save data has invalid active effect state.");
+    }
+    const effectIds = new Set();
+    const relationshipMetricIds = new Set(
+      this.content
+        .getCollection("relationshipRules")
+        .metrics.map((metric) => metric.id),
+    );
+    let highestEffectSequence = 0;
+    let highestInfluenceSequence = 0;
+    for (const effect of snapshot.activeEffects) {
+      if (
+        !isRecord(effect) ||
+        typeof effect.id !== "string" ||
+        effectIds.has(effect.id)
+      ) {
+        throw new Error("Save data contains an invalid or duplicate effect ID.");
+      }
+      effectIds.add(effect.id);
+      EffectManager.validateDefinition(effect, relationshipMetricIds);
+      const effectSequence = /^effect_(\d+)$/.exec(effect.id);
+      if (effectSequence) {
+        highestEffectSequence = Math.max(
+          highestEffectSequence,
+          Number(effectSequence[1]),
+        );
+      }
+      const isCalendarMarker = (marker) =>
+        isRecord(marker) &&
+        Number.isInteger(marker.day) &&
+        marker.day >= 1 &&
+        Number.isInteger(marker.periodIndex) &&
+        marker.periodIndex >= 0 &&
+        marker.periodIndex < TimeManager.PERIODS.length;
+      if (
+        !isCalendarMarker(effect.startedAt) ||
+        (effect.duration.type === "temporary"
+          ? !isCalendarMarker(effect.expiresAt)
+          : effect.expiresAt !== null)
+      ) {
+        throw new Error(`Save data has invalid timing for effect "${effect.id}".`);
+      }
+    }
+    if (snapshot.nextEffectSequence <= highestEffectSequence) {
+      throw new Error("Save data has an invalid next effect sequence.");
+    }
+    const influenceDefinitions = new Map(
+      this.content
+        .getCollection("influences")
+        .map((definition) => [definition.id, definition]),
+    );
+    const influenceIds = new Set();
+    for (const [influenceId, influence] of Object.entries(snapshot.influences)) {
+      const definition = influenceDefinitions.get(influenceId);
+      const markerIsValid = (marker) =>
+        isRecord(marker) &&
+        Number.isInteger(marker.day) &&
+        marker.day >= 1 &&
+        Number.isInteger(marker.periodIndex) &&
+        marker.periodIndex >= 0 &&
+        marker.periodIndex < TimeManager.PERIODS.length;
+      if (
+        !definition ||
+        !isRecord(influence) ||
+        influence.influenceId !== influenceId ||
+        typeof influence.id !== "string" ||
+        influenceIds.has(influence.id) ||
+        !Number.isFinite(influence.intensity) ||
+        influence.intensity <= definition.activeThreshold ||
+        influence.intensity > definition.maximumIntensity ||
+        !markerIsValid(influence.startedAt) ||
+        (influence.expiresAt !== null && !markerIsValid(influence.expiresAt)) ||
+        (influence.source !== null && !isRecord(influence.source))
+      ) {
+        throw new Error(`Save data has invalid influence "${influenceId}".`);
+      }
+      influenceIds.add(influence.id);
+      const sequence = /^influence_(\d+)$/.exec(influence.id);
+      if (sequence) {
+        highestInfluenceSequence = Math.max(
+          highestInfluenceSequence,
+          Number(sequence[1]),
+        );
+      }
+    }
+    if (snapshot.nextInfluenceSequence <= highestInfluenceSequence) {
+      throw new Error("Save data has an invalid next influence sequence.");
+    }
+
+    for (const [field, label] of [
+      ["gameVariables", "game variables"],
+      ["relationshipBases", "relationship bases"],
+      ["relationships", "relationships"],
+    ]) {
+      if (!isRecord(snapshot[field])) {
+        throw new Error(`Save data has invalid ${label}.`);
+      }
+    }
+    for (const [key, value] of Object.entries(snapshot.gameVariables)) {
+      if (!Number.isFinite(value)) {
+        throw new Error(`Saved game variable "${key}" must be numeric.`);
+      }
+    }
+    for (const [flagId, value] of Object.entries(snapshot.storyFlags)) {
+      if (typeof value !== "boolean") {
+        throw new Error(`Saved story flag "${flagId}" must be boolean.`);
+      }
+    }
+    for (const field of ["relationshipBases", "relationships"]) {
+      for (const [characterId, relationship] of Object.entries(
+        snapshot[field],
+      )) {
+        validateNumericRecord(
+          relationship,
+          `${field} for character "${characterId}"`,
+        );
+      }
+    }
+    const knownStatusIds = new Set(
+      this.content.getCollection("relationshipRules").statuses.map(
+        (status) => status.id,
+      ),
+    );
+    const npcScale =
+      this.content.getCollection("relationshipRules").relationshipScale;
+    for (const [npcId, npcState] of Object.entries(snapshot.npcStates)) {
+      const validOverride = (override, statuses) =>
+        override === null ||
+        (isRecord(override) &&
+          statuses.has(override.status) &&
+          (override.expiresAt === null ||
+            (isRecord(override.expiresAt) &&
+              Number.isInteger(override.expiresAt.day) &&
+              override.expiresAt.day >= 1 &&
+              Number.isInteger(override.expiresAt.periodIndex) &&
+              override.expiresAt.periodIndex >= 0 &&
+              override.expiresAt.periodIndex < TimeManager.PERIODS.length)));
+      if (
+        !isRecord(npcState) ||
+        typeof npcState.known !== "boolean" ||
+        (npcState.currentLocationId !== null &&
+          (typeof npcState.currentLocationId !== "string" ||
+            !this.content
+              .getCollection("locations")
+              .some((location) => location.id === npcState.currentLocationId))) ||
+        (npcState.currentAvailability !== null &&
+          typeof npcState.currentAvailability !== "boolean") ||
+        (npcState.mood !== null &&
+          (!Number.isFinite(npcState.mood) ||
+            npcState.mood < npcScale.minimum ||
+            npcState.mood > npcScale.maximum)) ||
+        (npcState.health !== null &&
+          (!Number.isFinite(npcState.health) ||
+            npcState.health < npcScale.minimum ||
+            npcState.health > npcScale.maximum)) ||
+        typeof npcState.employmentStatus !== "string" ||
+        !npcState.employmentStatus.trim() ||
+        !validOverride(
+          npcState.presenceOverride,
+          new Set(["guaranteed", "forbidden"]),
+        ) ||
+        !validOverride(
+          npcState.interactionAvailabilityOverride,
+          new Set(this.content.getCollection("presenceRules").interactionStatuses),
+        )
+      ) {
+        throw new Error(`Save data has invalid runtime state for NPC "${npcId}".`);
+      }
+      validateBoundedNumericRecord(
+        npcState.attributes,
+        `NPC "${npcId}" attributes`,
+        0,
+        100,
+      );
+      validateBoundedNumericRecord(
+        npcState.skills,
+        `NPC "${npcId}" skills`,
+        0,
+        100,
+      );
+      validateNumericRecord(npcState.variables, `NPC "${npcId}" variables`);
+      if (
+        !isRecord(npcState.flags) ||
+        Object.values(npcState.flags).some((value) => typeof value !== "boolean")
+      ) {
+        throw new Error(`Save data has invalid flags for NPC "${npcId}".`);
+      }
+    }
+    for (const [npcId, statuses] of Object.entries(
+      snapshot.relationshipStatuses,
+    )) {
+      if (
+        !Array.isArray(statuses) ||
+        statuses.some((status) => !knownStatusIds.has(status)) ||
+        new Set(statuses).size !== statuses.length
+      ) {
+        throw new Error(
+          `Save data has invalid relationship statuses for NPC "${npcId}".`,
+        );
+      }
+    }
+    if (
+      snapshot.relationshipHistory.some(
+        (entry) =>
+          !isRecord(entry) ||
+          typeof entry.npcId !== "string" ||
+          typeof entry.type !== "string" ||
+          typeof entry.action !== "string",
+      )
+    ) {
+      throw new Error("Save data has invalid relationship history.");
+    }
+
+    return restoredTime;
+  }
+
+
+
+
+  createSave(slotId) {
+    return this.saveManager.createSave(slotId);
+  }
+
+  overwriteSave(slotId) {
+    return this.saveManager.overwriteSave(slotId);
+  }
+
+  loadSave(slotId) {
+    return this.saveManager.loadSave(slotId);
+  }
+
+  deleteSave(slotId) {
+    return this.saveManager.deleteSave(slotId);
+  }
+
+  listSaves() {
+    return this.saveManager.listSaves();
+  }
+
+  getCharacterCreationDraft() {
+    return this.characterCreation.createDraft();
+  }
+
+  adjustCharacterAttribute(draft, attributeId, change) {
+    return this.characterCreation.adjustAttribute(
+      draft,
+      attributeId,
+      change,
+    );
+  }
+
+  validateCharacterCreation(draft) {
+    return this.characterCreation.validate(draft);
+  }
+
+  createCharacter(draft) {
+    const player = this.characterCreation.createPlayer(draft);
+    this.state.createPlayer(player);
+    this.questManager?.assignEligibleQuests();
+    this.ensureActivitySelection();
+    this.events.emit("character:created", player);
+    const state = this.getSnapshot();
+
+    this.events.emit("game:state-changed", state);
+    return state;
+  }
+
+  getRelationshipView() {
+    if (!this.npcManager || !this.relationshipManager) {
+      throw new Error("Game content must be loaded before requesting relationships.");
+    }
+
+    for (const definition of this.npcManager.getDefinitions()) {
+      this.npcManager.ensureState(definition.id);
+    }
+    const relationshipRules = this.content.getCollection("relationshipRules");
+    return {
+      metrics: relationshipRules.metrics,
+      scale: relationshipRules.relationshipScale,
+      npcs: this.npcManager.getKnownNpcs().map(({ definition, runtime }) => ({
+        id: definition.id,
+        firstName: definition.firstName,
+        lastName: definition.lastName,
+        occupation: definition.occupation,
+        description: definition.description,
+        currentLocationId: runtime.currentLocationId,
+        currentAvailability: runtime.currentAvailability,
+        values: this.relationshipManager.getValues(definition.id),
+        statuses: this.relationshipManager.getStatuses(definition.id).map(
+          (id) => ({
+            id,
+            label:
+              relationshipRules.statuses.find((status) => status.id === id)
+                ?.label ?? id,
+          }),
+        ),
+      })),
+      contentErrors: this.content.getCollection("npcContentErrors"),
+    };
+  }
+
+  getInteractionContext(npcId) {
+    const initialized = this.npcManager?.ensureState(npcId);
+    if (!initialized?.success) {
+      return null;
+    }
+    const definition = this.npcManager?.getDefinition(npcId);
+    const runtime = this.npcManager?.getRuntimeState(npcId);
+    if (!definition || !runtime) {
+      return null;
+    }
+    return {
+      definition,
+      runtime,
+      personality: this.npcManager.getPersonalityTraits(npcId),
+      relationships: this.relationshipManager.getValues(npcId),
+      statuses: this.relationshipManager.getStatuses(npcId),
+    };
+  }
+
+  updateNpcRuntimeState(npcId, updates) {
+    if (!this.npcManager) {
+      throw new Error("Game content must be loaded before updating NPC state.");
+    }
+    return this.npcManager.updateRuntimeState(npcId, updates);
+  }
+
+  setNpcPresenceOverride(npcId, status, expiresAt = null) {
+    if (!this.npcPresenceManager) {
+      throw new Error("Game content must be loaded before changing NPC presence.");
+    }
+    return this.npcPresenceManager.setPresenceOverride(
+      npcId,
+      status,
+      expiresAt,
+    );
+  }
+
+  setNpcInteractionAvailabilityOverride(npcId, status, expiresAt = null) {
+    if (!this.npcPresenceManager) {
+      throw new Error("Game content must be loaded before changing NPC availability.");
+    }
+    return this.npcPresenceManager.setInteractionAvailabilityOverride(
+      npcId,
+      status,
+      expiresAt,
+    );
+  }
+
+  getPresentNpcIds() {
+    return this.npcPresenceManager?.getPresentNpcIds() ?? [];
+  }
+
+  getAvailableNpcIds() {
+    return this.npcPresenceManager?.getAvailableNpcIds() ?? [];
+  }
+
+  getUnavailableNpcIds() {
+    return this.npcPresenceManager?.getUnavailableNpcIds() ?? [];
+  }
+
+  getNpcInteractionAvailability(npcId) {
+    return this.npcPresenceManager?.getNpcInteractionAvailability(npcId) ?? null;
+  }
+
+  isNpcPresent(npcId) {
+    return this.npcPresenceManager?.isNpcPresent(npcId) ?? false;
+  }
+
+  ensureNpcState(npcId) {
+    if (!this.npcManager) {
+      throw new Error("Game content must be loaded before initializing NPC state.");
+    }
+    return this.npcManager.ensureState(npcId);
+  }
+
+  modifyRelationship(npcId, changes, source = null) {
+    if (!this.relationshipManager) {
+      throw new Error("Game content must be loaded before modifying relationships.");
+    }
+    return this.relationshipManager.modify(npcId, changes, source);
+  }
+
+  getRelationshipFeedback(npcId, change) {
+    if (!this.relationshipManager) {
+      throw new Error("Game content must be loaded before requesting relationship feedback.");
+    }
+    return this.relationshipManager.getQualitativeFeedback(npcId, change);
+  }
+
+  setRelationshipStatuses(npcId, statuses, source = null) {
+    if (!this.relationshipManager) {
+      throw new Error("Game content must be loaded before changing relationship statuses.");
+    }
+    return this.relationshipManager.setStatuses(npcId, statuses, source);
+  }
+
+  addRelationshipStatus(npcId, statusId, source = null) {
+    if (!this.relationshipManager) {
+      throw new Error("Game content must be loaded before changing relationship statuses.");
+    }
+    return this.relationshipManager.addStatus(npcId, statusId, source);
+  }
+
+  removeRelationshipStatus(npcId, statusId, source = null) {
+    if (!this.relationshipManager) {
+      throw new Error("Game content must be loaded before changing relationship statuses.");
+    }
+    return this.relationshipManager.removeStatus(npcId, statusId, source);
+  }
+
+  getActivityView() {
+    if (!this.activityManager) {
+      throw new Error("Game content must be loaded before requesting activities.");
+    }
+    const state = this.getSnapshot();
+    const time = this.time.getSnapshot();
+    const selectedActivity = state.activity.mainActivityId
+      ? this.activityManager.getMainActivityById(state.activity.mainActivityId)
+      : null;
+    const npcPresence = this.npcPresenceManager.getCurrentPresenceView();
+    if (npcPresence) {
+      npcPresence.knownNpcs = npcPresence.knownNpcs.map((npc) => ({
+        ...npc,
+        scenes: this.getAvailableScenesForNpc(npc.id),
+      }));
+      npcPresence.unknownPresenceSlots =
+        npcPresence.unknownPresenceSlots.map((slot) => ({
+          slot,
+          scenes: this.getAvailableScenesAtUnknownSlot(slot),
+        }));
+    }
+    return {
+      mainActivities: this.activityManager.getActivityOptions(state, time),
+      selectedActivity,
+      selectedActivityFinished: state.activity.isFinished,
+      subActivities: selectedActivity
+        ? this.activityManager.getSubActivityOptions(state, time)
+        : [],
+      npcPresence,
+      locations: this.content.getCollection("locations"),
+    };
+  }
+
+  hasAvailableOrdinaryMainActivity() {
+    const state = this.getSnapshot();
+    return this.activityManager
+      .getActivityOptions(state, this.time.getSnapshot())
+      .some((option) => option.activity.type !== "pass_time");
+  }
+
+  hasPendingSceneQuestTrigger() {
+    return (this.getSnapshot().questProgress.pendingTriggers ?? []).some(
+      (trigger) => trigger.type === "scene",
+    );
+  }
+
+  ensureActivitySelection() {
+    const state = this.getSnapshot();
+    if (
+      !state.player ||
+      !this.activityManager ||
+      state.activity.mainActivityId ||
+      state.scene.active ||
+      this.periodTransitionInProgress ||
+      this.hasAvailableOrdinaryMainActivity() ||
+      this.hasPendingSceneQuestTrigger()
+    ) {
+      return this.getSnapshot();
+    }
+
+    return this.advancePeriodWithFallback("automatic_pass_time");
+  }
+
+  finishActivityIfNoOptions() {
+    const state = this.getSnapshot();
+    if (
+      !state.activity.mainActivityId ||
+      state.activity.pendingSubActivityId ||
+      state.scene.active ||
+      this.periodTransitionInProgress
+    ) {
+      return false;
+    }
+    if (state.activity.isFinished) {
+      this.advancePeriodWithFallback("activity_exhausted");
+      return true;
+    }
+
+    const activityView = this.getActivityView();
+
+    const hasAvailableSubActivity = activityView.subActivities.some(
+      (option) => option.subActivity.id !== "sub_activity_pass_time",
+    );
+    const hasAvailableNpcInteraction =
+      activityView.npcPresence?.knownNpcs.some((npc) => npc.scenes.length > 0) ||
+      activityView.npcPresence?.unknownPresenceSlots.some((entry) => entry.scenes.length > 0);
+    const canSleep =
+      state.location === "location_apartment" && state.time.periodIndex >= 2;
+
+    if (
+      hasAvailableSubActivity ||
+      hasAvailableNpcInteraction ||
+      canSleep ||
+      this.hasPendingSceneQuestTrigger()
+    ) {
+      return false;
+    }
+
+    this.advancePeriodWithFallback(
+      "activity_exhausted",
+      state.activity.mainActivityId,
+    );
+    return true;
+  }
+
+  advancePeriodWithFallback(source, completedActivityId = null) {
+    if (this.periodTransitionInProgress) {
+      return this.getSnapshot();
+    }
+
+    this.periodTransitionInProgress = true;
+    try {
+      if (completedActivityId) {
+        this.state.markActivityCompleted();
+        this.emitDomainEvent("activity.completed", {
+          activityId: completedActivityId,
+          subActivityId: null,
+          locationId: this.getSnapshot().location,
+          kind: "main",
+        });
+      }
+      this.advanceOnePeriod(source);
+      let automaticPasses = 0;
+      while (
+        !this.hasAvailableOrdinaryMainActivity() &&
+        !this.hasPendingSceneQuestTrigger() &&
+        automaticPasses < MAX_AUTOMATIC_PASS_TIME_PERIODS
+      ) {
+        this.advanceOnePeriod("automatic_pass_time");
+        automaticPasses += 1;
+      }
+    } finally {
+      this.periodTransitionInProgress = false;
+    }
+    return this.getSnapshot();
+  }
+
+  advanceOnePeriod(source) {
+    const previousTime = this.time.consumeRemainingTime();
+    this.state.updateTime(previousTime);
+    const timeSnapshot = this.time.advancePeriod();
+    this.state.updateTime(timeSnapshot);
+    this.effectManager.expire();
+    this.state.resetPeriodActivity();
+    this.emitDomainEvent("time.period-ended", {
+      previousTime,
+      time: timeSnapshot,
+      source,
+    });
+    this.emitDomainEvent("time.advanced", {
+      previousTime,
+      time: timeSnapshot,
+      source,
+    });
+    if (timeSnapshot.day > previousTime.day) {
+      this.emitDomainEvent("time.day-advanced", {
+        previousTime,
+        time: timeSnapshot,
+        source,
+      });
+    }
+    this.events.emit("time:advanced", timeSnapshot);
+  }
+
+  selectMainActivity(activityId) {
+    if (!this.activityManager) {
+      throw new Error("Game content must be loaded before selecting activities.");
+    }
+    const activity = this.activityManager.getMainActivityById(activityId);
+    if (activity?.type === "pass_time") {
+      return this.passTime();
+    }
+    if (this.periodTransitionInProgress || this.passTimeInProgress) {
+      return this.reportActionResult({
+        success: false,
+        message: "A period transition is already in progress.",
+      });
+    }
+
+    const previousState = this.getSnapshot();
+
+    const result = this.activityManager.validateMainActivity(
+      activityId,
+      previousState,
+      this.time.getSnapshot(),
+    );
+    if (!result.success) {
+      return this.reportActionResult(result);
+    }
+
+    const previousTime = this.time.getSnapshot();
+    try {
+      if (result.activity.locationId) {
+        this.state.setLocation(result.activity.locationId);
+      }
+      this.state.selectMainActivity(result.activity.id);
+      this.state.setActivityPresence(
+        this.npcPresenceManager.generateActivityPresence(
+          result.activity,
+          this.time.getSnapshot(),
+        ),
+      );
+      if (result.activity.locationId) {
+        this.emitDomainEvent("location.visited", {
+          locationId: result.activity.locationId,
+          activityId: result.activity.id,
+        });
+      }
+      this.processPendingQuestTriggers();
+    } catch (error) {
+      this.state.restoreSnapshot(previousState);
+      this.time = new TimeManager(
+        previousTime,
+        this.content.getCollection("time"),
+      );
+      throw error;
+    }
+
+    const periodAdvanced = this.finishActivityIfNoOptions();
+    return this.reportActionResult({
+      success: true,
+      message: periodAdvanced
+        ? `${result.activity.name} had no further available actions. The period ended.`
+        : `${result.activity.name} is ready.`,
+    });
+  }
+
+  performSubActivity(subActivityId) {
+    if (!this.activityManager) {
+      throw new Error("Game content must be loaded before performing activities.");
+    }
+    if (subActivityId === "sub_activity_pass_time") {
+      return this.passTime();
+    }
+    const state = this.getSnapshot();
+
+    if (state.scene.active) {
+      return this.reportActionResult({
+        success: false,
+        message: "Finish the active scene before performing another activity.",
+      });
+    }
+
+    const result = this.activityManager.prepareSubActivity(
+      subActivityId,
+      state,
+      this.time.getSnapshot(),
+    );
+    if (!result.success) {
+      return this.reportActionResult(result);
+    }
+
+    if (result.sceneId) {
+      this.state.setPendingSubActivity(subActivityId);
+      const sceneResult = this.launchScene(result.sceneId, {
+        source: {
+          type: "activity",
+          mainActivityId: state.activity.mainActivityId,
+          subActivityId,
+        },
+      });
+
+      if (!sceneResult.success) {
+        this.state.clearPendingSubActivity();
+        return this.reportActionResult(sceneResult);
+      }
+
+      if (!sceneResult.active) {
+        return this.reportActionResult({
+          success: Boolean(sceneResult.view.completed),
+          sceneStarted: false,
+          message: sceneResult.view.completed
+            ? `${result.subActivity.name} completed.`
+            : sceneResult.view.error ?? "The activity scene could not be completed.",
+        });
+      }
+
+      return this.reportActionResult({
+        success: true,
+        sceneStarted: true,
+        message: `Scene started for ${result.subActivity.name}.`,
+      });
+    }
+
+    return this.completeSubActivity(subActivityId, result);
+  }
+
+  completeSubActivity(subActivityId, preparedResult = null) {
+    const result =
+      preparedResult ??
+      this.activityManager.prepareSubActivity(
+        subActivityId,
+        this.getSnapshot(),
+        this.time.getSnapshot(),
+      );
+    if (!result.success) {
+      this.state.clearPendingSubActivity();
+      return this.reportActionResult(result);
+    }
+
+    const effectResult = this.applyEffects(result.effects, {
+      type: "sub_activity",
+      id: subActivityId,
+    });
+    if (!effectResult.success) {
+      this.state.clearPendingSubActivity();
+      return this.reportActionResult(effectResult);
+    }
+    if (result.durationMinutes > 0) {
+      this.time.consumeMinutes(result.durationMinutes);
+      this.state.updateTime(this.time.getSnapshot());
+    }
+    this.state.clearPendingSubActivity();
+
+    const state = this.getSnapshot();
+
+    this.emitDomainEvent("activity.completed", {
+      activityId: state.activity.mainActivityId,
+      subActivityId,
+      locationId: state.location,
+      kind: "sub",
+    });
+    const periodAdvanced = this.finishActivityIfNoOptions();
+    this.emitStateChange("activity:performed");
+
+    const message = this.appendNotifications(
+      result.message,
+      effectResult.notifications,
+    );
+    return this.reportActionResult({
+      success: true,
+      message: periodAdvanced ? `${message} The period ended.` : message,
+    });
+  }
+
+  completePendingSubActivity(sceneResult) {
+    const activityState = this.getSnapshot().activity;
+    const subActivityId = activityState.pendingSubActivityId;
+    if (
+      !subActivityId ||
+      sceneResult.source?.type !== "activity" ||
+      sceneResult.source.subActivityId !== subActivityId
+    ) {
+      return;
+    }
+
+    if (!sceneResult.completed) {
+      this.state.clearPendingSubActivity();
+      this.events.emit("activity:scene-failed", sceneResult);
+      this.events.emit("game:state-changed", this.getSnapshot());
+      return;
+    }
+
+    this.completeSubActivity(subActivityId);
+  }
+
+  sleep() {
+    if (this.getSnapshot().location !== "location_apartment") {
+      return this.reportActionResult({
+        success: false,
+        message: "You can only sleep at your apartment.",
+      });
+    }
+
+    const minutesSlept = this.time.getSleepMinutesUntilNextMorning();
+    const recoveryResult = this.applyEffects(
+      [
+        {
+          type: "influence",
+          target: "fatigue",
+          value: -Math.ceil(minutesSlept / 10),
+        },
+      ],
+      { type: "sleep" },
+    );
+    if (!recoveryResult.success) {
+      return this.reportActionResult(recoveryResult);
+    }
+    const previousTime = this.time.getSnapshot();
+    const result = this.time.sleepUntilNextMorning();
+    this.state.updateTime(result.time);
+    const expirationResult = this.effectManager.expire();
+    this.state.resetPeriodActivity();
+    this.emitDomainEvent("time.advanced", {
+      previousTime,
+      time: result.time,
+      source: "sleep",
+    });
+    if (result.time.day > previousTime.day) {
+      this.emitDomainEvent("time.day-advanced", {
+        previousTime,
+        time: result.time,
+        source: "sleep",
+      });
+    }
+    this.ensureActivitySelection();
+    this.emitStateChange("time:slept");
+
+    return this.reportActionResult({
+      success: true,
+      message: this.appendNotifications(
+        `You slept for ${this.formatDuration(minutesSlept)}.`,
+        [
+          ...recoveryResult.notifications,
+          ...expirationResult.notifications,
+        ],
+      ),
+    });
+  }
+
+  passTime() {
+    if (!this.activityManager) {
+      throw new Error("Game content must be loaded before passing time.");
+    }
+    if (this.periodTransitionInProgress || this.passTimeInProgress) {
+      return this.reportActionResult({
+        success: false,
+        message: "A period transition is already in progress.",
+      });
+    }
+
+    this.passTimeInProgress = true;
+    try {
+      const state = this.getSnapshot();
+      const activeActivityId = state.activity.mainActivityId;
+      if (!activeActivityId) {
+        const validation = this.activityManager.validateMainActivity(
+          "activity_pass_time",
+          state,
+          this.time.getSnapshot(),
+        );
+        if (!validation.success) {
+          return this.reportActionResult(validation);
+        }
+        if (state.scene.active) {
+          return this.reportActionResult({
+            success: false,
+            message: "Finish the active scene before passing time.",
+          });
+        }
+        this.state.selectMainActivity("activity_pass_time");
+      } else if (state.scene.active) {
+        if (state.scene.source?.type === "npc") {
+          this.sceneManager.end("You end the interaction.");
+        } else if (
+          state.scene.source?.type === "activity" &&
+          state.activity.pendingSubActivityId
+        ) {
+          this.sceneManager.cancel("The activity scene was interrupted.");
+          this.state.clearPendingSubActivity();
+        } else {
+          return this.reportActionResult({
+            success: false,
+            message: "This scene cannot be interrupted to pass time.",
+          });
+        }
+      }
+
+      this.advancePeriodWithFallback(
+        "pass_time",
+        activeActivityId ?? "activity_pass_time",
+      );
+      return this.reportActionResult({
+        success: true,
+        message: `You passed time. It is now ${this.time.getSnapshot().periodName}.`,
+      });
+    } finally {
+      this.passTimeInProgress = false;
+    }
+  }
+
+  getLocationName(locationId) {
+    const location = this.content
+      .getCollection("locations")
+      .find((entry) => entry.id === locationId);
+    return location?.name ?? locationId;
+  }
+
+  launchScene(sceneId, options = {}) {
+    return this.sceneManager.start(sceneId, options);
+  }
+
+  continueScene() {
+    const result = this.sceneManager.continue();
+    this.finishActivityIfNoOptions();
+    return result;
+  }
+
+  chooseSceneOption(choiceId) {
+    const result = this.sceneManager.choose(choiceId);
+    this.finishActivityIfNoOptions();
+    return result;
+  }
+
+  getSceneView() {
+    const view = this.sceneManager.getView();
+    if (!view.active || view.source?.type !== "npc" || !this.npcPortraitManager) return view;
+    const state = this.getSnapshot();
+    const npcId = view.source.npcId;
+    const npcDefinition = this.content.getCollection("npcs").find((entry) => entry.id === npcId);
+    const isKnown = state.npcStates?.[npcId]?.known === true;
+    return {
+      ...view,
+      npc: {
+        id: npcId,
+        name: isKnown && npcDefinition ? `${npcDefinition.firstName} ${npcDefinition.lastName}` : "Someone unfamiliar",
+        portrait: isKnown ? this.npcPortraitManager.getScenePortrait(npcId, {
+          locationId: state.location,
+          periodId: state.time.periodName?.toLowerCase() ?? null,
+          expression: "normal",
+        }) : null,
+      },
+    };
+  }
+
+  getAvailableScenesForNpc(npcId) {
+    if (typeof npcId !== "string" ||
+        !this.npcPresenceManager.canInteract(npcId).available ||
+        this.getSnapshot().scene.active) return [];
+
+    const state = this.getSnapshot();
+    const isKnown = state.npcStates?.[npcId]?.known === true;
+    const history = state.scene.history ?? [];
+    const candidates = this.content.getCollection("scenes").filter((scene) => {
+      const interaction = scene.interaction;
+      if (!interaction || (interaction.npcId !== npcId && interaction.npcId !== "*")) return false;
+      if (interaction.repeatable === false && history.some((entry) =>
+        entry.sceneId === scene.id && entry.npcId === npcId && entry.completed === true
+      )) return false;
+      return this.sceneManager.conditionEvaluator.evaluateAll(interaction.availableWhen ?? [], state);
+    });
+    const specific = isKnown ? candidates.filter((scene) => scene.interaction.npcId === npcId) : [];
+    const available = specific.length ? specific : candidates.filter((scene) => scene.interaction.npcId === "*");
+    return available.map((scene) => ({
+      id: scene.id,
+      title: scene.interaction.title ?? scene.title ?? scene.id,
+    }));
+  }
+
+  getAvailableScenesAtUnknownSlot(slot) {
+    const npcId = this.npcPresenceManager.getUnknownNpcIdAtSlot(slot);
+    if (!npcId) return [];
+    return this.getAvailableScenesForNpc(npcId).filter((entry) =>
+      this.content.getCollection("scenes").find((scene) => scene.id === entry.id)?.interaction?.npcId === "*"
+    );
+  }
+
+  startSceneForNpc(npcId, sceneId = null) {
+    const availability = this.npcPresenceManager.canInteract(npcId);
+    if (!availability.available) return { success: false, message: availability.reason };
+    if (this.getSnapshot().scene.active) return { success: false, message: "Finish the active scene first." };
+    const available = this.getAvailableScenesForNpc(npcId);
+    const selected = sceneId ? available.find((entry) => entry.id === sceneId) : available[0];
+    if (!selected) return { success: false, message: "There is no available scene for this person." };
+    const definition = this.content.getCollection("scenes").find((entry) => entry.id === selected.id);
+    const interactionCount = (this.getSnapshot().scene.history ?? []).filter((entry) => entry.npcId === npcId).length;
+    return this.launchScene(definition.id, {
+      source: { type: "npc", npcId },
+      initialVariables: {
+        ...(definition.interaction.initialVariables ?? {}),
+        interactionCount,
+      },
+    });
+  }
+
+  startSceneAtUnknownSlot(slot) {
+    const npcId = this.npcPresenceManager.getUnknownNpcIdAtSlot(slot);
+    if (!npcId) return { success: false, message: "That person is no longer here." };
+    const available = this.getAvailableScenesAtUnknownSlot(slot);
+    if (!available.length) return { success: false, message: "There is no available scene for this person." };
+    return this.startSceneForNpc(npcId, available[0].id);
+  }
+
+  endScene() {
+    const result = this.sceneManager.end("You end the scene.");
+    this.finishActivityIfNoOptions();
+    return result;
+  }
+
+  resolveSceneCheck() {
+    const result = this.sceneManager.resolveCurrentCheck();
+    this.finishActivityIfNoOptions();
+    return result;
+  }
+
+  startQuest(questId) {
+    if (!this.questManager) {
+      throw new Error("Game content must be loaded before starting quests.");
+    }
+    return this.questManager.startQuest(questId);
+  }
+
+  suspendQuest(questId) {
+    if (!this.questManager) {
+      throw new Error("Game content must be loaded before suspending quests.");
+    }
+    return this.questManager.suspendQuest(questId);
+  }
+
+  resumeQuest(questId) {
+    if (!this.questManager) {
+      throw new Error("Game content must be loaded before resuming quests.");
+    }
+    return this.questManager.resumeQuest(questId);
+  }
+
+  abandonQuest(questId) {
+    if (!this.questManager) {
+      throw new Error("Game content must be loaded before abandoning quests.");
+    }
+    return this.questManager.abandonQuest(questId);
+  }
+
+
+
+  applySceneEffects(effects, source = null) {
+    const result = this.applyEffects(
+      effects,
+      source ?? { type: "scene_choice" },
+    );
+    if (result.success) {
+      this.events.emit("scene:effects-applied", this.getSnapshot());
+    }
+    return result;
+  }
+
+  applyEffects(effects, source = null) {
+    const result = this.effectManager.apply(effects, { source });
+    if (result.success) {
+      this.ensureActivitySelection();
+    }
+    return result;
+  }
+
+  performCheck(configuration) {
+    if (!this.diceManager) {
+      throw new Error("Game content must be loaded before resolving checks.");
+    }
+
+    return this.diceManager.resolve(configuration);
+  }
+
+  appendNotifications(message, notifications = []) {
+    return [message, ...notifications].filter(Boolean).join(" ");
+  }
+
+  reportActionResult(result) {
+    this.events.emit("game:notification", result);
+    if (result.success) {
+      this.events.emit("game:state-changed", this.getSnapshot());
+    }
+    return result;
+  }
+
+  emitStateChange(eventName) {
+    const state = this.getSnapshot();
+
+    this.events.emit(eventName, state);
+    this.events.emit("game:state-changed", state);
+  }
+
+  formatDuration(minutes) {
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
+    const parts = [];
+
+    if (hours > 0) {
+      parts.push(`${hours} ${hours === 1 ? "hour" : "hours"}`);
+    }
+    if (remainingMinutes > 0) {
+      parts.push(
+        `${remainingMinutes} ${remainingMinutes === 1 ? "minute" : "minutes"}`,
+      );
+    }
+
+    return parts.length > 0 ? parts.join(" ") : "no time";
+  }
+}

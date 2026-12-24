@@ -1,0 +1,41 @@
+{
+  "relationshipScale": {
+    "minimum": 0,
+    "maximum": 100
+  },
+  "personalityScale": {
+    "minimum": 0,
+    "maximum": 100
+  },
+  "feedback": {
+    "minimumChange": 2,
+    "positive": "{name} seems to appreciate your response.",
+    "negative": "{name} seems unsettled by your response."
+  },
+  "metrics": [
+    { "id": "trust", "label": "Trust" },
+    { "id": "affinity", "label": "Affinity" },
+    { "id": "respect", "label": "Respect" },
+    { "id": "attraction", "label": "Attraction" }
+  ],
+  "personalityTraits": [
+    "confidence",
+    "sociability",
+    "patience",
+    "impulsiveness",
+    "honesty",
+    "ambition",
+    "empathy"
+  ],
+  "statuses": [
+    { "id": "stranger", "label": "Stranger" },
+    { "id": "acquaintance", "label": "Acquaintance" },
+    { "id": "friend", "label": "Friend" },
+    { "id": "close_friend", "label": "Close Friend" },
+    { "id": "romantic_interest", "label": "Romantic Interest" },
+    { "id": "partner", "label": "Partner" },
+    { "id": "colleague", "label": "Colleague" },
+    { "id": "rival", "label": "Rival" },
+    { "id": "enemy", "label": "Enemy" }
+  ]
+}

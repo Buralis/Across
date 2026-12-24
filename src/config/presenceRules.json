@@ -1,0 +1,9 @@
+{
+  "maximumContextualAdjustment": 25,
+  "interactionStatuses": [
+    "available",
+    "busy",
+    "unavailable",
+    "unknown"
+  ]
+}

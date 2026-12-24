@@ -1,0 +1,97 @@
+{
+  "id": "npc_lena_brooks",
+  "firstName": "Lena",
+  "lastName": "Brooks",
+  "age": 29,
+  "gender": "Woman",
+  "occupation": "Freelance Illustrator",
+  "initialEmploymentStatus": "self-employed",
+  "residenceId": "location_cedar_residences",
+  "description": "An independent illustrator with a thoughtful eye and a dry sense of humor.",
+  "personality": {
+    "confidence": 61,
+    "sociability": 43,
+    "patience": 55,
+    "impulsiveness": 49,
+    "honesty": 68,
+    "ambition": 71,
+    "empathy": 64
+  },
+  "initialAttributes": {
+    "intelligence": 62,
+    "perception": 72,
+    "charisma": 48
+  },
+  "initialSkills": {
+    "art": 74,
+    "observation": 59
+  },
+  "initialRelationships": {
+    "trust": 0,
+    "affinity": 8,
+    "respect": 12,
+    "attraction": 6
+  },
+  "initialStatuses": [
+    "stranger"
+  ],
+  "availability": {
+    "schedule": "not_configured"
+  },
+  "presence": {
+    "locations": {
+      "location_riverside_bar": {
+        "baseChance": 13,
+        "periodModifiers": {
+          "Evening": 15,
+          "Night": 8
+        },
+        "weekdayModifiers": {
+          "Friday": 6,
+          "Saturday": 8
+        },
+        "personalityModifiers": {
+          "sociability": {
+            "factor": 0.1,
+            "reference": 50
+          }
+        },
+        "relationshipModifiers": {
+          "affinity": {
+            "factor": 0.08,
+            "reference": 10
+          }
+        },
+        "conditions": [
+          {
+            "type": "npcFlag",
+            "flagId": "ill",
+            "equals": true,
+            "chanceAdjustment": -100,
+            "presence": "forbidden",
+            "interactionAvailability": "unavailable"
+          },
+          {
+            "type": "storyFlag",
+            "flagId": "city_festival",
+            "equals": true,
+            "chanceAdjustment": 10,
+            "interactionAvailability": "available"
+          }
+        ],
+        "interactionAvailability": "available",
+        "activityLabel": "relaxing at the bar"
+      },
+      "location_gym": {
+        "baseChance": 2,
+        "interactionAvailability": "available",
+        "activityLabel": "stopping by the gym"
+      }
+    }
+  },
+  "tags": [
+    "arts",
+    "community"
+  ],
+  "initiallyKnown": true
+}

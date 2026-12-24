@@ -1,0 +1,11 @@
+dist/
+node_modules/
+TODO.md
+assets/
+dist/*
+# Données utilisateur locales
+userData/
+
+# Fichiers générés
+release/
+dist-electron/

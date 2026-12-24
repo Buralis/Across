@@ -1,0 +1,6 @@
+{
+  "minimumTarget": 5,
+  "maximumTarget": 95,
+  "criticalSuccessMaximum": 5,
+  "criticalFailureMinimum": 96
+}

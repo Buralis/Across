@@ -1,0 +1,9 @@
+{
+  "id": "activity_pass_time",
+  "type": "pass_time",
+  "name": "Pass Time",
+  "description": "Let the rest of this period go by.",
+  "locationId": null,
+  "subActivityIds": [],
+  "requirements": {}
+}

@@ -1,0 +1,18 @@
+{
+  "id": "sub_activity_read_book",
+  "name": "Read a Book",
+  "description": "Spend some quiet time with a book.",
+  "durationMinutes": 60,
+  "moneyCost": 0,
+  "requirements": {},
+  "effects": [
+    {
+      "type": "stat",
+      "target": "mood",
+      "value": 3,
+      "duration": {
+        "type": "instant"
+      }
+    }
+  ]
+}

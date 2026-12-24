@@ -1,0 +1,97 @@
+.app-shell {
+  min-height: 100vh;
+  padding: 1.5rem;
+}
+
+.app-shell--centered {
+  display: grid;
+  place-items: center;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.5rem;
+  margin-bottom: 1rem;
+  padding: 0 0.25rem;
+}
+
+.game-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.game-world {
+  --world-ink: #172a35;
+  --world-muted: #78868c;
+  --world-line: #e7e8e1;
+  --world-paper: #fbfaf6;
+  --world-teal: #1b5b59;
+  min-height: 100vh;
+  padding: 0 3.25rem 3rem;
+  color: var(--world-ink);
+  background:
+    radial-gradient(ellipse at 74% 14%, rgb(223 231 220 / 42%), transparent 37%),
+    var(--world-paper);
+}
+
+.game-world__layout {
+  display: grid;
+  grid-template-columns: 190px minmax(360px, 1fr) 292px;
+  gap: 2rem;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding-top: 2rem;
+}
+
+.game-world__navigation {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: calc(100vh - 112px);
+  padding: 0.8rem 0 1.5rem;
+}
+
+.game-world__main {
+  min-width: 0;
+  padding-bottom: 2rem;
+}
+
+.game-world__sidebar {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+@media (max-width: 720px) {
+  .app-shell {
+    padding: 1rem;
+  }
+
+  .game-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .game-world {
+    padding: 0 1rem 2rem;
+  }
+
+  .game-world__layout {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+    padding-top: 1rem;
+  }
+
+  .game-world__navigation {
+    min-height: auto;
+    padding: 0;
+  }
+
+  .navigation-note {
+    display: none;
+  }
+}

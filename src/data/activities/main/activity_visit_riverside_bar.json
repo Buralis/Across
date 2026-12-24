@@ -1,0 +1,8 @@
+{
+  "id": "activity_visit_riverside_bar",
+  "name": "Visit Riverside Bar",
+  "description": "Spend the period at a neighborhood bar and see who else is around.",
+  "locationId": "location_riverside_bar",
+  "subActivityIds": [],
+  "requirements": {}
+}

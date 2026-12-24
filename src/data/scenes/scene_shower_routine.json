@@ -1,0 +1,61 @@
+{
+  "id": "scene_shower_routine",
+  "title": "A Quiet Morning",
+  "startBlockId": "shower_intro",
+  "unavailableChoiceBehavior": "disable",
+  "blocks": [
+    {
+      "id": "shower_intro",
+      "type": "text",
+      "speaker": "Narration",
+      "content": "Warm water fills the small bathroom with steam. For a few minutes, the day can wait."
+    },
+    {
+      "id": "shower_choice",
+      "type": "choice",
+      "choices": [
+        {
+          "id": "shower_relax",
+          "text": "Take a moment and enjoy the warmth.",
+          "destination": {
+            "blockId": "shower_finish"
+          },
+          "effects": [
+            {
+              "type": "stat",
+              "target": "mood",
+              "value": 1,
+              "duration": {
+                "type": "instant"
+              }
+            },
+            {
+              "type": "sceneVariable",
+              "key": "showerApproach",
+              "value": "relaxed"
+            }
+          ]
+        },
+        {
+          "id": "shower_hurry",
+          "text": "Keep it brief and get ready.",
+          "destination": {
+            "blockId": "shower_finish"
+          },
+          "effects": [
+            {
+              "type": "sceneVariable",
+              "key": "showerApproach",
+              "value": "brief"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shower_finish",
+      "type": "text",
+      "content": "You dry off and feel a little more prepared to face the day."
+    }
+  ]
+}
