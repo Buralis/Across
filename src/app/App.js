@@ -480,18 +480,6 @@ export class App {
             this.root.addEventListener("input", (event) => {
               if (event.target.matches('[data-quest-field="id"],[data-quest-field="title"]')) refreshQuestReferences();
             });
-            this.root.querySelectorAll("[data-quest-entry-add]").forEach((button) => {
-              button.addEventListener("click", () => {
-                const type = button.dataset.questEntryAdd;
-                const list = this.root.querySelector('[data-quest-entry-list="' + type + '"]');
-                const entry = { ...addTemplates[type], id: addTemplates[type].id + "_" + (list.children.length + 1) };
-                const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderQuestEntryEditor(entry, list.children.length, type, { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories?.characters ?? [], stages: readQuestOptions("stage"), objectives: readQuestOptions("objective"), quests: (pack.references?.quests ?? pack.categories?.quests ?? []), scenes: getReferenceItems(pack, "scenes") });
-                list.append(wrapper.firstElementChild);
-                renderQuestEntries(type);
-                refreshQuestReferences();
-              });
-            });
             this.root.querySelectorAll("[data-quest-entry-list]").forEach((list) => {
               list.addEventListener("click", (event) => {
                 const button = event.target.closest("[data-quest-entry-remove]");
@@ -503,6 +491,30 @@ export class App {
             });
             const questEffectOptions = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories?.characters ?? [] };
             this.root.addEventListener("click", (event) => {
+              const entryAdd = event.target.closest("[data-quest-entry-add]");
+              if (entryAdd) {
+                event.preventDefault();
+                const type = entryAdd.dataset.questEntryAdd;
+                const template = addTemplates[type];
+                const list = this.root.querySelector('[data-quest-entry-list="' + type + '"]');
+                if (!template || !list) return;
+                const entry = { ...template, id: template.id + "_" + (list.children.length + 1) };
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderQuestEntryEditor(entry, list.children.length, type, {
+                  ...(pack.editorOptions ?? {}),
+                  characters: pack.references?.characters ?? pack.categories?.characters ?? [],
+                  stages: readQuestOptions("stage"),
+                  objectives: readQuestOptions("objective"),
+                  quests: pack.references?.quests ?? pack.categories?.quests ?? [],
+                  scenes: getReferenceItems(pack, "scenes"),
+                });
+                const card = wrapper.firstElementChild;
+                if (!card) return;
+                list.append(card);
+                renderQuestEntries(type);
+                refreshQuestReferences();
+                return;
+              }
               const branchAdd = event.target.closest("[data-quest-branch-add]");
               if (branchAdd) {
                 const list = branchAdd.closest("[data-quest-branches]").querySelector("[data-quest-branch-list]");
