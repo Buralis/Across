@@ -488,7 +488,7 @@ export class App {
                 renderQuestEntries(list.dataset.questEntryList);
                 refreshQuestReferences();
               });
-            });
+            }, true);
             const questEffectOptions = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories?.characters ?? [] };
             this.root.addEventListener("click", (event) => {
               const entryAdd = event.target.closest("[data-quest-entry-add]");
@@ -618,7 +618,7 @@ export class App {
                   if (heading) heading.textContent = "Effect " + (index + 1);
                 });
               }
-            });
+            }, true);
             const renderQuestStringEntries = (type) => {
               const list = this.root.querySelector('[data-quest-string-list="' + type + '"]');
               if (!list) return;
