@@ -5,7 +5,7 @@ import {
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, getReferenceItems, renderReferenceSelect } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect } from "../ui/screens/ContentPacksScreen.js";
 
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
 
@@ -676,6 +676,38 @@ export class App {
             });
           }
           if (isScene) {
+            const interactionConditionList = this.root.querySelector("[data-scene-interaction-condition-list]");
+            interactionConditionList?.addEventListener("click", (event) => {
+              if (event.target.closest("[data-quest-entry-remove]")) {
+                event.target.closest("[data-quest-entry]")?.remove();
+                return;
+              }
+            });
+            this.root.querySelector("[data-scene-interaction-condition-add]")?.addEventListener("click", () => {
+              const index = interactionConditionList.querySelectorAll("[data-quest-condition]").length;
+              const wrapper = document.createElement("div");
+              wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 0 }, index, "startingCondition");
+              const entry = wrapper.firstElementChild;
+              if (!entry) return;
+              interactionConditionList.append(entry);
+              entry.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            });
+
+            const sceneVariableList = this.root.querySelector("[data-scene-variable-list]");
+            const refreshSceneVariableLabels = () => sceneVariableList?.querySelectorAll("[data-scene-variable]").forEach((entry,index) => {
+              entry.querySelector("strong").textContent = "Variable " + (index + 1);
+            });
+            this.root.querySelector("[data-scene-variable-add]")?.addEventListener("click", () => {
+              const wrapper = document.createElement("div");
+              wrapper.innerHTML = renderSceneVariableEditor("", "", sceneVariableList.querySelectorAll("[data-scene-variable]").length);
+              if (wrapper.firstElementChild) sceneVariableList.append(wrapper.firstElementChild);
+            });
+            sceneVariableList?.addEventListener("click", (event) => {
+              if (!event.target.closest("[data-scene-variable-remove]")) return;
+              event.target.closest("[data-scene-variable]")?.remove();
+              refreshSceneVariableLabels();
+            });
+
             const blockContainer = this.root.querySelector("[data-scene-blocks]");
             const blockTemplates = {
               text: { id: "text_new", type: "text", content: "" },
@@ -1188,14 +1220,26 @@ export class App {
                   const interaction = { npcId, repeatable: data.get("interactionRepeatable") === "on" };
                   const title = String(data.get("interactionTitle") || "").trim();
                   if (title) interaction.title = title;
-                  try {
-                    const availableWhen = JSON.parse(String(data.get("interactionAvailableWhen") || "[]"));
-                    const initialVariables = JSON.parse(String(data.get("interactionInitialVariables") || "{}"));
-                    if (!Array.isArray(availableWhen)) throw new Error("Availability conditions must be a JSON array.");
-                    if (!initialVariables || typeof initialVariables !== "object" || Array.isArray(initialVariables)) throw new Error("Initial variables must be a JSON object.");
-                    if (availableWhen.length) interaction.availableWhen = availableWhen;
-                    if (Object.keys(initialVariables).length) interaction.initialVariables = initialVariables;
-                  } catch (error) { throw new Error("Invalid interaction configuration: " + error.message); }
+                  const availableWhen = [...form.querySelectorAll("[data-scene-interaction-condition-list] [data-quest-condition]")].map((condition,index) => parseQuestConditionCard(condition,index));
+                  if (availableWhen.length) interaction.availableWhen = availableWhen;
+                  const initialVariables = {};
+                  for (const [index, entry] of [...form.querySelectorAll("[data-scene-variable]")].entries()) {
+                    const key = entry.querySelector("[data-scene-variable-key]").value.trim();
+                    const type = entry.querySelector("[data-scene-variable-type]").value;
+                    const raw = entry.querySelector("[data-scene-variable-value]").value;
+                    if (!/^[a-z][a-z0-9_]*$/.test(key)) throw new Error("Scene variable " + (index + 1) + " needs a valid ID (lowercase letters, numbers and underscores).");
+                    if (Object.hasOwn(initialVariables,key)) throw new Error('Duplicate scene variable ID "' + key + '".');
+                    let value = raw;
+                    if (type === "number") {
+                      value = Number(raw);
+                      if (raw.trim() === "" || !Number.isFinite(value)) throw new Error("Scene variable " + key + " needs a valid number.");
+                    } else if (type === "boolean") {
+                      if (!["true","false"].includes(raw.trim().toLowerCase())) throw new Error("Scene variable " + key + " must be true or false.");
+                      value = raw.trim().toLowerCase() === "true";
+                    }
+                    initialVariables[key] = value;
+                  }
+                  if (Object.keys(initialVariables).length) interaction.initialVariables = initialVariables;
                   definition.interaction = interaction;
                 } else {
                   delete definition.interaction;
