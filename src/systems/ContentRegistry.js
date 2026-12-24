@@ -270,7 +270,32 @@ export class ContentRegistry {
     return new Set(rules.metrics.map((metric) => metric.id));
   }
 
-  validateCheckDefinition(check, choiceId) {
+  validateSceneEffects(effects, blockId) {
+    if (!Array.isArray(effects)) {
+      throw new Error(`Block "${blockId}" effects must be an array.`);
+    }
+
+    for (const effect of effects) {
+      if (effect?.type === "sceneVariable") {
+        if (
+          typeof effect.key !== "string" ||
+          effect.key.length === 0 ||
+          !["boolean", "string", "number"].includes(typeof effect.value) ||
+          (typeof effect.value === "number" && !Number.isFinite(effect.value))
+        ) {
+          throw new Error(`Block "${blockId}" contains an invalid scene variable effect.`);
+        }
+      } else {
+        EffectManager.validateDefinition(
+          effect,
+          this.getRelationshipMetricIds(),
+          this.collections.get("influences") ?? influenceDefinitions,
+        );
+      }
+    }
+  }
+
+  validateCheckDefinition(check, blockId) {
     const attributes = new Set([
       "strength",
       "endurance",
@@ -301,7 +326,7 @@ export class ContentRegistry {
       !check.successNext ||
       !check.failureNext
     ) {
-      throw new Error(`Choice "${choiceId}" has an invalid D100 check.`);
+      throw new Error(`Block "${blockId}" has an invalid D100 check.`);
     }
   }
 
