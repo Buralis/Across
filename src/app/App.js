@@ -5,7 +5,7 @@ import {
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields } from "../ui/screens/ContentPacksScreen.js";
 
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
 
@@ -27,10 +27,12 @@ function parseQuestConditionCard(card, index) {
   const path = suffix ? root + "." + suffix : root;
   const condition = { path, operator };
   if (!["hasFlag", "notHasFlag"].includes(operator)) {
-    const raw = card.querySelector("[data-condition-value]")?.value.trim() ?? "";
-    if (!raw) throw new Error("Condition " + (index + 1) + " needs a comparison value.");
-    try { condition.value = JSON.parse(raw); }
-    catch (error) { throw new Error("Invalid value in condition " + (index + 1) + ": " + error.message); }
+    const control = card.querySelector("[data-condition-value]");
+    const raw = control?.value ?? "";
+    if (raw === "") throw new Error("Condition " + (index + 1) + " needs a comparison value.");
+    condition.value = control.type === "number" ? Number(raw)
+      : control.tagName === "SELECT" && ["true", "false"].includes(raw) ? raw === "true"
+      : raw;
   }
   return condition;
 }
@@ -457,6 +459,28 @@ export class App {
           };
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
+          this.root.addEventListener("change", (event) => {
+            const categorySelect = event.target.closest("[data-condition-root]");
+            if (!categorySelect) return;
+            const editor = categorySelect.closest("[data-condition-editor]");
+            if (!editor) return;
+            const category = categorySelect.value;
+            editor.outerHTML = renderConditionFields({ path: category, operator: category === "storyFlags" ? "hasFlag" : "eq" }, pack.editorOptions);
+          });
+          const activityTypeSelect = this.root.querySelector('select[name="contentType"]');
+          if (activityTypeSelect && this.packEditorMode === "create") {
+            activityTypeSelect.addEventListener("change", () => {
+              const currentForm = this.root.querySelector(".content-item-editor");
+              const preserved = Object.fromEntries(["id", "name", "description"].map((name) => [name, currentForm.querySelector('[name="' + name + '"]')?.value ?? ""]));
+              this.selectedPackContentType = activityTypeSelect.value;
+              this.renderContentPacksScreen();
+              const nextForm = this.root.querySelector(".content-item-editor");
+              for (const [name, value] of Object.entries(preserved)) {
+                const field = nextForm?.querySelector('[name="' + name + '"]');
+                if (field) field.value = value;
+              }
+            });
+          }
           if (isNpc) {
             const presenceList = this.root.querySelector("[data-presence-list]");
             this.root.querySelector("[data-presence-add]")?.addEventListener("click", () => {
@@ -613,7 +637,7 @@ export class App {
               if (branchConditionAdd) {
                 const list = branchConditionAdd.closest(".scene-block-list").querySelector("[data-quest-branch-condition-list]");
                 const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 5 }, list.children.length, "startingCondition");
+                wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 5 }, list.children.length, "startingCondition", pack.editorOptions);
                 const condition = wrapper.firstElementChild.querySelector("[data-quest-condition]");
                 const article = document.createElement("article");
                 article.className = "scene-block-editor";
@@ -649,7 +673,7 @@ export class App {
                 const fieldName = add.dataset.questConditionAdd;
                 const list = add.closest(".scene-block-list").querySelector('[data-quest-condition-list="' + fieldName + '"]');
                 const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 5 }, list.children.length, "startingCondition");
+                wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 5 }, list.children.length, "startingCondition", pack.editorOptions);
                 const card = wrapper.firstElementChild.querySelector("[data-quest-condition]");
                 const article = document.createElement("article");
                 article.className = "scene-block-editor";
@@ -764,7 +788,7 @@ export class App {
             this.root.querySelector("[data-scene-interaction-condition-add]")?.addEventListener("click", () => {
               const index = interactionConditionList.querySelectorAll("[data-quest-condition]").length;
               const wrapper = document.createElement("div");
-              wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 0 }, index, "startingCondition");
+              wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 0 }, index, "startingCondition", pack.editorOptions);
               const entry = wrapper.firstElementChild;
               if (!entry) return;
               interactionConditionList.append(entry);
@@ -1138,7 +1162,7 @@ export class App {
                     const jumpDestination=()=>{const raw=card.querySelector('[data-block-destination="destination"]')?.value ?? "";if(!raw)throw new Error("Choose a destination block or another scene.");const value=JSON.parse(raw);if(value?.sceneId && !value.blockId)return { sceneId: value.sceneId };if(value?.blockId && !value.sceneId)return { blockId: value.blockId };throw new Error("A Jump must target a block in this scene or launch another scene.");};
                     const readJson=(name,fallback,array=false)=>{const input=card.querySelector('[data-block-json="'+name+'"]');if(!input)return fallback;const value=JSON.parse(input.value||JSON.stringify(fallback));if(!value||typeof value!=="object"||(array?!Array.isArray(value):Array.isArray(value)))throw new Error(name+" has an invalid JSON type.");return value;};
                     try {
-                      if(type==="condition"){const root=card.querySelector('[data-block-field="conditionRoot"]').value;const suffix=card.querySelector('[data-block-field="conditionPathSuffix"]').value.trim().split(".").filter(Boolean).join(".");const path=[root,suffix].filter(Boolean).join(".");const operator=card.querySelector('[data-block-field="conditionOperator"]').value;const raw=card.querySelector('[data-block-field="conditionValue"]').value.trim();if(["storyFlags"].includes(root)&&!suffix)throw new Error("A flag ID is required for story flag conditions.");if(!path)throw new Error("Condition path is required.");const condition={path,operator};if(!["hasFlag","notHasFlag"].includes(operator)){if(!raw)throw new Error("A comparison value is required.");condition.value=JSON.parse(raw);}block.condition=condition;block.trueNext=destination("true");block.falseNext=destination("false");if(!block.trueNext||!block.falseNext)throw new Error("Both condition destinations need a block ID.");}
+                      if(type==="condition"){const root=card.querySelector('[data-condition-root]').value;const suffix=card.querySelector('[data-condition-path]').value;const path=[root,suffix].filter(Boolean).join(".");const operator=card.querySelector('[data-condition-operator]').value;const control=card.querySelector('[data-condition-value]');const raw=control?.value??"";if(!path)throw new Error("Choose a condition property.");const condition={path,operator};if(!["hasFlag","notHasFlag"].includes(operator)){if(raw==="")throw new Error("Choose a comparison value.");condition.value=control.type==="number"?Number(raw):control.tagName==="SELECT"&&["true","false"].includes(raw)?raw==="true":raw;}block.condition=condition;block.trueNext=destination("true");block.falseNext=destination("false");if(!block.trueNext||!block.falseNext)throw new Error("Both condition destinations need a block ID.");}
                       else if(type==="check"){const attributeId=card.querySelector('[data-block-field="attributeId"]').value.trim();const skillId=card.querySelector('[data-block-field="skillId"]').value.trim();const difficulty=Number(card.querySelector('[data-block-field="difficulty"]').value);if(!(pack.editorOptions?.attributes ?? []).some((item)=>item.id===attributeId)||!Number.isFinite(difficulty))throw new Error("A check needs a configured attribute and a numeric difficulty.");const modifiers=[...card.querySelectorAll("[data-check-modifier]")].map((modifier,index)=>{const id=modifier.querySelector('[data-check-modifier-field="id"]').value.trim();const raw=modifier.querySelector('[data-check-modifier-field="value"]').value;const value=Number(raw);if(!id||raw===""||!Number.isFinite(value))throw new Error("Modifier "+(index+1)+" needs an ID and a numeric value.");return {id,value};});const check={attributeId,difficulty,modifiers,successNext:destination("success"),failureNext:destination("failure")};if(skillId)check.skillId=skillId;const context=card.querySelector('[data-block-field="context"]').value.trim();if(context)check.context=context;if(!check.successNext||!check.failureNext)throw new Error("Both check destinations need a block ID.");block.check=check;}
                       else if(type==="effect"){
                         block.effects=[...card.querySelectorAll("[data-scene-effect]")].map((effectCard,effectIndex)=>{
