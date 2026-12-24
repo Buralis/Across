@@ -14,22 +14,8 @@
         {
           "id": "check_inspect_mark",
           "text": "Study the mark carefully.",
-          "check": {
-            "attributeId": "perception",
-            "skillId": "observation",
-            "difficulty": 25,
-            "modifiers": [
-              {
-                "id": "steady_light",
-                "value": 5
-              }
-            ],
-            "successNext": {
-              "blockId": "check_success"
-            },
-            "failureNext": {
-              "blockId": "check_failure"
-            }
+          "destination": {
+            "blockId": "check_inspect_mark_check"
           }
         }
       ]
@@ -45,6 +31,27 @@
       "type": "text",
       "content": "The details blur together, and the faint mark remains unclear.",
       "next": null
+    },
+    {
+      "id": "check_inspect_mark_check",
+      "type": "check",
+      "check": {
+        "attributeId": "perception",
+        "skillId": "observation",
+        "difficulty": 25,
+        "modifiers": [
+          {
+            "id": "steady_light",
+            "value": 5
+          }
+        ],
+        "successNext": {
+          "blockId": "check_success"
+        },
+        "failureNext": {
+          "blockId": "check_failure"
+        }
+      }
     }
   ]
 }
