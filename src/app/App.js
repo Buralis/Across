@@ -814,6 +814,8 @@ export class App {
               }
             });
             this.root.querySelector("[data-scene-interaction-condition-add]")?.addEventListener("click", () => {
+              const enableInteraction = this.root.querySelector('input[name="hasInteraction"]');
+              if (enableInteraction) enableInteraction.checked = true;
               const index = interactionConditionList.querySelectorAll("[data-quest-condition]").length;
               const wrapper = document.createElement("div");
               wrapper.innerHTML = renderQuestEntryEditor({ path: "player.attributes.charisma", operator: "gte", value: 0 }, index, "startingCondition", pack.editorOptions);
@@ -1378,15 +1380,16 @@ export class App {
                 const startBlockId = String(data.get("startBlockId") || "").trim();
                 if (startBlockId) definition.startBlockId = startBlockId;
                 else delete definition.startBlockId;
-                if (data.get("hasInteraction") === "on") {
+                const conditionList = form.querySelector("[data-scene-interaction-condition-list]");
+                const conditionEntries = [...(conditionList?.querySelectorAll(":scope > [data-quest-entry='startingCondition']") ?? [])];
+                const hasInteraction = data.get("hasInteraction") === "on" || conditionEntries.length > 0;
+                if (hasInteraction) {
                   const npcId = String(data.get("interactionNpcId") || "").trim();
-                  if (!npcId) throw new Error("An NPC ID is required for an interaction.");
+                  if (!npcId) throw new Error("Choose an NPC in the NPC interaction section before saving its availability conditions.");
                   const repeatableControl = form.querySelector('input[name="interactionRepeatable"]');
                   const interaction = { npcId, repeatable: Boolean(repeatableControl?.checked) };
                   const title = String(data.get("interactionTitle") || "").trim();
                   if (title) interaction.title = title;
-                  const conditionList = form.querySelector("[data-scene-interaction-condition-list]");
-                  const conditionEntries = [...(conditionList?.querySelectorAll(":scope > [data-quest-entry='startingCondition']") ?? [])];
                   const availableWhen = conditionEntries.map((entry,index) => {
                     const editor = entry.querySelector("[data-condition-editor]");
                     if (!editor) throw new Error("Condition " + (index + 1) + " is incomplete.");
