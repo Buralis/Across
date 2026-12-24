@@ -269,7 +269,7 @@ export class ContentRegistry {
     }
 
     for (const effect of effects) {
-      if (effect?.type === "sceneVariable") {
+      if (effect?.type === "sceneVariable" || effect?.type === "scene_variable") {
         if (
           typeof effect.key !== "string" ||
           effect.key.length === 0 ||

@@ -171,7 +171,7 @@ export class SceneManager {
     const gameEffects = [];
 
     for (const effect of effects) {
-      if (effect.type === "sceneVariable") {
+      if (effect.type === "sceneVariable" || effect.type === "scene_variable") {
         sceneVariableEffects.push(effect);
       } else {
         gameEffects.push(effect);
