@@ -538,7 +538,7 @@ export class Game {
     for (const id of itemIds) addProperty("inventory", id, id.replaceAll("_", " "), "number");
     for (const npc of characters) for (const metric of relationshipRules.metrics) addProperty("relationships", npc.id + "." + metric.id, (npc.firstName ? npc.firstName + " " : "") + metric.label, "number");
     for (const id of flagIds) addProperty("storyFlags", id, id.replaceAll("_", " "), "boolean", [{ value: "true", label: "True" }, { value: "false", label: "False" }]);
-    addProperty("location", "", "Current location", "string", asOptions(this.content.getCollection("locations").map((entry) => entry.id)));
+    addProperty("location", "", "Current location", "string", this.content.getCollection("locations").map((entry) => ({ value: entry.id, label: entry.name || entry.id })));
     addProperty("time", "periodName", "Period of the day", "string", asOptions(TimeManager.PERIODS));
     addProperty("time", "weekdayName", "Day of the week", "string", asOptions(TimeManager.WEEKDAYS));
     addProperty("time", "date.season", "Season", "string", asOptions(TimeManager.SEASONS));

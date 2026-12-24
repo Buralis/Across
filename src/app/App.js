@@ -465,7 +465,7 @@ export class App {
             const editor = categorySelect.closest("[data-condition-editor]");
             if (!editor) return;
             const category = categorySelect.value;
-            editor.outerHTML = renderConditionFields({ path: category, operator: category === "storyFlags" ? "hasFlag" : "eq" }, pack.editorOptions);
+            editor.outerHTML = renderConditionFields({ path: category, ...(category === "storyFlags" ? { operator: "hasFlag" } : {}) }, pack.editorOptions);
           });
           const activityTypeSelect = this.root.querySelector('select[name="contentType"]');
           if (activityTypeSelect && this.packEditorMode === "create") {

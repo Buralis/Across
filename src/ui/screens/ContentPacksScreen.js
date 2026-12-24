@@ -512,8 +512,8 @@ export function renderConditionFields(condition = {}, options = {}) {
   const path = parts.join(".");
   const properties = category.properties ?? [];
   const selectedProperty = properties.find((entry) => entry.path === path);
-  const propertyOptions = properties.map((entry) => '<option value="' + escapeHtml(entry.path) + '"' + (entry.path === path ? ' selected' : '') + '>' + escapeHtml(entry.label) + '</option>').join("");
-  const missingProperty = path && !selectedProperty ? '<option value="' + escapeHtml(path) + '" selected>Unavailable: ' + escapeHtml(path) + '</option>' : '';
+  const propertyOptions = properties.map((entry, index) => '<option value="' + escapeHtml(entry.path) + '"' + (entry.path === path || (!selectedProperty && !path && index === 0) ? ' selected' : '') + '>' + escapeHtml(entry.label) + '</option>').join("");
+  const missingProperty = path && !selectedProperty ? '<option value="' + escapeHtml(path) + '" selected>Unavailable: ' + escapeHtml(path) + '</option>' : '';\n  const emptyProperty = properties.length ? '' : '<option value="" selected disabled>No properties available in this category</option>';
   const property = selectedProperty ?? properties[0] ?? { path: "", valueType: "number", values: [] };
   const operator = condition.operator ?? (root === "storyFlags" ? "hasFlag" : property.valueType === "number" ? "gte" : "eq");
   const operators = root === "storyFlags" ? ["hasFlag", "notHasFlag"] : property.valueType === "number" ? ["eq", "ne", "gt", "gte", "lt", "lte"] : ["eq", "ne"];
@@ -535,7 +535,7 @@ export function renderConditionFields(condition = {}, options = {}) {
   }
   return '<div class="condition-fields" data-condition-editor><div class="content-item-editor__grid">' +
     '<label><span>State category</span><select data-condition-root>' + categories.map((entry) => '<option value="' + escapeHtml(entry.id) + '"' + (entry.id === root ? ' selected' : '') + '>' + escapeHtml(entry.label) + '</option>').join("") + '</select></label>' +
-    '<label><span>Property</span><select data-condition-path>' + missingProperty + propertyOptions + '</select></label>' +
+    '<label><span>Property</span><select data-condition-path>' + missingProperty + emptyProperty + propertyOptions + '</select></label>' +
     '<label><span>Comparison</span><select data-condition-operator>' + operatorOptions + '</select></label>' + valueControl +
     '</div></div>';
 }
