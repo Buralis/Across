@@ -101,10 +101,13 @@ check choice in a scene and returns to the activity after either branch.
 `blocks` array, an optional `title`, an optional `startBlockId`, and an optional
 `unavailableChoiceBehavior` (`disable` by default, or `hide`).
 
+A scene may also define an `interaction` object to make it available from an NPC profile. It uses `npcId` (an NPC ID or `*`), optional `title`, optional `repeatable`, optional `availableWhen` conditions, and optional scalar `initialVariables`. The content editor exposes these conditions and variables as structured entries; variables support text, number, and boolean values.
+
 Every block has a unique `id` within its scene and a `type`:
 
-- `text`: required `content`, optional `speaker` and `presentationStyle`
-  (`dialogue` or `thought`).
+- `text`: required `content`, optional `speaker` (`narrator`, `npc`,
+  `player`, or a custom speaker label). Portraits and expressions are controlled
+  by media blocks rather than text-block metadata.
 - `media`: use `mediaType: "image"` or `"video"` with a required local `src` under `public/assets/scenes/`. Images may define `alt`; videos may define boolean `autoplay` and `controls`. A media block with `action: "hide"` clears the current media. Media remains visible across subsequent text and choice blocks until another media block changes or hides it.
 - `choice`: non-empty `choices`. Each choice has a unique `id`, `text`, and
   `destination`; optional `requirements`, `effects`, and `unavailableReason`.

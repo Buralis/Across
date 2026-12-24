@@ -395,7 +395,6 @@ export function renderSceneEditor(pack, scene = null) {
       ? '<option value="' + escapeHtml(definition.startBlockId) + '" selected>Missing block: ' + escapeHtml(definition.startBlockId) + '</option>'
       : '') +
     blocks.map((block) => '<option value="' + escapeHtml(block.id ?? "") + '"' + (definition.startBlockId === block.id ? ' selected' : '') + '>' + escapeHtml(block.id || '(missing ID)') + '</option>').join("");
-  const jsonField = (name,label,value,fallback) => '<label><span>'+label+'</span><textarea name="'+name+'" rows="5" spellcheck="false">'+escapeHtml(JSON.stringify(value ?? fallback,null,2))+'</textarea></label>';
   return [
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="editor-back">Back to scenes</button><div><span class="section-kicker">'+(scene?"EDIT SCENE":"NEW SCENE")+'</span><h1>'+(scene?escapeHtml(scene.title||scene.id):"Create a scene")+'</h1><p>'+escapeHtml(pack.name)+'</p></div></header>',

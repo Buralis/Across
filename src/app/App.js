@@ -710,8 +710,8 @@ export class App {
 
             const blockContainer = this.root.querySelector("[data-scene-blocks]");
             const blockTemplates = {
-              text: { id: "text_new", type: "text", content: "" },
-              media: { id: "media_new", type: "media", media: null },
+              text: { id: "text_new", type: "text", speaker: "narrator", content: "" },
+              media: { id: "media_new", type: "media", mediaType: "image", src: "" },
               choice: { id: "choice_new", type: "choice", choices: [{ id: "response_1", text: "" }] },
               condition: { id: "condition_new", type: "condition", condition: {}, trueNext: null, falseNext: null },
               check: { id: "check_new", type: "check", check: {}, successNext: null, failureNext: null },
@@ -762,9 +762,12 @@ export class App {
                 return;
               }
               try {
+                const existingIds = new Set([...blockContainer.querySelectorAll('[data-block-field="id"]')].map((input) => input.value.trim()).filter(Boolean));
+                let suffix = blockContainer.querySelectorAll("[data-scene-block]").length + 1;
+                while (existingIds.has(type + "_" + suffix)) suffix += 1;
                 const index = blockContainer.querySelectorAll("[data-scene-block]").length;
                 const block = structuredClone(template);
-                block.id = type + "_" + (index + 1);
+                block.id = type + "_" + suffix;
                 const wrapper = document.createElement("div");
                 wrapper.innerHTML = renderSceneBlockEditor(block, index, index + 1, pack.editorOptions ?? {});
                 const card = wrapper.firstElementChild;
