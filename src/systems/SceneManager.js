@@ -427,8 +427,12 @@ export class SceneManager {
               type: block.mediaType,
               src: block.src,
               alt: block.alt ?? "",
-              controls: block.controls,
-              autoplay: block.autoplay,
+              ...(block.controls !== undefined
+                ? { controls: block.controls }
+                : {}),
+              ...(block.autoplay !== undefined
+                ? { autoplay: block.autoplay }
+                : {}),
             };
 
         this.updateSceneState({

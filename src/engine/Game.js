@@ -1135,6 +1135,32 @@ export class Game {
     ) {
       throw new Error("Save data has invalid scene progress.");
     }
+
+    const sceneMedia = snapshot.scene.media;
+    if (
+      sceneMedia !== null &&
+      (!isRecord(sceneMedia) ||
+        !["image", "video"].includes(sceneMedia.type) ||
+        typeof sceneMedia.src !== "string" ||
+        !sceneMedia.src.startsWith("assets/scenes/") ||
+        sceneMedia.src.includes("..") ||
+        sceneMedia.src.includes("\\\\") ||
+        !(
+          sceneMedia.type === "image"
+            ? /\\.(svg|png|jpe?g|webp)$/i.test(sceneMedia.src)
+            : /\\.(mp4|webm)$/i.test(sceneMedia.src)
+        ) ||
+        (sceneMedia.alt !== undefined && typeof sceneMedia.alt !== "string") ||
+        (sceneMedia.controls !== undefined &&
+          typeof sceneMedia.controls !== "boolean") ||
+        (sceneMedia.autoplay !== undefined &&
+          typeof sceneMedia.autoplay !== "boolean") ||
+        Object.keys(sceneMedia).some(
+          (key) => !["type", "src", "alt", "controls", "autoplay"].includes(key),
+        ))
+    ) {
+      throw new Error("Save data has invalid scene media state.");
+    }
     if (
       snapshot.scene.sceneId !== null &&
       !this.content
