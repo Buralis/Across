@@ -56,6 +56,9 @@ export class ContentRegistry {
     ]);
 
     for (const scene of sceneEntries) {
+      if (typeof scene.title !== "string" || !scene.title.trim()) {
+        throw new Error(`Scene "${scene.id}" requires a non-empty title.`);
+      }
       if (!Array.isArray(scene.blocks) || scene.blocks.length === 0) {
         throw new Error(`Scene "${scene.id}" has invalid scene metadata.`);
       }
@@ -135,7 +138,13 @@ export class ContentRegistry {
         }
 
         if (block.type === "media") {
+          if (block.action !== undefined && block.action !== "hide") {
+            throw new Error(`Media block "${block.id}" in scene "${scene.id}" has an invalid action.`);
+          }
           if (block.action === "hide") {
+            if (block.mediaType !== undefined || block.src !== undefined) {
+              throw new Error(`Media hide block "${block.id}" in scene "${scene.id}" cannot define a media source.`);
+            }
             continue;
           }
 
@@ -178,7 +187,7 @@ export class ContentRegistry {
               choice.id.length === 0 ||
               choiceIds.has(choice.id) ||
               typeof choice.text !== "string" ||
-              choice.text.length === 0 ||
+              !choice.text.trim() ||
               !choice.destination ||
               choice.check !== undefined ||
               choice.effects !== undefined ||
@@ -219,15 +228,19 @@ export class ContentRegistry {
         }
 
         if (block.type === "effect") {
-          this.validateSceneEffects(block.effects ?? [], block.id);
+          if (!Array.isArray(block.effects)) {
+            throw new Error(`Effect block "${block.id}" in scene "${scene.id}" requires an effects array.`);
+          }
+          this.validateSceneEffects(block.effects, block.id);
         }
 
-        if (
-          block.type === "end" &&
-          block.text !== undefined &&
-          typeof block.text !== "string"
-        ) {
-          throw new Error(`End block "${block.id}" has invalid text.`);
+        if (block.type === "end") {
+          if (
+            (block.text !== undefined && typeof block.text !== "string") ||
+            (block.message !== undefined && typeof block.message !== "string")
+          ) {
+            throw new Error(`End block "${block.id}" has invalid text or message.`);
+          }
         }
 
         if (block.type === "jump") {
