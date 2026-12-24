@@ -486,7 +486,7 @@ export class App {
                 const list = this.root.querySelector('[data-quest-entry-list="' + type + '"]');
                 const entry = { ...addTemplates[type], id: addTemplates[type].id + "_" + (list.children.length + 1) };
                 const wrapper = document.createElement("div");
-                wrapper.innerHTML = renderQuestEntryEditor(entry, list.children.length, type, { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories?.characters ?? [], stages: readQuestOptions("stage"), objectives: readQuestOptions("objective") });
+                wrapper.innerHTML = renderQuestEntryEditor(entry, list.children.length, type, { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories?.characters ?? [], stages: readQuestOptions("stage"), objectives: readQuestOptions("objective"), quests: (pack.references?.quests ?? pack.categories?.quests ?? []), scenes: getReferenceItems(pack, "scenes") });
                 list.append(wrapper.firstElementChild);
                 renderQuestEntries(type);
                 refreshQuestReferences();
@@ -1394,9 +1394,22 @@ export class App {
                 for (const [index, objective] of (definition.objectives ?? []).entries()) {
                   if (!stageIds.has(objective.stageId)) throw new Error("Objective " + (index + 1) + " must reference a stage defined in this quest.");
                 }
+                const knownQuestIds = new Set((pack.references?.quests ?? pack.categories?.quests ?? []).map((item) => item.id));
+                const knownSceneIds = new Set(getReferenceItems(pack, "scenes").map((item) => item.id));
                 for (const [index, stage] of (definition.stages ?? []).entries()) {
                   if (stage.nextStageId && !stageIds.has(stage.nextStageId)) throw new Error("Stage " + (index + 1) + " references an unknown next stage.");
                   if ((stage.objectiveIds ?? []).some((id) => !objectiveIds.has(id))) throw new Error("Stage " + (index + 1) + " references an unknown objective.");
+                  const branchIds = new Set();
+                  for (const [branchIndex, branch] of (stage.branches ?? []).entries()) {
+                    if (branchIds.has(branch.id)) throw new Error("Stage " + (index + 1) + " contains duplicate branch IDs.");
+                    branchIds.add(branch.id);
+                    if (!stageIds.has(branch.nextStageId)) throw new Error("Branch " + (branchIndex + 1) + " in stage " + (index + 1) + " references an unknown next stage.");
+                    if (!Array.isArray(branch.conditions) || !branch.conditions.length) throw new Error("Branch " + (branchIndex + 1) + " in stage " + (index + 1) + " needs at least one condition.");
+                  }
+                  for (const [triggerIndex, trigger] of (stage.triggers ?? []).entries()) {
+                    if (trigger.type !== "scene" || !knownSceneIds.has(trigger.sceneId)) throw new Error("Scene trigger " + (triggerIndex + 1) + " in stage " + (index + 1) + " references an unknown scene.");
+                  }
+                  if ((stage.unlockQuestIds ?? []).some((id) => !knownQuestIds.has(id))) throw new Error("Stage " + (index + 1) + " references an unknown quest to unlock.");
                 }
                 const deadlineMode = String(data.get("deadlineMode") || "");
                 if (deadlineMode === "duration") {
