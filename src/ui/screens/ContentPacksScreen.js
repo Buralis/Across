@@ -250,6 +250,7 @@ const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_mod
 export function renderSceneEffectEditor(effect = {}, index = 0, options = {}) {
   const type = effect.type || "money";
   const known = ["type","target","value","operation","duration","stacking","stackingKey"];
+  if (type === "scene_variable") known.push("key");
   if (type === "relationship" || type === "relationship_modifier") known.push("target");
   const extra = Object.fromEntries(Object.entries(effect).filter(([key]) => !known.includes(key)));
   const field = (name,label,value,inputType="text",step="") => '<label><span>'+label+'</span><input data-effect-field="'+name+'" type="'+inputType+'" value="'+escapeHtml(value ?? "")+'"'+(step?' step="'+step+'"':'')+' /></label>';

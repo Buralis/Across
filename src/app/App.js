@@ -788,7 +788,7 @@ export class App {
               const typeSelect = event.target.closest("[data-effect-type]");
               if (!typeSelect) return;
               const effectCard = typeSelect.closest("[data-scene-effect]");
-              const list = effectCard?.closest("[data-scene-effect-list], [data-choice-effect-list]");
+              const list = effectCard?.closest("[data-scene-effect-list]");
               if (!effectCard || !list) return;
               const index = [...list.querySelectorAll("[data-scene-effect]")].indexOf(effectCard);
               const options = { ...(pack.editorOptions ?? {}), characters: pack.references?.characters ?? pack.categories.characters ?? [] };
@@ -809,13 +809,13 @@ export class App {
                 return;
               }
               if (button.hasAttribute("data-effect-remove")) {
-                const list = button.closest("[data-scene-effect-list], [data-choice-effect-list]");
+                const list = button.closest("[data-scene-effect-list]");
                 button.closest("[data-scene-effect]")?.remove();
                 list?.querySelectorAll("[data-scene-effect]").forEach((item,index)=>{item.querySelector("strong").textContent="Effect "+(index+1);});
                 return;
               }
               const choiceCard = button.closest("[data-scene-block]");
-              const checkCard = button.closest('[data-block-type="check"], [data-choice-check-editor]');
+              const checkCard = button.closest('[data-block-type="check"]');
               if (button.hasAttribute("data-check-modifier-add") && checkCard) {
                 const list = checkCard.querySelector("[data-check-modifier-list]");
                 const wrapper = document.createElement("div");
