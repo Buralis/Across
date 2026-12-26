@@ -64,8 +64,8 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
           issue(block, "Media block has no asset path.");
         } else {
           const path = block.src;
-          const isImage = /^assets\\/scenes\\/.+\\.(svg|png|jpe?g|webp)$/i.test(path);
-          const isVideo = /^assets\\/scenes\\/.+\\.(mp4|webm)$/i.test(path);
+          const isImage = /^assets\/scenes\/.+\.(svg|png|jpe?g|webp)$/i.test(path);
+          const isVideo = /^assets\/scenes\/.+\.(mp4|webm)$/i.test(path);
           if (block.mediaType === "image" && !isImage) issue(block, "Image media must use an assets/scenes/ path with an SVG, PNG, JPG or WEBP extension.");
           else if (block.mediaType === "video" && !isVideo) issue(block, "Video media must use an assets/scenes/ path with an MP4 or WEBM extension.");
           else if (!["image", "video"].includes(block.mediaType)) issue(block, 'Unsupported media type "' + String(block.mediaType ?? "") + '".');
