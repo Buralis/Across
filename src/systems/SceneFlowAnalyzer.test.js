@@ -102,3 +102,26 @@ test("reports unsupported block types and empty effect blocks", () => {
   assert.match(result.contentIssues[0].message, /Unsupported block type/);
   assert.match(result.contentIssues[1].message, /no effects/);
 });
+
+
+test("does not silently fall back when a configured start block is missing", () => {
+  const result = analyzeSceneFlow([
+    { id: "first", type: "text", content: "Hello" },
+    { id: "last", type: "end" },
+  ], "missing_start", "scene_a");
+
+  assert.equal(result.reachable.size, 0);
+  assert.deepEqual(result.unreachable, ["first", "last"]);
+  assert.equal(result.startBlockIssues.length, 1);
+  assert.match(result.startBlockIssues[0].message, /does not exist/);
+});
+
+test("uses the first block only when no start block is configured", () => {
+  const result = analyzeSceneFlow([
+    { id: "first", type: "text", content: "Hello" },
+    { id: "last", type: "end" },
+  ], "", "scene_a");
+
+  assert.deepEqual([...result.reachable], ["first", "last"]);
+  assert.equal(result.startBlockIssues.length, 0);
+});

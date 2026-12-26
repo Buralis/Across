@@ -122,7 +122,15 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     }
   }
 
-  const start = startBlockId && ids.has(startBlockId) ? startBlockId : entries.find((block) => block?.id)?.id;
+  const startBlockIssues = [];
+  const firstBlockId = entries.find((block) => typeof block?.id === "string" && block.id.trim())?.id ?? "";
+  const start = startBlockId ? (ids.has(startBlockId) ? startBlockId : "") : firstBlockId;
+  if (startBlockId && !ids.has(startBlockId)) {
+    startBlockIssues.push({
+      blockId: startBlockId,
+      message: 'Configured start block "' + startBlockId + '" does not exist.',
+    });
+  }
   const reachable = new Set();
   const pending = start ? [start] : [];
   while (pending.length) {
@@ -139,6 +147,7 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     explicitIncoming,
     invalidDestinations,
     contentIssues,
+    startBlockIssues,
     invalidByBlock,
     duplicateIds,
     edgeCount: edges.length,

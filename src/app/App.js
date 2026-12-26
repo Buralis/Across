@@ -1008,12 +1008,13 @@ export class App {
               if (summary) {
                 const reachableCount = flow.reachable.size;
                 const total = draftBlocks.filter((block) => block.id).length;
-                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size + flow.contentIssues.length;
+                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size + flow.contentIssues.length + flow.startBlockIssues.length;
                 const parts = [reachableCount + " of " + total + " blocks reachable"];
                 if (flow.unreachable.length) parts.push(flow.unreachable.length + " unreachable");
                 if (flow.invalidDestinations.length) parts.push(flow.invalidDestinations.length + " invalid destinations");
                 if (flow.contentIssues.length) parts.push(flow.contentIssues.length + " content issues");
                 if (flow.duplicateIds.size) parts.push(flow.duplicateIds.size + " duplicate IDs");
+                if (flow.startBlockIssues.length) parts.push("invalid start block");
                 parts.push(flow.edgeCount + " links");
                 summary.textContent = parts.join(" · ");
                 summary.dataset.hasWarnings = String(warningCount > 0);
@@ -1022,6 +1023,7 @@ export class App {
                   ...flow.invalidDestinations.map((entry) => entry.from + ": " + entry.reason),
                   ...[...flow.duplicateIds].map((id) => "Duplicate block ID: " + id),
                   ...flow.unreachable.map((id) => "Unreachable block: " + id),
+                  ...flow.startBlockIssues.map((entry) => entry.message),
                 ].join("\n");
               }
               editors.forEach((card) => {
