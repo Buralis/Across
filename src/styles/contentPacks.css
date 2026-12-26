@@ -138,3 +138,26 @@
 .content-image-editor__controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .content-image-editor__controls p { flex-basis: 100%; }
 @media (max-width: 600px) { .content-image-editor { grid-template-columns: minmax(100px, 130px) minmax(0, 1fr); } }
+
+/* Scene-flow diagnostics */
+.scene-flow-diagnostics {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.65rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--color-danger, #a33);
+}
+.scene-flow-diagnostics button {
+  border: 0;
+  padding: 0.15rem 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.scene-flow-diagnostics button:hover,
+.scene-flow-diagnostics button:focus-visible {
+  text-decoration-thickness: 2px;
+}

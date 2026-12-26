@@ -1127,6 +1127,29 @@ export class App {
                   ...flow.branchFallthroughs.map((entry) => entry.message),
                 ].join("\n");
               }
+              const diagnosticList = this.root.querySelector("[data-scene-flow-diagnostics]");
+              if (diagnosticList) {
+                const diagnostics = [
+                  ...flow.contentIssues.map((entry) => ({ blockId: entry.blockId, message: entry.message })),
+                  ...flow.invalidDestinations.map((entry) => ({ blockId: entry.from, message: entry.reason })),
+                  ...[...flow.duplicateIds].map((id) => ({ blockId: id, message: "Duplicate block ID." })),
+                  ...flow.unreachable.map((id) => ({ blockId: id, message: "Block is unreachable from the starting block." })),
+                  ...flow.startBlockIssues.map((entry) => ({ blockId: entry.blockId, message: entry.message })),
+                  ...flow.automaticCycles.flatMap((entry) => entry.blockIds.map((id) => ({ blockId: id, message: entry.message }))),
+                  ...flow.branchFallthroughs.map((entry) => ({ blockId: entry.from, message: entry.message })),
+                ];
+                diagnosticList.replaceChildren();
+                diagnostics.forEach((entry) => {
+                  const item = document.createElement("li");
+                  const button = document.createElement("button");
+                  button.type = "button";
+                  button.dataset.sceneDiagnosticTarget = entry.blockId || "";
+                  button.textContent = (entry.blockId ? entry.blockId + ": " : "") + entry.message;
+                  item.append(button);
+                  diagnosticList.append(item);
+                });
+                diagnosticList.hidden = diagnostics.length === 0;
+              }
               editors.forEach((card) => {
                 const id = card.querySelector('[data-block-field="id"]')?.value.trim();
                 const status = card.querySelector("[data-block-status]");
@@ -1401,6 +1424,22 @@ export class App {
                 const toggle = card.querySelector("[data-block-toggle]");
                 if (toggle) { toggle.textContent = "Collapse"; toggle.setAttribute("aria-expanded", "true"); }
               });
+            });            this.root.querySelector("[data-scene-flow-diagnostics]")?.addEventListener("click", (event) => {
+              const button = event.target.closest("[data-scene-diagnostic-target]");
+              if (!button) return;
+              const targetId = button.dataset.sceneDiagnosticTarget;
+              const targetCard = [...blockContainer.querySelectorAll("[data-scene-block]")].find((card) =>
+                card.querySelector('[data-block-field="id"]')?.value.trim() === targetId
+              );
+              if (!targetCard) return;
+              targetCard.hidden = false;
+              targetCard.dataset.collapsed = "false";
+              const body = targetCard.querySelector(".scene-block-editor__body");
+              if (body) body.hidden = false;
+              const toggle = targetCard.querySelector("[data-block-toggle]");
+              if (toggle) { toggle.textContent = "Collapse"; toggle.setAttribute("aria-expanded", "true"); }
+              targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+              targetCard.querySelector('[data-block-field="id"]')?.focus({ preventScroll: true });
             });
             filterBlocks();
             renderBlocks();
