@@ -232,3 +232,12 @@ test("validates individual effect entries and scene variable definitions", () =>
   assert.match(result.contentIssues[1].message, /Effect 2 must be/);
   assert.match(result.contentIssues[2].message, /Scene variable effects need/);
 });
+
+test("accepts embedded image data URLs in scene media blocks", () => {
+  const result = analyzeSceneFlow([
+    { id: "image", type: "media", mediaType: "image", src: "data:image/png;base64,iVBORw0KGgo=" },
+    { id: "end", type: "end" },
+  ], "image", "scene_a");
+
+  assert.equal(result.contentIssues.length, 0);
+});

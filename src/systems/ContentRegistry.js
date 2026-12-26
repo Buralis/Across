@@ -1660,7 +1660,7 @@ export class ContentRegistry {
           (!isEmbeddedImageDataUrl(definition.image) && !definition.image.startsWith("assets/activities/")) ||
           definition.image.includes("..") ||
           definition.image.includes("\\") ||
-          !/\.(svg|png|jpe?g|webp)$/i.test(definition.image))
+          (!isEmbeddedImageDataUrl(definition.image) && !/\.(svg|png|jpe?g|webp)$/i.test(definition.image)))
       ) {
         throw new Error(`${label} "${definition.id}" has an invalid image path.`);
       }
