@@ -407,6 +407,7 @@ export class App {
           };
           this.root.querySelector('[data-action="pack-editor-back"]').addEventListener("click", back);
           this.root.querySelector('[data-action="pack-editor-cancel"]').addEventListener("click", back);
+          const npcDefinition = definition;
           this.root.querySelector(".content-item-editor").addEventListener("submit", async (event) => {
             event.preventDefault();
             const form = event.currentTarget;
@@ -1071,7 +1072,7 @@ export class App {
             try {
               const data = new FormData(form);
               const advanced = isNpc
-                ? { ...(definition ?? {}), availability: definition?.availability ?? { schedule: "not_configured" } }
+                ? { ...(npcDefinition ?? {}), availability: npcDefinition?.availability ?? { schedule: "not_configured" } }
                 : isLocation
                   ? {}
                   : JSON.parse(String(data.get("advanced") || "{}"));
