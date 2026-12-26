@@ -347,3 +347,39 @@ test("keeps scene media visible through choices, jumps and the rejoined ending t
     alt: "Station",
   });
 });
+test("wait-for-continue media blocks pause automatic routing and continue normally", () => {
+  const { manager, getState } = createManager([{
+    id: "media_scene",
+    blocks: [
+      { id: "media", type: "media", mediaType: "image", src: "assets/scenes/room.png", waitForContinue: true, next: { blockId: "text" } },
+      { id: "text", type: "text", content: "The scene continues." },
+    ],
+  }]);
+
+  const started = manager.start("media_scene");
+  assert.equal(started.success, true);
+  assert.equal(getState().scene.blockId, "media");
+  assert.equal(getState().scene.active, true);
+  assert.equal(manager.getView().media.src, "assets/scenes/room.png");
+
+  const continued = manager.continue();
+  assert.equal(continued.success, true);
+  assert.equal(getState().scene.blockId, "text");
+  assert.equal(manager.getView().block.content, "The scene continues.");
+});
+
+test("text blocks with an explicit null destination finish instead of falling through", () => {
+  const { manager, getState } = createManager([{
+    id: "stopped_scene",
+    blocks: [
+      { id: "first", type: "text", content: "This is the end of this branch.", next: null },
+      { id: "must_not_run", type: "text", content: "This must never appear." },
+    ],
+  }]);
+
+  manager.start("stopped_scene");
+  const result = manager.continue();
+  assert.equal(result.completed, true);
+  assert.equal(getState().scene.active, false);
+  assert.equal(getState().scene.blockId, "first");
+});
