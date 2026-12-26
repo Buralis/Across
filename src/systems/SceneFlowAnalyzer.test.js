@@ -278,3 +278,19 @@ test("does not warn about ordinary sequential text blocks after a branch", () =>
 
   assert.equal(result.branchFallthroughs.length, 0);
 });
+test("centralizes duplicate ID and configured entry validation", () => {
+  const duplicate = analyzeSceneFlow([
+    { id: "entry", type: "text", content: "Hello" },
+    { id: "entry", type: "end" },
+  ], "entry", "scene_a");
+
+  assert.deepEqual([...duplicate.duplicateIds], ["entry"]);
+  assert.equal(duplicate.contentIssues.some((entry) => entry.message === 'Duplicate block ID "entry".'), true);
+  assert.equal(duplicate.startBlockId, "entry");
+
+  const missingEntry = analyzeSceneFlow([
+    { id: "entry", type: "text", content: "Hello" },
+  ], "missing", "scene_a");
+  assert.equal(missingEntry.startBlockId, "");
+  assert.equal(missingEntry.startBlockIssues.length, 1);
+});
