@@ -55,7 +55,7 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
   const contentIssues = [];
   const issue = (block, message) => contentIssues.push({ blockId: block?.id ?? "", message });
   for (const id of duplicateIds) {
-    issue({ id }, 'Duplicate block ID "' + id + '".');
+    issue({ id }, 'Scene contains duplicate block ID "' + id + '".');
   }
 
   entries.forEach((block, index) => {
@@ -246,7 +246,7 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
   if (startBlockId && !ids.has(startBlockId)) {
     startBlockIssues.push({
       blockId: startBlockId,
-      message: 'Configured start block "' + startBlockId + '" does not exist.',
+      message: 'Scene "' + sceneId + '" has an invalid configured start block "' + startBlockId + '"\.',
     });
   }
   const reachable = new Set();
