@@ -84,6 +84,37 @@ function validateEnvelope(record, expectedSlotId) {
   ) {
     throw new Error("Save data has an invalid player summary.");
   }
+
+  const { gameState } = record;
+  const player = gameState.player;
+  const time = gameState.time;
+  const date = time?.date;
+  if (
+    !player ||
+    typeof player !== "object" ||
+    !time ||
+    typeof time !== "object" ||
+    !date ||
+    typeof date !== "object" ||
+    typeof date.year !== "number" ||
+    typeof date.season !== "string" ||
+    typeof date.dayOfSeason !== "number"
+  ) {
+    throw new Error("Save data has an incomplete game state.");
+  }
+
+  const expectedDate = `Year ${date.year} · ${date.season} ${date.dayOfSeason}`;
+  if (
+    summary.firstName !== player.firstName ||
+    summary.lastName !== player.lastName ||
+    summary.day !== time.day ||
+    summary.date !== expectedDate ||
+    summary.periodName !== time.periodName ||
+    summary.locationId !== gameState.location ||
+    summary.money !== gameState.money
+  ) {
+    throw new Error("Save summary does not match its game state.");
+  }
 }
 
 export class SaveSerializer {
