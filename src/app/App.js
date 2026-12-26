@@ -184,7 +184,7 @@ export class App {
     };
     this.game.events.subscribe("player:appearance-changed", () => {
       if (this.screen === "game") this.renderGameScreen();
-      if (this.screen === "scene") this.renderSceneScreen();
+      if (this.screen === "scene") this.renderSceneScreen({ refreshShell: true });
     });
     this.scenePlayer = new ScenePlayer({
       root: this.root,
@@ -2561,7 +2561,7 @@ export class App {
       }, { once: true });
     });
   }
-  renderSceneScreen() {
+  renderSceneScreen({ refreshShell = false } = {}) {
     const view = this.game.getSceneView();
     if (!view.active) {
       this.screen = "game";
@@ -2570,17 +2570,25 @@ export class App {
     }
 
     const snapshot = this.game.getSnapshot();
-    const activityView = this.game.getActivityView();
-    this.root.innerHTML = renderGameScreen(
-      snapshot,
-      "scene",
-      activityView,
-      this.game.getQuestJournalView(),
-      this.game.getInfluenceView(),
-      this.game.getPortraitView(),
-    );
+    let sceneHost = refreshShell ? null : this.root.querySelector(".scene-host");
 
-    this.scenePlayer.root = this.root.querySelector(".scene-host");
+    // Keep the game shell and its media DOM alive while moving between scene
+    // blocks. Rebuilding the whole application root on every dialogue step
+    // detached the media element and made its lifetime depend on DOM reuse.
+    if (!sceneHost) {
+      const activityView = this.game.getActivityView();
+      this.root.innerHTML = renderGameScreen(
+        snapshot,
+        "scene",
+        activityView,
+        this.game.getQuestJournalView(),
+        this.game.getInfluenceView(),
+        this.game.getPortraitView(),
+      );
+      sceneHost = this.root.querySelector(".scene-host");
+    }
+
+    this.scenePlayer.root = sceneHost;
     this.scenePlayer.render(
       view,
       null,
