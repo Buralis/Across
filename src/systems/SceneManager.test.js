@@ -280,3 +280,28 @@ test("rejects inconsistent D100 outcome and success values", () => {
   assert.equal(result.success, false);
   assert.equal(getState().scene.blockId, "check");
 });
+
+test("work shift paperwork branch skips the briefing and rejoins at the shift end", () => {
+  const { manager, getState } = createManager([{
+    id: "work_shift",
+    startBlockId: "choice",
+    blocks: [
+      { id: "choice", type: "choice", choices: [
+        { id: "paperwork", text: "Start with paperwork", destination: { blockId: "paperwork_effect" } },
+        { id: "briefing", text: "Check briefing", destination: { blockId: "briefing_text" } },
+      ] },
+      { id: "paperwork_text", type: "text", content: "Paperwork", next: { blockId: "hide_media" } },
+      { id: "hide_media", type: "media", action: "hide", next: { blockId: "shift_end" } },
+      { id: "briefing_text", type: "text", content: "Briefing", next: { blockId: "shift_end" } },
+      { id: "shift_end", type: "text", content: "The rest of the shift." },
+      { id: "paperwork_effect", type: "effect", effects: [{ type: "sceneVariable", key: "approach", value: "paperwork" }], next: { blockId: "paperwork_jump" } },
+      { id: "paperwork_jump", type: "jump", destination: { blockId: "paperwork_text" } },
+    ],
+  }]);
+  manager.start("work_shift");
+  manager.choose("paperwork");
+  assert.equal(getState().scene.blockId, "paperwork_text");
+  manager.continue();
+  assert.equal(getState().scene.blockId, "shift_end");
+  assert.equal(manager.getView().block.content, "The rest of the shift.");
+});
