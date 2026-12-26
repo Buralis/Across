@@ -67,7 +67,13 @@ function renderSceneBlock(view) {
 }
 
 function formatCheckFeedback(result) {
-  if (!result) return "";
+  if (
+    !result ||
+    !Number.isInteger(result.roll) ||
+    !Number.isFinite(result.target) ||
+    typeof result.outcome !== "string"
+  ) return "";
+
   const outcome = result.outcome.split("_")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");

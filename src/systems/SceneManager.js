@@ -306,7 +306,23 @@ export class SceneManager {
         message: error.message || "The scene check could not be resolved.",
       };
     }
-    if (!checkResult || typeof checkResult.success !== "boolean") {
+    const validOutcomes = new Set([
+      "success",
+      "failure",
+      "critical_success",
+      "critical_failure",
+    ]);
+    if (
+      !checkResult ||
+      typeof checkResult !== "object" ||
+      typeof checkResult.success !== "boolean" ||
+      !Number.isInteger(checkResult.roll) ||
+      checkResult.roll < 1 ||
+      checkResult.roll > 100 ||
+      !Number.isFinite(checkResult.target) ||
+      !validOutcomes.has(checkResult.outcome) ||
+      checkResult.success !== ["success", "critical_success"].includes(checkResult.outcome)
+    ) {
       return {
         success: false,
         message: "The scene check returned an invalid result.",
