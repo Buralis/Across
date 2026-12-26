@@ -386,7 +386,7 @@ test("text blocks with an explicit null destination finish instead of falling th
 test("records every scene visited through cross-scene jumps for repeatability history", () => {
   const { manager, getState } = createManager([
     { id: "root", blocks: [{ id: "jump", type: "jump", destination: { sceneId: "follow_up" } }] },
-    { id: "follow_up", blocks: [{ id: "finish", type: "end" }] },
+    { id: "follow_up", blocks: [{ id: "finish", type: "text", content: "Follow-up scene." }] },
   ]);
 
   const started = manager.start("root");
@@ -394,7 +394,7 @@ test("records every scene visited through cross-scene jumps for repeatability hi
   assert.deepEqual(getState().scene.visitedSceneIds, ["root", "follow_up"]);
   assert.equal(getState().scene.sceneId, "follow_up");
 
-  const finished = manager.finishEndNode();
+  const finished = manager.continue();
   assert.equal(finished.completed, true);
   assert.deepEqual(getState().scene.history.at(-1).visitedSceneIds, ["root", "follow_up"]);
   assert.equal(getState().scene.history.at(-1).sceneId, "root");
