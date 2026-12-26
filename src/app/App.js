@@ -407,7 +407,6 @@ export class App {
           };
           this.root.querySelector('[data-action="pack-editor-back"]').addEventListener("click", back);
           this.root.querySelector('[data-action="pack-editor-cancel"]').addEventListener("click", back);
-          const npcDefinition = definition;
           this.root.querySelector(".content-item-editor").addEventListener("submit", async (event) => {
             event.preventDefault();
             const form = event.currentTarget;
@@ -1063,6 +1062,7 @@ export class App {
             });
             actions.appendChild(deleteButton);
           }
+          const npcDefinition = definition;
           this.root.querySelector(".content-item-editor").addEventListener("submit", async (event) => {
             event.preventDefault();
             const form = event.currentTarget;
