@@ -50,10 +50,12 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
   const invalidDestinations = [];
   const contentIssues = [];
   const issue = (block, message) => contentIssues.push({ blockId: block?.id ?? "", message });
+
   entries.forEach((block, index) => {
     if (!block || typeof block !== "object") return;
     if (typeof block.id !== "string" || !block.id.trim()) issue(block, "Missing block ID.");
     if (!block.id) return;
+
     if (block.type === "text") {
       if (typeof block.content !== "string" || !block.content.trim()) issue(block, "Text block has no content.");
     } else if (block.type === "media") {
@@ -62,44 +64,48 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
       if (!Array.isArray(block.choices) || !block.choices.length) issue(block, "Choice block has no responses.");
       const choiceIds = new Set();
       for (const [choiceIndex, choice] of (block.choices ?? []).entries()) {
-        if (!choice?.id?.trim() || !choice?.text?.trim()) issue(block, "Response " + (choiceIndex + 1) + " needs an ID and text.");
-        if (choice?.id?.trim() && choiceIds.has(choice.id.trim())) {
-          issue(block, 'Response ID "' + choice.id.trim() + '" is duplicated in this choice block.');
-        }
-        if (choice?.id?.trim()) choiceIds.add(choice.id.trim());
+        const choiceId = typeof choice?.id === "string" ? choice.id.trim() : "";
+        const choiceText = typeof choice?.text === "string" ? choice.text.trim() : "";
+        if (!choiceId || !choiceText) issue(block, "Response " + (choiceIndex + 1) + " needs an ID and text.");
+        if (choiceId && choiceIds.has(choiceId)) issue(block, 'Response ID "' + choiceId + '" is duplicated in this choice block.');
+        if (choiceId) choiceIds.add(choiceId);
         if (!choice?.destination) issue(block, "Response " + (choiceIndex + 1) + " has no destination.");
-        addDestination(edges, invalidDestinations, block.id, choice?.destination, ids, sceneId);
       }
     } else if (block.type === "condition") {
       if (!block.condition?.path || !block.condition?.operator) issue(block, "Condition is incomplete.");
       if (!block.trueNext) issue(block, "True destination is missing.");
       if (!block.falseNext) issue(block, "False destination is missing.");
-      addDestination(edges, invalidDestinations, block.id, block.trueNext, ids, sceneId);
-      addDestination(edges, invalidDestinations, block.id, block.falseNext, ids, sceneId);
     } else if (block.type === "check") {
       if (!block.check?.attributeId || !Number.isFinite(block.check?.difficulty)) issue(block, "D100 check needs an attribute and difficulty.");
       if (!block.check?.successNext) issue(block, "Success destination is missing.");
       if (!block.check?.failureNext) issue(block, "Failure destination is missing.");
+    } else if (block.type === "jump") {
+      if (!block.destination) issue(block, "Jump destination is missing.");
+    } else if (block.type === "effect") {
+      if (!Array.isArray(block.effects) || block.effects.length === 0) issue(block, "Effect block has no effects.");
+    } else if (block.type !== "end") {
+      issue(block, 'Unsupported block type "' + String(block.type ?? "") + '".');
+    }
+
+    if (block.type === "choice") {
+      for (const choice of block.choices ?? []) {
+        addDestination(edges, invalidDestinations, block.id, choice?.destination, ids, sceneId);
+      }
+    } else if (block.type === "condition") {
+      addDestination(edges, invalidDestinations, block.id, block.trueNext, ids, sceneId);
+      addDestination(edges, invalidDestinations, block.id, block.falseNext, ids, sceneId);
+    } else if (block.type === "check") {
       addDestination(edges, invalidDestinations, block.id, block.check?.successNext, ids, sceneId);
       addDestination(edges, invalidDestinations, block.id, block.check?.failureNext, ids, sceneId);
     } else if (block.type === "jump") {
-      if (!block.destination) issue(block, "Jump destination is missing.");
       addDestination(edges, invalidDestinations, block.id, block.destination, ids, sceneId, true, true);
-    } else if (block.type === "end") {
-      // End blocks deliberately have no outgoing edge.
-    } else if (block.type === "effect") {
-      if (!Array.isArray(block.effects) || block.effects.length === 0) issue(block, "Effect block has no effects.");
-      addDestination(edges, invalidDestinations, block.id, block.next, ids, sceneId);
-    } else if (block.type === "text" || block.type === "media") {
-      if (Object.hasOwn(block, "next")) addDestination(edges, invalidDestinations, block.id, block.next, ids, sceneId);
-      else {
+    } else if (block.type !== "end" && ["text", "media", "effect"].includes(block.type)) {
+      if (Object.hasOwn(block, "next")) {
+        addDestination(edges, invalidDestinations, block.id, block.next, ids, sceneId);
+      } else {
         const next = entries[index + 1];
         if (next?.id) edges.push({ from: block.id, to: next.id, explicit: false });
       }
-    } else if (block.type === "end") {
-      // End blocks deliberately have no outgoing edge.
-    } else {
-      issue(block, 'Unsupported block type "' + String(block.type ?? "") + '".');
     }
   });
 
