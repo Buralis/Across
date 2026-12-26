@@ -1693,7 +1693,25 @@ export class App {
           });
           return;
         }
-        this.root.innerHTML = renderContentPackBrowser(pack, category);
+        this.root.innerHTML = renderContentPackBrowser(pack, category, this.contentPackSearchTerm ?? "");
+        const searchInput = this.root.querySelector('[data-role="content-item-search"]');
+        searchInput?.addEventListener("input", () => {
+          this.contentPackSearchTerm = searchInput.value;
+          const query = searchInput.value.trim().toLowerCase();
+          const itemButtons = [...this.root.querySelectorAll('[data-action="pack-edit-item"]')];
+          let visibleCount = 0;
+          for (const item of itemButtons) {
+            const matches = !query || (item.dataset.searchText ?? "").includes(query);
+            item.hidden = !matches;
+            if (matches) visibleCount++;
+          }
+          const count = this.root.querySelector('[data-role="content-item-count"]');
+          if (count) count.textContent = String(visibleCount);
+          const empty = this.root.querySelector('[data-role="content-search-empty"]');
+          if (empty) empty.hidden = visibleCount > 0 || itemButtons.length === 0;
+        });
+        const initialQuery = searchInput?.value.trim().toLowerCase() ?? "";
+        if (initialQuery) searchInput.dispatchEvent(new Event("input", { bubbles: true }));
         this.root.querySelector('[data-action="browser-back"]').addEventListener("click", () => {
           this.selectedPackId = null;
           this.renderContentPacksScreen();
