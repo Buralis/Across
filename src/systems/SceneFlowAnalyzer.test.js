@@ -178,3 +178,30 @@ test("reports unsupported media types", () => {
   assert.equal(result.contentIssues.length, 1);
   assert.match(result.contentIssues[0].message, /Unsupported media type/);
 });
+
+
+test("validates condition paths, operators and comparison values against runtime rules", () => {
+  const result = analyzeSceneFlow([
+    { id: "bad_root", type: "condition", condition: { path: "unknown.value", operator: "eq", value: 1 }, trueNext: { blockId: "end" }, falseNext: { blockId: "end" } },
+    { id: "bad_operator", type: "condition", condition: { path: "player.age", operator: "contains", value: 1 }, trueNext: { blockId: "end" }, falseNext: { blockId: "end" } },
+    { id: "missing_value", type: "condition", condition: { path: "player.age", operator: "eq" }, trueNext: { blockId: "end" }, falseNext: { blockId: "end" } },
+    { id: "end", type: "end" },
+  ], "bad_root", "scene_a");
+
+  assert.equal(result.contentIssues.length, 3);
+  assert.match(result.contentIssues[0].message, /path is not allowed/);
+  assert.match(result.contentIssues[1].message, /invalid path or operator/);
+  assert.match(result.contentIssues[2].message, /requires a comparison value/);
+});
+
+test("validates numeric comparison values and story flag paths", () => {
+  const result = analyzeSceneFlow([
+    { id: "bad_number", type: "condition", condition: { path: "player.age", operator: "gte", value: "18" }, trueNext: { blockId: "end" }, falseNext: { blockId: "end" } },
+    { id: "bad_flag", type: "condition", condition: { path: "storyFlags.chapter.unlocked", operator: "hasFlag" }, trueNext: { blockId: "end" }, falseNext: { blockId: "end" } },
+    { id: "end", type: "end" },
+  ], "bad_number", "scene_a");
+
+  assert.equal(result.contentIssues.length, 2);
+  assert.match(result.contentIssues[0].message, /requires a numeric value/);
+  assert.match(result.contentIssues[1].message, /single story flag path/);
+});

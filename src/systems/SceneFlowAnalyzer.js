@@ -1,3 +1,7 @@
+import { ConditionEvaluator } from "./ConditionEvaluator.js";
+
+const conditionEvaluator = new ConditionEvaluator();
+
 function addDestination(edges, invalidDestinations, from, destination, ids, sceneId, explicit = true, allowSceneJump = false) {
   if (destination == null) return;
   if (!destination || typeof destination !== "object" || Array.isArray(destination)) {
@@ -83,7 +87,11 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
         if (!choice?.destination) issue(block, "Response " + (choiceIndex + 1) + " has no destination.");
       }
     } else if (block.type === "condition") {
-      if (!block.condition?.path || !block.condition?.operator) issue(block, "Condition is incomplete.");
+      try {
+        conditionEvaluator.validate(block.condition);
+      } catch (error) {
+        issue(block, error.message || "Condition is invalid.");
+      }
       if (!block.trueNext) issue(block, "True destination is missing.");
       if (!block.falseNext) issue(block, "False destination is missing.");
     } else if (block.type === "check") {

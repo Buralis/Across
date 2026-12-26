@@ -134,3 +134,33 @@ test("allows valid scenes with unreachable but well-formed blocks", () => {
   assert.equal(result.success, true);
   assert.equal(getState().scene.blockId, "entry");
 });
+
+
+test("handles a stale active block when continuing instead of throwing", () => {
+  const { manager, getState } = createManager([
+    { id: "valid", blocks: [{ id: "start", type: "text", content: "Hello" }] },
+  ]);
+  manager.start("valid");
+  const session = getState().scene;
+  // Simulate an old save whose active block no longer exists in its content pack.
+  manager.updateSceneState({ ...session, blockId: "deleted_block" });
+
+  const result = manager.continue();
+  assert.equal(result.completed, false);
+  assert.match(result.message, /missing content/);
+  assert.equal(getState().scene.active, false);
+});
+
+test("returns a controlled error when a runtime condition evaluator rejects a condition", () => {
+  const { manager, getState } = createManager([{
+    id: "condition_scene",
+    blocks: [
+      { id: "branch", type: "condition", condition: { path: "player.value", operator: "invalid" }, trueNext: { blockId: "end" }, falseNext: { blockId: "end" } },
+      { id: "end", type: "end" },
+    ],
+  }]);
+  const result = manager.start("condition_scene");
+  assert.equal(result.success, false);
+  assert.match(result.message, /invalid path or operator/);
+  assert.equal(getState().scene.active, false);
+});

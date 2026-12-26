@@ -148,6 +148,9 @@ export class SceneManager {
     }
 
     const block = this.getCurrentBlock();
+    if (!block) {
+      return this.complete(false, "Scene navigation reached missing content.");
+    }
     if (block.type === "end") {
       return this.finishEndNode();
     }
@@ -230,7 +233,9 @@ export class SceneManager {
       };
     }
 
-    const choice = block.choices.find((entry) => entry.id === choiceId);
+    const choice = Array.isArray(block.choices)
+      ? block.choices.find((entry) => entry?.id === choiceId)
+      : null;
     if (!choice?.destination?.blockId) {
       return { success: false, message: "That choice has no valid destination." };
     }
@@ -268,7 +273,21 @@ export class SceneManager {
       };
     }
 
-    const checkResult = this.resolveCheck(block.check);
+    let checkResult;
+    try {
+      checkResult = this.resolveCheck(block.check);
+    } catch (error) {
+      return {
+        success: false,
+        message: error.message || "The scene check could not be resolved.",
+      };
+    }
+    if (!checkResult || typeof checkResult.success !== "boolean") {
+      return {
+        success: false,
+        message: "The scene check returned an invalid result.",
+      };
+    }
     this.updateSceneState({
       ...session,
       lastCheckResult: checkResult,
@@ -561,15 +580,24 @@ export class SceneManager {
         continue;
       }
 
-      const destination =
-        block.type === "jump"
-          ? block.destination
-          : this.conditionEvaluator.evaluate(
+      let destination;
+      if (block.type === "jump") {
+        destination = block.destination;
+      } else {
+        try {
+          destination = this.conditionEvaluator.evaluate(
             block.condition,
             this.getGameState(),
           )
             ? block.trueNext
             : block.falseNext;
+        } catch (error) {
+          return this.complete(
+            false,
+            error.message || "The scene condition could not be evaluated.",
+          );
+        }
+      }
       const navigation = this.moveTo(destination);
       if (!navigation.success) {
         return this.complete(false, navigation.message);
