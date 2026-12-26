@@ -138,7 +138,7 @@ export class ContentRegistry {
         }
 
         if (block.type === "media") {
-          if (block.action !== undefined && block.action !== "hide") {
+          if (block.action !== undefined && !["show", "hide"].includes(block.action)) {
             throw new Error(`Media block "${block.id}" in scene "${scene.id}" has an invalid action.`);
           }
           if (block.action === "hide") {
@@ -170,7 +170,9 @@ export class ContentRegistry {
               (block.autoplay !== undefined &&
                 typeof block.autoplay !== "boolean") ||
               (block.waitForContinue !== undefined &&
-                typeof block.waitForContinue !== "boolean")
+                typeof block.waitForContinue !== "boolean") ||
+              (block.mediaType === "image" &&
+                (block.controls !== undefined || block.autoplay !== undefined))
             ) {
               throw new Error(
                 `Media block "${block.id}" in scene "${scene.id}" has invalid options.`,
@@ -235,8 +237,8 @@ export class ContentRegistry {
         }
 
         if (block.type === "effect") {
-          if (!Array.isArray(block.effects)) {
-            throw new Error(`Effect block "${block.id}" in scene "${scene.id}" requires an effects array.`);
+          if (!Array.isArray(block.effects) || block.effects.length === 0) {
+            throw new Error(`Effect block "${block.id}" in scene "${scene.id}" requires at least one effect.`);
           }
           this.validateSceneEffects(block.effects, block.id);
         }
@@ -305,7 +307,8 @@ export class ContentRegistry {
       if (effect?.type === "sceneVariable" || effect?.type === "scene_variable") {
         if (
           typeof effect.key !== "string" ||
-          effect.key.length === 0 ||
+          !effect.key.trim() ||
+          !Object.hasOwn(effect, "value") ||
           !["boolean", "string", "number"].includes(typeof effect.value) ||
           (typeof effect.value === "number" && !Number.isFinite(effect.value))
         ) {

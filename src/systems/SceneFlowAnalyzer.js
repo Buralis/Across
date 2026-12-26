@@ -122,8 +122,14 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
             continue;
           }
           if (["sceneVariable", "scene_variable"].includes(effect.type)) {
-            if (typeof effect.key !== "string" || !effect.key.trim() || !Object.hasOwn(effect, "value")) {
-              issue(block, "Scene variable effects need a non-empty key and a value.");
+            if (
+              typeof effect.key !== "string" ||
+              !effect.key.trim() ||
+              !Object.hasOwn(effect, "value") ||
+              !["boolean", "string", "number"].includes(typeof effect.value) ||
+              (typeof effect.value === "number" && !Number.isFinite(effect.value))
+            ) {
+              issue(block, "Scene variable effects need a non-empty key and a finite scalar value.");
             }
           }
         }
