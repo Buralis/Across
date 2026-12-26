@@ -1087,7 +1087,17 @@ export class App {
                   };
                 } else if (type === "jump") {
                   block.destination = readDestination(card.querySelector('[data-block-destination="destination"]'));
-                } else if (type !== "end") {
+                }
+                if (["text", "media", "effect"].includes(type)) {
+                  const nextSelect = card.querySelector("[data-block-sequential-next]");
+                  const nextValue = nextSelect?.value ?? "__implicit__";
+                  if (nextValue === "null") block.next = null;
+                  else if (nextValue !== "__implicit__") {
+                    try { block.next = JSON.parse(nextValue); }
+                    catch { block.next = null; }
+                  }
+                }
+                if (!["text", "media", "effect", "choice", "condition", "check", "jump", "end"].includes(type)) {
                   const extra = card.querySelector("[data-block-extra]");
                   if (extra?.value.trim()) {
                     try {
