@@ -499,7 +499,20 @@ export class Game {
     return [{
       id: "base_game", directory: null, name: "Across — Base Game", author: "Across",
       description: "Built-in content. Your edits are stored separately and never change the original game files.",
-      version: null, valid: true, errors: [], isBaseGame: true,
+      version: null,
+      valid: true,
+      errors: [
+        "locationContentErrors", "npcContentErrors", "sceneContentErrors",
+        "mainActivityContentErrors", "subActivityContentErrors", "questContentErrors",
+      ].flatMap((collection) =>
+        this.content.getCollection(collection)
+          .filter((error) => error.source?.packId === "base_game")
+          .map((error) => {
+            const id = error.contentId ? ' "' + error.contentId + '"' : "";
+            return collection.replace("ContentErrors", "") + id + ": " + error.message;
+          })
+      ),
+      isBaseGame: true,
       locationCount: base.locations.length, npcCount: base.npcs.length, sceneCount: base.scenes.length,
       mainActivityCount: base.mainActivities.length, subActivityCount: base.subActivities.length, questCount: base.quests.length,
     }, ...this.packManager.getPacks().map((pack) => ({
