@@ -81,22 +81,37 @@ function formatCheckFeedback(result) {
   return `D100: ${String(result.roll).padStart(2, "0")} · Target ${result.target} · ${outcome}.`;
 }
 
-function updateSceneMarkup(root, markup, previousMedia) {
-  const previousSource = previousMedia?.getAttribute("src");
-  const previousTag = previousMedia?.tagName;
+function ensureSceneLayout(root) {
+  if (root.querySelector("[data-scene-media-host]")) return;
 
-  root.innerHTML = markup;
-
-  if (!previousMedia || !previousSource) return;
-  const replacement = root.querySelector(".scene-media > video, .scene-media > img");
-  if (!replacement || replacement.tagName !== previousTag || replacement.getAttribute("src") !== previousSource) return;
-
-  // Reuse the media node so videos keep playing and images do not reload on each dialogue step.
-  for (const attribute of [...previousMedia.attributes]) previousMedia.removeAttribute(attribute.name);
-  for (const attribute of [...replacement.attributes]) previousMedia.setAttribute(attribute.name, attribute.value);
-  replacement.replaceWith(previousMedia);
+  root.innerHTML = `
+    <main class="scene-screen">
+      <div data-scene-media-host></div>
+      <div data-scene-identity-host></div>
+      <section class="scene-stage" aria-live="polite"></section>
+      <div data-scene-feedback-host></div>
+      <footer class="scene-screen__footer"></footer>
+    </main>
+  `;
 }
 
+function renderSceneIdentity(npc) {
+  if (!npc) return "";
+  return `
+    <section class="scene-screen__identity">
+      ${npc.portrait ? `
+        <div class="scene-screen__portrait">
+          <img data-npc-portrait-image src="${escapeHtml(resolveAssetSource(npc.portrait))}" alt="${escapeHtml(npc.name)}" />
+        </div>
+      ` : `
+        <div class="scene-screen__portrait scene-screen__portrait--fallback" aria-hidden="true">
+          <span>${escapeHtml(npc.name.split(/\\s+/).map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase())}</span>
+        </div>
+      `}
+      <h1>${escapeHtml(npc.name)}</h1>
+    </section>
+  `;
+}
 export class ScenePlayer {
   constructor({
     root,
@@ -110,6 +125,7 @@ export class ScenePlayer {
     if (!root) throw new Error("ScenePlayer requires a root element.");
     this.root = root;
     this.mediaElement = null;
+    this.mediaKey = null;
     this.actionPending = false;
     this.onContinue = onContinue;
     this.onChoose = onChoose;
@@ -139,6 +155,22 @@ export class ScenePlayer {
       throw new Error("ScenePlayer requires an active scene view.");
     }
 
+    ensureSceneLayout(this.root);
+
+    // The media host is deliberately independent from the dialogue markup.
+    // Text, choices, checks and feedback can be replaced without ever
+    // detaching the image/video element from the document.
+    const mediaHost = this.root.querySelector("[data-scene-media-host]");
+    const nextMediaKey = view.media ? JSON.stringify(view.media) : null;
+    if (nextMediaKey !== this.mediaKey) {
+      mediaHost.innerHTML = renderSceneMedia(view.media);
+      this.mediaKey = nextMediaKey;
+      this.mediaElement = mediaHost.querySelector("video, img");
+    }
+
+    this.root.querySelector("[data-scene-identity-host]").innerHTML =
+      renderSceneIdentity(view.npc);
+
     const block = view.block;
     const canContinue = block.type === "text" ||
       (block.type === "media" && block.waitForContinue === true) ||
@@ -146,44 +178,27 @@ export class ScenePlayer {
     const isCheck = block.type === "check";
     const isChoice = block.type === "choice";
 
-    updateSceneMarkup(this.root, `
-      <main class="scene-screen">
-        ${renderSceneMedia(view.media)}
-        ${view.npc ? `
-          <section class="scene-screen__identity">
-            ${view.npc.portrait ? `
-              <div class="scene-screen__portrait">
-                <img data-npc-portrait-image src="${escapeHtml(resolveAssetSource(view.npc.portrait))}" alt="${escapeHtml(view.npc.name)}" />
-              </div>
-            ` : `
-              <div class="scene-screen__portrait scene-screen__portrait--fallback" aria-hidden="true">
-                <span>${escapeHtml(view.npc.name.split(/\s+/).map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase())}</span>
-              </div>
-            `}
-            <h1>${escapeHtml(view.npc.name)}</h1>
-          </section>
-        ` : ""}
-        <section class="scene-stage" aria-live="polite">
-${renderSceneBlock(view)}
-        </section>
-        ${view.lastCheckResult ? `<p class="scene-check-feedback" role="status">${escapeHtml(formatCheckFeedback(view.lastCheckResult))}</p>` : ""}
-        ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
-        <footer class="scene-screen__footer">
-          ${canContinue
-            ? `<button type="button" class="scene-continue" data-scene-action="continue">${block.type === "end" ? "Return" : "Continue"} <span aria-hidden="true">→</span></button>`
-            : isCheck
-              ? '<button type="button" class="scene-continue" data-scene-action="check">Resolve check <span aria-hidden="true">→</span></button>'
-              : isChoice
-                ? '<span class="scene-screen__prompt">Choose how to respond.</span>'
-                : '<button type="button" class="scene-continue" data-scene-action="end">Finish scene <span aria-hidden="true">→</span></button>'}
-        </footer>
-      </main>
-    `, this.mediaElement);
-    this.mediaElement = this.root.querySelector(".scene-media > video, .scene-media > img");
+    this.root.querySelector(".scene-stage").innerHTML = renderSceneBlock(view);
+
+    const feedback = this.root.querySelector("[data-scene-feedback-host]");
+    feedback.innerHTML = `
+      ${view.lastCheckResult ? `<p class="scene-check-feedback" role="status">${escapeHtml(formatCheckFeedback(view.lastCheckResult))}</p>` : ""}
+      ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
+    `;
+
+    this.root.querySelector(".scene-screen__footer").innerHTML = `
+      ${canContinue
+        ? `<button type="button" class="scene-continue" data-scene-action="continue">${block.type === "end" ? "Return" : "Continue"} <span aria-hidden="true">→</span></button>`
+        : isCheck
+          ? '<button type="button" class="scene-continue" data-scene-action="check">Resolve check <span aria-hidden="true">→</span></button>'
+          : isChoice
+            ? '<span class="scene-screen__prompt">Choose how to respond.</span>'
+            : '<button type="button" class="scene-continue" data-scene-action="end">Finish scene <span aria-hidden="true">→</span></button>'}
+    `;
+
     if (this.actionPending) this.setActionPending(true);
 
     const releasePendingAction = () => this.setActionPending(false);
-
     const runAction = (button, action) => {
       button?.addEventListener("click", () => {
         if (this.actionPending || button.disabled) return;
@@ -202,26 +217,11 @@ ${renderSceneBlock(view)}
       });
     };
 
-    runAction(
-      this.root.querySelector('[data-scene-action="continue"]'),
-      () => this.onContinue(),
-    );
-    runAction(
-      this.root.querySelector('[data-scene-action="check"]'),
-      () => this.onResolveCheck?.(),
-    );
-    runAction(
-      this.root.querySelector('[data-scene-action="end"]'),
-      () => this.onEnd?.(),
-    );
-    runAction(
-      this.root.querySelector('[data-scene-action="save-load"]'),
-      () => this.onSaveLoad?.(),
-    );
-    runAction(
-      this.root.querySelector('[data-scene-action="pass-time"]'),
-      () => this.onPassTime?.(),
-    );
+    runAction(this.root.querySelector('[data-scene-action="continue"]'), () => this.onContinue());
+    runAction(this.root.querySelector('[data-scene-action="check"]'), () => this.onResolveCheck?.());
+    runAction(this.root.querySelector('[data-scene-action="end"]'), () => this.onEnd?.());
+    runAction(this.root.querySelector('[data-scene-action="save-load"]'), () => this.onSaveLoad?.());
+    runAction(this.root.querySelector('[data-scene-action="pass-time"]'), () => this.onPassTime?.());
     this.root.querySelectorAll("[data-scene-choice]").forEach((button) => {
       runAction(button, () => this.onChoose(button.dataset.sceneChoice));
     });
