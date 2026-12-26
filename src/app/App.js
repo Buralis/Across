@@ -984,7 +984,7 @@ export class App {
                 } else if (type === "check") {
                   block.check = {
                     attributeId: readField("attributeId"),
-                    difficulty: Number(readField("difficulty")),
+                    difficulty: readField("difficulty").trim() === "" ? null : Number(readField("difficulty")),
                     successNext: readDestination(card.querySelector('[data-block-destination="success"]')),
                     failureNext: readDestination(card.querySelector('[data-block-destination="failure"]')),
                   };
@@ -1035,6 +1035,16 @@ export class App {
                 if (flow.invalidByBlock.has(id)) problems.push("Invalid destination");
                 const issues = flow.contentIssues.filter((entry) => entry.blockId === id);
                 if (issues.length) problems.push(issues.length + " content issue" + (issues.length === 1 ? "" : "s"));
+                const issueList = card.querySelector("[data-block-issues]");
+                if (issueList) {
+                  issueList.replaceChildren();
+                  issues.forEach((entry) => {
+                    const item = document.createElement("li");
+                    item.textContent = entry.message;
+                    issueList.append(item);
+                  });
+                  issueList.hidden = issues.length === 0;
+                }
                 status.textContent = problems.length
                   ? problems.join(" · ")
                   : "Reachable · " + incoming + " incoming";
@@ -1064,6 +1074,7 @@ export class App {
                 const newIdInput = card.querySelector('[data-block-field="id"]');
                 if (newIdInput) newIdInput.dataset.previousValue = newIdInput.value;
                 renderBlocks();
+                filterBlocks();
                 card.scrollIntoView({ behavior: "smooth", block: "nearest" });
               } catch (error) {
                 console.error("Unable to add scene block:", error);
