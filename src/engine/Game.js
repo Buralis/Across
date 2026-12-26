@@ -1185,7 +1185,7 @@ export class Game {
       }
 
       const source = snapshot.scene.source;
-      if (source !== null) {
+      if (source != null) {
         if (!isRecord(source) || typeof source.type !== "string") {
           throw new Error("Save data has an invalid active scene source.");
         }
