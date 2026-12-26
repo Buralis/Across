@@ -628,7 +628,7 @@ export class SceneManager {
     this.updateSceneState(completedSession);
 
     const result = {
-      success: true,
+      success: completed,
       completed,
       message,
       sceneId: completedSession.rootSceneId ?? completedSession.sceneId,
