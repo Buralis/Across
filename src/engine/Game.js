@@ -1734,6 +1734,7 @@ export class Game {
     if (npcPresence) {
       npcPresence.knownNpcs = npcPresence.knownNpcs.map((npc) => ({
         ...npc,
+        portrait: this.npcPortraitManager.getCardPortrait(npc.id),
         scenes: this.getAvailableScenesForNpc(npc.id),
       }));
       npcPresence.unknownPresenceSlots =

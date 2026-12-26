@@ -1569,3 +1569,11 @@
   margin-right: 0;
   margin-left: 0;
 }
+
+/* NPC portraits shared by presence cards and scene identity. */
+.scene-screen__identity { display: flex; align-items: center; gap: 1rem; min-height: 88px; }
+.scene-screen__identity h1 { margin: 0; color: var(--life-ink); font-size: clamp(1.25rem, 2vw, 1.8rem); }
+.scene-screen__portrait { display: grid; flex: 0 0 76px; width: 76px; height: 88px; overflow: hidden; place-items: center; border: 1px solid var(--life-line); border-radius: 10px; background: radial-gradient(ellipse at 50% 30%, rgb(211 166 111 / 22%), transparent 58%), linear-gradient(155deg, #253b47, #17232e); }
+.scene-screen__portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scene-screen__portrait--fallback span { color: rgb(232 203 169 / 90%); font-family: Georgia, serif; font-size: 1.65rem; }
+.person-activity-card .visual-card__media img { object-position: center 25%; }

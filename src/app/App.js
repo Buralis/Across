@@ -2442,25 +2442,30 @@ export class App {
 
   bindPortraitFallbacks() {
     this.root.querySelectorAll("[data-portrait-image]").forEach((image) => {
-      image.addEventListener(
-        "error",
-        () => {
-          image.remove();
-
-          const portrait = this.root.querySelector(".player-portrait");
-
-          if (
-            portrait &&
-            !portrait.querySelector("[data-portrait-image]")
-          ) {
-            portrait.classList.replace("has-image", "is-fallback");
-          }
-        },
-        { once: true },
-      );
+      image.addEventListener("error", () => {
+        image.remove();
+        const portrait = this.root.querySelector(".player-portrait");
+        if (portrait && !portrait.querySelector("[data-portrait-image]")) portrait.classList.replace("has-image", "is-fallback");
+      }, { once: true });
+    });
+    this.root.querySelectorAll("[data-npc-portrait-image], .person-activity-card .visual-card__media img").forEach((image) => {
+      image.addEventListener("error", () => {
+        const container = image.closest(".scene-screen__portrait, .visual-card__media");
+        image.remove();
+        if (!container) return;
+        const fallback = document.createElement("span");
+        if (container.classList.contains("scene-screen__portrait")) {
+          container.classList.add("scene-screen__portrait--fallback");
+          const name = this.root.querySelector(".scene-screen__identity h1")?.textContent ?? "";
+          fallback.textContent = name.split(/\s+/).map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase();
+        } else {
+          fallback.className = "visual-card__fallback";
+          fallback.textContent = "?";
+        }
+        container.append(fallback);
+      }, { once: true });
     });
   }
-
   renderSceneScreen() {
     const view = this.game.getSceneView();
     if (!view.active) {
