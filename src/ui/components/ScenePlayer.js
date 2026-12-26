@@ -74,9 +74,7 @@ function formatCheckFeedback(result) {
   return `D100: ${String(result.roll).padStart(2, "0")} · Target ${result.target} · ${outcome}.`;
 }
 
-function updateSceneMarkup(root, markup) {
-  const previousMedia = root.querySelector(".scene-media > video, .scene-media > img");
-  const previousSource = previousMedia?.getAttribute("src");
+function updateSceneMarkup(root, markup, previousMedia) {
   const previousTag = previousMedia?.tagName;
 
   root.innerHTML = markup;
@@ -103,6 +101,7 @@ export class ScenePlayer {
   }) {
     if (!root) throw new Error("ScenePlayer requires a root element.");
     this.root = root;
+    this.mediaElement = null;
     this.onContinue = onContinue;
     this.onChoose = onChoose;
     this.onResolveCheck = onResolveCheck;
@@ -147,6 +146,8 @@ ${renderSceneBlock(view)}
         </footer>
       </main>
     `);
+    `, this.mediaElement);
+    this.mediaElement = this.root.querySelector(".scene-media > video, .scene-media > img");
 
     this.root.querySelector('[data-scene-action="continue"]')
       ?.addEventListener("click", () => this.onContinue());
