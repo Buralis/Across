@@ -453,14 +453,43 @@ export class App {
         if (editable && (this.selectedPackItemId !== null || this.packEditorMode === "create")) {
           const definition = collection.find((entry) => entry.id === this.selectedPackItemId)?.definition ?? null;
           this.root.innerHTML = isNpc ? renderNpcEditor(pack, definition) : isLocation ? renderLocationEditor(pack, definition) : isScene ? renderSceneEditor(pack, definition) : isActivity ? renderActivityEditor(pack, definition, contentType) : renderQuestEditor(pack, definition);
+          const editorForm = this.root.querySelector(".content-item-editor");
+          let editorDirty = false;
+          const markEditorDirty = () => {
+            if (editorDirty) return;
+            editorDirty = true;
+            const submit = editorForm.querySelector('[type="submit"]');
+            if (submit) submit.textContent = "Save changes *";
+            const message = editorForm.querySelector('[data-role="editor-message"]');
+            if (message) {
+              message.hidden = false;
+              message.className = "content-pack-message";
+              message.textContent = "You have unsaved changes.";
+            }
+          };
+          editorForm.addEventListener("input", (event) => {
+            if (event.target.matches('[type="submit"], [type="button"]')) return;
+            markEditorDirty();
+          });
+          editorForm.addEventListener("change", (event) => {
+            if (event.target.matches('[type="submit"], [type="button"]')) return;
+            markEditorDirty();
+          });
+          editorForm.addEventListener("click", (event) => {
+            const control = event.target.closest("button");
+            if (control && control.type !== "submit" && !control.matches('[data-action="editor-cancel"], [data-action="editor-back"]')) {
+              markEditorDirty();
+            }
+          });
           const backToList = () => {
+            if (editorDirty && !globalThis.confirm("Discard your unsaved changes and leave this editor?")) return;
             this.selectedPackItemId = null;
             this.packEditorMode = null;
             this.renderContentPacksScreen();
           };
           this.root.querySelector('[data-action="editor-back"]').addEventListener("click", backToList);
           this.root.querySelector('[data-action="editor-cancel"]').addEventListener("click", backToList);
-          this.root.querySelector(".content-item-editor").addEventListener("change", (event) => {
+          editorForm.addEventListener("change", (event) => {
             const categorySelect = event.target.closest("[data-condition-root]");
             const propertySelect = event.target.closest("[data-condition-path]");
             if (!categorySelect && !propertySelect) return;
@@ -1680,6 +1709,7 @@ export class App {
               const referenceType = isNpc ? "npc" : isScene ? "scene" : isActivity ? this.selectedPackContentType : isQuest ? "quest" : "location";
               validateEditorReferences(definition, pack, referenceType);
               await this.game.savePackContent(this.selectedPackId, isActivity ? this.selectedPackContentType : contentType, definition);
+              editorDirty = false;
               this.packEditorMode = null;
               this.selectedPackItemId = null;
               this.notify((isNpc ? "Character" : isLocation ? "Location" : isScene ? "Scene" : isActivity ? "Activity" : "Quest") + (pack.isBaseGame ? " override saved." : " saved. Pack changes are now loaded."), "success");
