@@ -17,37 +17,10 @@ import { PortraitManager } from "../systems/PortraitManager.js";
 import { NpcPortraitManager } from "../systems/NpcPortraitManager.js";
 import { PackManager } from "../systems/PackManager.js";
 import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
+import { isValidSceneCheckResult, isValidSceneCheck } from "../systems/SceneCheckResult.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function isValidSceneCheckResult(result) {
-  if (!isRecord(result)) return false;
-  const validOutcomes = ["success", "failure", "critical_success", "critical_failure"];
-  return (
-    typeof result.success === "boolean" &&
-    Number.isInteger(result.roll) &&
-    result.roll >= 1 &&
-    result.roll <= 100 &&
-    Number.isFinite(result.target) &&
-    result.target >= 1 &&
-    result.target <= 100 &&
-    validOutcomes.includes(result.outcome) &&
-    result.success === (result.roll <= result.target) &&
-    result.success === ["success", "critical_success"].includes(result.outcome)
-  );
-}
-
-function isValidSceneCheck(check) {
-  return (
-    isRecord(check) &&
-    typeof check.sceneId === "string" &&
-    check.sceneId.length > 0 &&
-    typeof check.blockId === "string" &&
-    check.blockId.length > 0 &&
-    isValidSceneCheckResult(check.result)
-  );
 }
 
 function validateNumericRecord(value, label) {

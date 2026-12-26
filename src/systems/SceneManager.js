@@ -1,5 +1,6 @@
 import { ConditionEvaluator } from "./ConditionEvaluator.js";
 import { analyzeSceneFlow } from "./SceneFlowAnalyzer.js";
+import { isValidSceneCheckResult } from "./SceneCheckResult.js";
 
 const MAX_AUTOMATIC_TRANSITIONS = 100;
 const MAX_SCENE_STEPS = 1000;
@@ -295,26 +296,7 @@ export class SceneManager {
         message: error.message || "The scene check could not be resolved.",
       };
     }
-    const validOutcomes = new Set([
-      "success",
-      "failure",
-      "critical_success",
-      "critical_failure",
-    ]);
-    if (
-      !checkResult ||
-      typeof checkResult !== "object" ||
-      typeof checkResult.success !== "boolean" ||
-      !Number.isInteger(checkResult.roll) ||
-      checkResult.roll < 1 ||
-      checkResult.roll > 100 ||
-      !Number.isFinite(checkResult.target) ||
-      checkResult.target < 1 ||
-      checkResult.target > 100 ||
-      !validOutcomes.has(checkResult.outcome) ||
-      checkResult.success !== (checkResult.roll <= checkResult.target) ||
-      checkResult.success !== ["success", "critical_success"].includes(checkResult.outcome)
-    ) {
+    if (!isValidSceneCheckResult(checkResult)) {
       return {
         success: false,
         message: "The scene check returned an invalid result.",
