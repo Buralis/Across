@@ -246,7 +246,7 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
   if (startBlockId && !ids.has(startBlockId)) {
     startBlockIssues.push({
       blockId: startBlockId,
-      message: 'Scene "' + sceneId + '" has an invalid configured start block "' + startBlockId + '"\.',
+      message: 'Scene "' + sceneId + '" has an invalid configured start block "' + startBlockId + '".',
     });
   }
   const reachable = new Set();
