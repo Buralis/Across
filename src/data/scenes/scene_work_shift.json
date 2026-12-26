@@ -48,14 +48,6 @@
       "speaker": "Narration",
       "content": "You settle behind your desk and begin reviewing the reports. Most are routine, but a few details deserve a closer look. At least the shift is starting quietly.",
       "next": {
-        "blockId": "work_arrival_hide_media"
-      }
-    },
-    {
-      "id": "work_arrival_hide_media",
-      "type": "media",
-      "action": "hide",
-      "next": {
         "blockId": "work_shift_end"
       }
     },
