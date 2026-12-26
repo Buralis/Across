@@ -467,7 +467,10 @@ export class SceneManager {
     const { targetSceneId, targetBlockId } = validation;
     const stepCount = session.stepCount + 1;
     if (stepCount > MAX_SCENE_STEPS) {
-      return this.complete(false, "Scene navigation stopped after reaching its safety limit.");
+      return {
+        success: false,
+        message: "Scene navigation stopped after reaching its safety limit.",
+      };
     }
 
     const visitedSceneIds = [...new Set([

@@ -7,7 +7,8 @@ function createManager(scenes) {
     time: { day: 1, periodIndex: 0 },
     scene: { active: false, history: [], choices: [] },
   };
-  const events = { emit() {} };
+  const emittedEvents = [];
+  const events = { emit(type, payload) { emittedEvents.push({ type, payload }); } };
   const manager = new SceneManager({
     contentRegistry: { getCollection: () => scenes },
     getGameState: () => state,
@@ -16,7 +17,7 @@ function createManager(scenes) {
     resolveCheck: () => ({ success: true }),
     events,
   });
-  return { manager, getState: () => state };
+  return { manager, getState: () => state, emittedEvents };
 }
 
 test("refuses to start a scene without blocks", () => {
@@ -565,4 +566,25 @@ test("rejects initial scene variables with empty keys", () => {
 
   assert.equal(result.success, false);
   assert.equal(getState().scene.active, false);
+});
+test("records a scene only once when navigation reaches its cumulative step limit", () => {
+  const { manager, getState, emittedEvents } = createManager([{
+    id: "limited_scene",
+    blocks: [
+      { id: "first", type: "text", content: "First" },
+      { id: "second", type: "text", content: "Second" },
+    ],
+  }]);
+
+  manager.start("limited_scene");
+  manager.updateSceneState({ ...getState().scene, stepCount: 1000 });
+
+  const result = manager.continue();
+
+  assert.equal(result.success, false);
+  assert.equal(result.completed, false);
+  assert.match(result.message, /safety limit/i);
+  assert.equal(getState().scene.history.length, 1);
+  assert.equal(getState().scene.active, false);
+  assert.equal(emittedEvents.filter((event) => event.type === "scene:completed").length, 1);
 });
