@@ -85,6 +85,23 @@ test("NPC presence definitions load with validated location-specific data", asyn
   assert.match(invalidLocation.errors[0].message, /invalid presence/);
 });
 
+
+test("NPC portrait images embedded by the editor remain valid and render in both views", async () => {
+  const game = await createStartedGame();
+  const npc = structuredClone(game.content.getCollection("npcs")[0]);
+  const portrait = "data:image/png;base64,iVBORw0KGgo=";
+  npc.portraits = { card: portrait };
+
+  const validation = game.content.validateNpcDefinitions([npc]);
+  assert.equal(validation.definitions.length, 1);
+  assert.equal(validation.definitions[0].portraits.card, portrait);
+
+  const { resolveAssetSource } = await import("../src/ui/components/resolveAssetSource.js");
+  assert.equal(resolveAssetSource(portrait), portrait);
+  assert.equal(resolveAssetSource("assets/characters/example/portrait.png"), "/assets/characters/example/portrait.png");
+  assert.equal(resolveAssetSource(""), "");
+});
+
 test("presence probability composes base, time, weekday, personality, relationship, and conditions", async () => {
   const game = await createStartedGame();
   const definition = game.npcManager.getDefinition("npc_emil_reyes");

@@ -1,4 +1,5 @@
 import { escapeHtml } from "./escapeHtml.js";
+import { resolveAssetSource } from "./resolveAssetSource.js";
 import { renderSceneMedia } from "./renderSceneMedia.js";
 
 function renderSceneBlock(view) {
@@ -152,7 +153,7 @@ export class ScenePlayer {
           <section class="scene-screen__identity">
             ${view.npc.portrait ? `
               <div class="scene-screen__portrait">
-                <img data-npc-portrait-image src="/${escapeHtml(view.npc.portrait)}" alt="${escapeHtml(view.npc.name)}" />
+                <img data-npc-portrait-image src="${escapeHtml(resolveAssetSource(view.npc.portrait))}" alt="${escapeHtml(view.npc.name)}" />
               </div>
             ` : `
               <div class="scene-screen__portrait scene-screen__portrait--fallback" aria-hidden="true">

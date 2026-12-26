@@ -1,4 +1,5 @@
 import { escapeHtml } from "../components/escapeHtml.js";
+import { resolveAssetSource } from "../components/resolveAssetSource.js";
 
 const ATTRIBUTES = [
   ["strength", "Strength"],
@@ -55,7 +56,7 @@ function renderVisualCard({
       <div class="visual-card__media">
         ${
           image
-            ? `<img src="/${escapeHtml(image)}" alt="" />`
+            ? `<img src="${escapeHtml(resolveAssetSource(image))}" alt="" />`
             : `<span class="visual-card__fallback">${escapeHtml(fallback)}</span>`
         }
       </div>

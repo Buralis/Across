@@ -1407,10 +1407,15 @@ export class ContentRegistry {
         (!isRecord(definition.portraits) ||
           (definition.portraits.card !== undefined &&
             (typeof definition.portraits.card !== "string" ||
-              !definition.portraits.card.startsWith("assets/characters/") ||
-              definition.portraits.card.includes("..") ||
-              definition.portraits.card.includes("\\") ||
-              !/\.(png|jpe?g|webp)$/i.test(definition.portraits.card))) ||
+              !(
+                /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(definition.portraits.card) &&
+                definition.portraits.card.length <= 11 * 1024 * 1024
+              ) && !(
+                definition.portraits.card.startsWith("assets/characters/") &&
+                !definition.portraits.card.includes("..") &&
+                !definition.portraits.card.includes("\\") &&
+                /\.(png|jpe?g|webp)$/i.test(definition.portraits.card)
+              ))) ||
           Object.keys(definition.portraits).some((key) => key !== "card")))
     ) {
       throw new Error(`NPC "${definition.id}" has invalid availability, tags, portrait, or visibility.`);
