@@ -19,6 +19,7 @@ import { PackManager } from "../systems/PackManager.js";
 import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
 import { isValidSceneCheckResult, isValidSceneCheck } from "../systems/SceneCheckResult.js";
 import { isValidSceneVariables } from "../systems/SceneVariables.js";
+import { isValidSceneHistoryEntry } from "../systems/SceneHistory.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -1238,16 +1239,7 @@ export class Game {
             (!snapshot.scene.visitedSceneIds.includes(snapshot.scene.sceneId) ||
               (snapshot.scene.rootSceneId &&
                 !snapshot.scene.visitedSceneIds.includes(snapshot.scene.rootSceneId)))))) ||
-      snapshot.scene.history.some((entry) =>
-        !isRecord(entry) ||
-        (entry.visitedSceneIds !== undefined &&
-          (!Array.isArray(entry.visitedSceneIds) ||
-            entry.visitedSceneIds.some((sceneId) => typeof sceneId !== "string" || !sceneId) ||
-            new Set(entry.visitedSceneIds).size !== entry.visitedSceneIds.length)) ||
-        (entry.checks !== undefined &&
-          (!Array.isArray(entry.checks) || entry.checks.some((check) => !isValidSceneCheck(check)))) ||
-        (entry.variables !== undefined && !isValidSceneVariables(entry.variables))
-      )
+      snapshot.scene.history.some((entry) => !isValidSceneHistoryEntry(entry))
     ) {
       throw new Error("Save data has invalid scene progress.");
     }
