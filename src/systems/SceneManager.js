@@ -183,10 +183,34 @@ export class SceneManager {
   }
 
   applySceneEffects(effects = [], defaultSource) {
+    if (!Array.isArray(effects) || effects.length === 0) {
+      return {
+        success: false,
+        message: "Scene effects must be provided as a non-empty array.",
+        notifications: [],
+      };
+    }
+
     const sceneVariableEffects = [];
     const gameEffects = [];
 
-    for (const effect of effects) {
+    for (const [index, effect] of effects.entries()) {
+      if (!effect || typeof effect !== "object" || Array.isArray(effect) || typeof effect.type !== "string") {
+        return {
+          success: false,
+          message: "Scene effect " + (index + 1) + " is malformed.",
+          notifications: [],
+        };
+      }
+      if (effect.type === "sceneVariable" || effect.type === "scene_variable") {
+        if (typeof effect.key !== "string" || !effect.key.trim() || !Object.hasOwn(effect, "value")) {
+          return {
+            success: false,
+            message: "Scene variable effects need a non-empty key and a value.",
+            notifications: [],
+          };
+        }
+      }
       if (effect.type === "sceneVariable" || effect.type === "scene_variable") {
         sceneVariableEffects.push(effect);
       } else {

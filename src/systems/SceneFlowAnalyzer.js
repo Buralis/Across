@@ -63,6 +63,9 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     if (block.type === "text") {
       if (typeof block.content !== "string" || !block.content.trim()) issue(block, "Text block has no content.");
     } else if (block.type === "media") {
+      if (block.action !== undefined && !["show", "hide"].includes(block.action)) {
+        issue(block, 'Unsupported media action "' + String(block.action) + '".');
+      }
       if (block.action !== "hide") {
         if (typeof block.src !== "string" || !block.src.trim()) {
           issue(block, "Media block has no asset path.");
@@ -101,7 +104,21 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     } else if (block.type === "jump") {
       if (!block.destination) issue(block, "Jump destination is missing.");
     } else if (block.type === "effect") {
-      if (!Array.isArray(block.effects) || block.effects.length === 0) issue(block, "Effect block has no effects.");
+      if (!Array.isArray(block.effects) || block.effects.length === 0) {
+        issue(block, "Effect block has no effects.");
+      } else {
+        for (const [effectIndex, effect] of block.effects.entries()) {
+          if (!effect || typeof effect !== "object" || Array.isArray(effect) || typeof effect.type !== "string" || !effect.type) {
+            issue(block, "Effect " + (effectIndex + 1) + " must be a valid effect object with a type.");
+            continue;
+          }
+          if (["sceneVariable", "scene_variable"].includes(effect.type)) {
+            if (typeof effect.key !== "string" || !effect.key.trim() || !Object.hasOwn(effect, "value")) {
+              issue(block, "Scene variable effects need a non-empty key and a value.");
+            }
+          }
+        }
+      }
     } else if (block.type !== "end") {
       issue(block, 'Unsupported block type "' + String(block.type ?? "") + '".');
     }

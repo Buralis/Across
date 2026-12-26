@@ -164,3 +164,36 @@ test("returns a controlled error when a runtime condition evaluator rejects a co
   assert.match(result.message, /invalid path or operator/);
   assert.equal(getState().scene.active, false);
 });
+
+
+test("rejects malformed scene variable effects before applying any game effects", () => {
+  let appliedEffects = 0;
+  const { manager } = createManager([
+    { id: "scene", blocks: [{ id: "start", type: "text", content: "Hello" }] },
+  ]);
+  manager.applyEffects = () => {
+    appliedEffects += 1;
+    return { success: true, notifications: [] };
+  };
+  manager.start("scene");
+
+  const result = manager.applySceneEffects([
+    { type: "money", target: "money", value: 5 },
+    { type: "sceneVariable", key: "", value: true },
+  ]);
+
+  assert.equal(result.success, false);
+  assert.equal(appliedEffects, 0);
+  assert.match(result.message, /non-empty key and a value/);
+});
+
+test("rejects malformed effect entries without throwing", () => {
+  const { manager } = createManager([
+    { id: "scene", blocks: [{ id: "start", type: "text", content: "Hello" }] },
+  ]);
+  manager.start("scene");
+
+  const result = manager.applySceneEffects([null]);
+  assert.equal(result.success, false);
+  assert.match(result.message, /Scene effect 1 is malformed/);
+});

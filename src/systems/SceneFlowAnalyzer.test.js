@@ -205,3 +205,30 @@ test("validates numeric comparison values and story flag paths", () => {
   assert.match(result.contentIssues[0].message, /requires a numeric value/);
   assert.match(result.contentIssues[1].message, /single story flag path/);
 });
+
+
+test("validates media options and rejects unsupported media actions", () => {
+  const result = analyzeSceneFlow([
+    { id: "bad_action", type: "media", action: "replace", mediaType: "image", src: "assets/scenes/a.png" },
+    { id: "bad_image_options", type: "media", mediaType: "image", src: "assets/scenes/b.png", controls: true },
+    { id: "bad_wait", type: "media", mediaType: "video", src: "assets/scenes/c.mp4", waitForContinue: "yes" },
+  ], "bad_action", "scene_a");
+
+  assert.equal(result.contentIssues.length, 3);
+  assert.match(result.contentIssues[0].message, /Unsupported media action/);
+  assert.match(result.contentIssues[1].message, /cannot define video controls/);
+  assert.match(result.contentIssues[2].message, /waitForContinue must be a boolean/);
+});
+
+test("validates individual effect entries and scene variable definitions", () => {
+  const result = analyzeSceneFlow([
+    { id: "bad_effects", type: "effect", effects: [null, { target: "money" }] },
+    { id: "bad_variable", type: "effect", effects: [{ type: "sceneVariable", key: " ", value: 1 }] },
+    { id: "valid", type: "effect", effects: [{ type: "scene_variable", key: "met_npc", value: true }] },
+  ], "bad_effects", "scene_a");
+
+  assert.equal(result.contentIssues.length, 3);
+  assert.match(result.contentIssues[0].message, /Effect 1 must be/);
+  assert.match(result.contentIssues[1].message, /Effect 2 must be/);
+  assert.match(result.contentIssues[2].message, /Scene variable effects need/);
+});
