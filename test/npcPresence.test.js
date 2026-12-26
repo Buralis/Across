@@ -86,7 +86,7 @@ test("NPC presence definitions load with validated location-specific data", asyn
 });
 
 
-test("NPC portrait images embedded by the editor remain valid and render in both views", async () => {
+test("NPC portrait images embedded by the editor remain valid and resolve as image sources", async () => {
   const game = await createStartedGame();
   const npc = structuredClone(game.content.getCollection("npcs")[0]);
   const portrait = "data:image/png;base64,iVBORw0KGgo=";
@@ -95,6 +95,24 @@ test("NPC portrait images embedded by the editor remain valid and render in both
   const validation = game.content.validateNpcDefinitions([npc]);
   assert.equal(validation.definitions.length, 1);
   assert.equal(validation.definitions[0].portraits.card, portrait);
+  const html = renderGameScreen(game.getSnapshot(), "activities", {
+    selectedActivity: { name: "At home" },
+    subActivities: [],
+    npcPresence: {
+      knownNpcs: [{
+        id: npc.id,
+        firstName: npc.firstName,
+        lastName: npc.lastName,
+        occupation: npc.occupation,
+        interactionAvailability: "unavailable",
+        scenes: [],
+        portrait,
+      }],
+      unknownPresenceSlots: [],
+    },
+    locations: [],
+  });
+  assert.ok(html.includes('src="' + portrait + '"'));
 
   const { resolveAssetSource } = await import("../src/ui/components/resolveAssetSource.js");
   assert.equal(resolveAssetSource(portrait), portrait);
