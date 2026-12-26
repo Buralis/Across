@@ -945,6 +945,7 @@ export class App {
             const blockTemplates = {
               text: { id: "text_new", type: "text", speaker: "narrator", content: "" },
               media: { id: "media_new", type: "media", mediaType: "image", src: "" },
+              media_hide: { id: "media_hide_new", type: "media", action: "hide" },
               choice: { id: "choice_new", type: "choice", choices: [{ id: "response_1", text: "" }] },
               condition: { id: "condition_new", type: "condition", condition: {}, trueNext: null, falseNext: null },
               check: { id: "check_new", type: "check", check: {}, successNext: null, failureNext: null },
