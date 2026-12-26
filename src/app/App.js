@@ -1187,6 +1187,7 @@ export class App {
               } else return;
               renderBlocks();
             });
+            renderBlocks();
           }
           if (this.packEditorMode === "edit") {
             const actions = this.root.querySelector(".content-item-editor__actions");
