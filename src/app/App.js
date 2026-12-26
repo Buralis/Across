@@ -1387,7 +1387,7 @@ export class App {
             });
             blockContainer.addEventListener("change", (event) => {
               if (
-                event.target.matches("[data-block-destination], [data-choice-destination], [data-block-extra], [data-block-field]") &&
+                event.target.matches("[data-block-destination], [data-choice-destination], [data-block-sequential-next], [data-block-extra], [data-block-field]") &&
                 !event.target.matches('[data-block-field="id"]')
               ) renderBlocks();
             });
