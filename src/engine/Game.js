@@ -1183,6 +1183,45 @@ export class Game {
       ) {
         throw new Error("Save data points to an invalid active scene block.");
       }
+
+      const source = snapshot.scene.source;
+      if (source !== null) {
+        if (!isRecord(source) || typeof source.type !== "string") {
+          throw new Error("Save data has an invalid active scene source.");
+        }
+        if (
+          source.type === "npc" &&
+          (typeof source.npcId !== "string" ||
+            !this.content.getCollection("npcs").some((npc) => npc.id === source.npcId))
+        ) {
+          throw new Error("The active scene references an unknown NPC.");
+        }
+        if (source.type === "activity") {
+          const mainActivity = this.activityManager.getMainActivityById(source.mainActivityId);
+          const subActivity = this.activityManager.getSubActivityById(source.subActivityId);
+          if (
+            !mainActivity ||
+            !subActivity ||
+            !mainActivity.subActivityIds.includes(subActivity.id)
+          ) {
+            throw new Error("The active scene references an invalid activity or sub-activity.");
+          }
+        }
+        if (source.type === "quest") {
+          const quest = this.questManager?.getDefinitions().find(
+            (entry) => entry.id === source.questId,
+          );
+          if (
+            !quest ||
+            !quest.stages.some((stage) => stage.id === source.stageId)
+          ) {
+            throw new Error("The active scene references an invalid quest stage.");
+          }
+        }
+        if (!["npc", "activity", "quest"].includes(source.type)) {
+          throw new Error(`Save data has an unsupported scene source type "${source.type}".`);
+        }
+      }
     }
 
     if (
