@@ -115,7 +115,7 @@ export class SaveManager {
         };
       }
 
-      return await this.writeSave(slotId);
+      return await this.writeSaveUnlocked(slotId);
     } catch (error) {
       return { success: false, message: error.message };
     }
@@ -142,14 +142,14 @@ export class SaveManager {
       }
 
       const existing = this.serializer.deserialize(serialized, slotId);
-      return await this.writeSave(slotId, existing.createdAt);
+      return await this.writeSaveUnlocked(slotId, existing.createdAt);
     } catch (error) {
       return { success: false, message: error.message };
     }
     });
   }
 
-  async writeSave(slotId, createdAt = null) {
+  async writeSaveUnlocked(slotId, createdAt = null) {
     if (!isValidSlotId(slotId)) {
       return { success: false, message: "That save slot ID is invalid." };
     }
@@ -202,29 +202,30 @@ export class SaveManager {
   }
 
   async saveAutosave() {
+    if (!this.autosaveEnabled) {
+      return {
+        success: false,
+        skipped: true,
+        message: "Autosave is disabled.",
+      };
+    }
+
     try {
-      if (!this.autosaveEnabled) {
-        return {
-          success: false,
-          skipped: true,
-          message: "Autosave is disabled.",
-        };
-      }
-
-      const state = this.getGameState();
-
-      if (!state.player || state.scene.active) {
-        return {
-          success: false,
-          skipped: true,
-          message: "Autosave skipped at an unsafe transition.",
-        };
-      }
-
-      const slotId = getAutosaveSlotId(state.time);
       return await this.withStorageLock(async () => {
-        const existing = await this.storage.read(slotId);
+        // Read the state only after entering the queue so the slot date and
+        // serialized snapshot always describe the same game moment.
+        const state = this.getGameState();
 
+        if (!state.player || state.scene.active) {
+          return {
+            success: false,
+            skipped: true,
+            message: "Autosave skipped at an unsafe transition.",
+          };
+        }
+
+        const slotId = getAutosaveSlotId(state.time);
+        const existing = await this.storage.read(slotId);
         let createdAt = null;
 
         if (existing !== null) {
@@ -235,7 +236,7 @@ export class SaveManager {
           }
         }
 
-        const result = await this.writeSave(slotId, createdAt);
+        const result = await this.writeSaveUnlocked(slotId, createdAt);
 
         if (result.success) {
           await this.pruneAutosavesUnlocked();
