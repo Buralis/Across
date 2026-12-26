@@ -1,5 +1,6 @@
 
 import { escapeHtml } from "./escapeHtml.js";
+import { resolveAssetSource } from "./resolveAssetSource.js";
 
 export function renderSceneMedia(media) {
   if (!media?.src || !["image", "video"].includes(media.type)) {
@@ -10,7 +11,7 @@ export function renderSceneMedia(media) {
     return `
       <div class="scene-media scene-media--hero">
         <video
-          src="/${escapeHtml(media.src)}"
+          src="${escapeHtml(resolveAssetSource(media.src))}"
           ${media.controls === false ? "" : "controls"}
           ${media.autoplay ? "autoplay" : ""}
           playsinline
@@ -23,7 +24,7 @@ export function renderSceneMedia(media) {
   return `
     <figure class="scene-media scene-media--hero">
       <img
-        src="/${escapeHtml(media.src)}"
+        src="${escapeHtml(resolveAssetSource(media.src))}"
         alt="${escapeHtml(media.alt ?? "")}"
         loading="eager"
       />

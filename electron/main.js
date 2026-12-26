@@ -213,9 +213,9 @@ async function savePackManifest(packDirectory, manifest) {
   return manifest;
 }
 
-async function selectNpcPortraitImage() {
+async function selectContentImage() {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: "Choose a character portrait",
+    title: "Choose an image",
     properties: ["openFile"],
     filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }],
   });
@@ -224,7 +224,7 @@ async function selectNpcPortraitImage() {
   const mimeType = ({ ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" })[extname(filePath).toLowerCase()];
   if (!mimeType) throw new Error("Choose a PNG, JPG or WEBP image.");
   const image = await readFile(filePath);
-  if (!image.length || image.length > 8 * 1024 * 1024) throw new Error("Portrait images must be smaller than 8 MB.");
+  if (!image.length || image.length > 8 * 1024 * 1024) throw new Error("Images must be smaller than 8 MB.");
   const isPng = image.length >= 8 && image.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
   const isJpeg = image.length >= 3 && image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff;
   const isWebp = image.length >= 12 && image.toString("ascii", 0, 4) === "RIFF" && image.toString("ascii", 8, 12) === "WEBP";
@@ -687,7 +687,8 @@ ipcMain.handle("packs:save-manifest", async (_event, packDirectory, manifest) =>
 ipcMain.handle("packs:save-content", async (_event, packDirectory, contentType, definition) =>
   savePackContent(packDirectory, contentType, definition)
 );
-ipcMain.handle("packs:select-npc-portrait", async () => selectNpcPortraitImage());
+ipcMain.handle("packs:select-content-image", async () => selectContentImage());
+ipcMain.handle("packs:select-npc-portrait", async () => selectContentImage());
 ipcMain.handle("packs:delete-content", async (_event, packDirectory, contentType, contentId) =>
   deletePackContent(packDirectory, contentType, contentId)
 );

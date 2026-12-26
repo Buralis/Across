@@ -21,6 +21,10 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function isEmbeddedImageDataUrl(value) {
+  return typeof value === "string" && value.length <= 11 * 1024 * 1024 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+}
+
 function applyBaseOverrides(definitions, overrides, contentType) {
   const entries = new Map((overrides?.[contentType] ?? []).map((entry) => [entry.id, entry]));
   return definitions.map((definition) => {
@@ -154,8 +158,8 @@ export class ContentRegistry {
           } else {
             if (
               !["image", "video"].includes(block.mediaType) ||
-              !this.isLocalSceneAssetPath(block.src) ||
-              (block.mediaType === "image" && !/\.(svg|png|jpe?g|webp)$/i.test(block.src)) ||
+              !(block.mediaType === "image" && isEmbeddedImageDataUrl(block.src)) && !this.isLocalSceneAssetPath(block.src) ||
+              (block.mediaType === "image" && !isEmbeddedImageDataUrl(block.src) && !/\.(svg|png|jpe?g|webp)$/i.test(block.src)) ||
               (block.mediaType === "video" && !/\.(mp4|webm)$/i.test(block.src))
             ) {
               throw new Error(
@@ -1653,7 +1657,7 @@ export class ContentRegistry {
       if (
         definition.image !== undefined &&
         (typeof definition.image !== "string" ||
-          !definition.image.startsWith("assets/activities/") ||
+          (!isEmbeddedImageDataUrl(definition.image) && !definition.image.startsWith("assets/activities/")) ||
           definition.image.includes("..") ||
           definition.image.includes("\\") ||
           !/\.(svg|png|jpe?g|webp)$/i.test(definition.image))

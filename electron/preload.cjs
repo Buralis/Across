@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld(
         ipcRenderer.invoke("packs:save-manifest", packDirectory, manifest),
       saveContent: (packDirectory, contentType, definition) =>
         ipcRenderer.invoke("packs:save-content", packDirectory, contentType, definition),
+      selectContentImage: () => ipcRenderer.invoke("packs:select-content-image"),
       selectNpcPortrait: () => ipcRenderer.invoke("packs:select-npc-portrait"),
       deleteContent: (packDirectory, contentType, contentId) =>
         ipcRenderer.invoke("packs:delete-content", packDirectory, contentType, contentId),
