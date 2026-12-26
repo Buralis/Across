@@ -304,4 +304,7 @@ test("work shift paperwork branch skips the briefing and rejoins at the shift en
   manager.continue();
   assert.equal(getState().scene.blockId, "shift_end");
   assert.equal(manager.getView().block.content, "The rest of the shift.");
+  manager.continue();
+  assert.equal(getState().scene.active, false);
+  assert.equal(getState().scene.completed, true);
 });

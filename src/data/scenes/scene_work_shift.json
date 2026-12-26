@@ -69,7 +69,8 @@
       "id": "work_shift_end",
       "type": "text",
       "speaker": "Narration",
-      "content": "You settle into your duties. There's plenty to do, and the rest of the shift is waiting for you."
+      "content": "You settle into your duties. There's plenty to do, and the rest of the shift is waiting for you.",
+      "next": null
     },
     {
       "id": "work_start_paperwork_effect",
