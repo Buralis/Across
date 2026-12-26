@@ -75,6 +75,7 @@ function formatCheckFeedback(result) {
 }
 
 function updateSceneMarkup(root, markup, previousMedia) {
+  const previousSource = previousMedia?.getAttribute("src");
   const previousTag = previousMedia?.tagName;
 
   root.innerHTML = markup;
@@ -145,7 +146,6 @@ ${renderSceneBlock(view)}
                 : '<button type="button" class="scene-continue" data-scene-action="end">Finish scene <span aria-hidden="true">→</span></button>'}
         </footer>
       </main>
-    `);
     `, this.mediaElement);
     this.mediaElement = this.root.querySelector(".scene-media > video, .scene-media > img");
 
