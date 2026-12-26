@@ -175,7 +175,7 @@ export function renderNpcPresenceEntry(locationId = "", config = {}, pack = {}) 
 
 function renderNpcPortraitEditor(portraits = {}) {
   const card = typeof portraits === "string" ? portraits : portraits?.card ?? "";
-  const preview = card.startsWith("data:image/") ? card : card ? "/" + card.replace(/^\\/+/, "") : "";
+  const preview = card.startsWith("data:image/") ? card : card ? "/" + card : "";
   return '<section class="scene-block-list npc-portrait-editor" data-npc-portrait-editor>' +
     '<div class="scene-block-list__heading"><div><h2>Character portrait</h2><p>One standard portrait is used for the character profile and regular character displays. Scene imagery belongs in scene media blocks.</p></div></div>' +
     '<div class="npc-portrait-editor__layout"><div class="npc-portrait-editor__preview">' +
