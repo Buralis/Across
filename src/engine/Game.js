@@ -187,6 +187,7 @@ export class Game {
     const additionalSubActivities = this.packManager.getSubActivities();
     const additionalQuests = this.packManager.getQuests();
     const baseOverrides = await this.packManager.storage.listBaseOverrides();
+    this.baseOverrides = baseOverrides;
 
     await this.content.load({
       additionalLocations,
@@ -367,6 +368,7 @@ export class Game {
     }
 
     const baseOverrides = await this.packManager.storage.listBaseOverrides();
+    this.baseOverrides = baseOverrides;
     await this.content.load({
       baseOverrides,
       additionalLocations: this.packManager.getLocations(),
@@ -650,22 +652,27 @@ export class Game {
   getPackContentView(packId) {
     const editorOptions = this.getContentEditorOptions();
     if (packId === "base_game") {
-      const mapItems = (entries, title, subtitle = () => "") => entries.filter((entry) => entry.source?.packId === "base_game").map((entry) => ({
-        id: entry.id, title: title(entry) || entry.id, subtitle: subtitle(entry), filename: entry.source.filename,
-        definition: { ...entry }, isOverridden: entry.source.isOverridden,
-      }));
+      const overrides = this.baseOverrides ?? {};
+      const mapItems = (entries, title, subtitle = () => "", type = null) => entries.filter((entry) => entry.source?.packId === "base_game").map((entry) => {
+        const savedOverride = type ? (overrides[type] ?? []).find((item) => item.id === entry.id) : null;
+        const definition = savedOverride ?? entry;
+        return {
+          id: entry.id, title: title(definition) || entry.id, subtitle: subtitle(definition), filename: entry.source.filename,
+          definition: { ...definition }, isOverridden: entry.source.isOverridden,
+        };
+      });
       const activities = this.content.getCollection("activities");
       return {
         id: "base_game", name: "Across — Base Game", description: "Built-in game content", isBaseGame: true,
         categories: {
-          characters: mapItems(this.content.getCollection("npcs"), (entry) => [entry.firstName, entry.lastName].filter(Boolean).join(" "), (entry) => entry.occupation),
-          locations: mapItems(this.content.getCollection("locations"), (entry) => entry.name, (entry) => entry.description),
-          scenes: mapItems(this.content.getCollection("scenes"), (entry) => entry.title),
+          characters: mapItems(this.content.getCollection("npcs"), (entry) => [entry.firstName, entry.lastName].filter(Boolean).join(" "), (entry) => entry.occupation, "npc"),
+          locations: mapItems(this.content.getCollection("locations"), (entry) => entry.name, (entry) => entry.description, "location"),
+          scenes: mapItems(this.content.getCollection("scenes"), (entry) => entry.title, () => "", "scene"),
           activities: [
-            ...mapItems(activities.mainActivities, (entry) => entry.name, () => "Main activity").map((item) => ({ ...item, contentType: "mainActivity" })),
-            ...mapItems(activities.subActivities, (entry) => entry.name, () => "Sub-activity").map((item) => ({ ...item, contentType: "subActivity" })),
+            ...mapItems(activities.mainActivities, (entry) => entry.name, () => "Main activity", "mainActivity").map((item) => ({ ...item, contentType: "mainActivity" })),
+            ...mapItems(activities.subActivities, (entry) => entry.name, () => "Sub-activity", "subActivity").map((item) => ({ ...item, contentType: "subActivity" })),
           ],
-          quests: mapItems(this.content.getCollection("quests"), (entry) => entry.title, (entry) => entry.description),
+          quests: mapItems(this.content.getCollection("quests"), (entry) => entry.title, (entry) => entry.description, "quest"),
         },
         editorOptions,
         references: {
