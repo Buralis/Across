@@ -125,3 +125,33 @@ test("uses the first block only when no start block is configured", () => {
   assert.deepEqual([...result.reachable], ["first", "last"]);
   assert.equal(result.startBlockIssues.length, 0);
 });
+
+test("detects automatic navigation cycles but ignores cycles interrupted by player input", () => {
+  const result = analyzeSceneFlow([
+    { id: "condition_a", type: "condition", condition: {}, trueNext: { blockId: "effect_b" }, falseNext: { blockId: "text" } },
+    { id: "effect_b", type: "effect", effects: [{ type: "money", value: 1 }], next: { blockId: "condition_a" } },
+    { id: "text", type: "text", content: "Player sees this" },
+  ], "condition_a", "scene_a");
+
+  assert.equal(result.automaticCycles.length, 1);
+  assert.deepEqual(result.automaticCycles[0].blockIds.sort(), ["condition_a", "effect_b"]);
+  assert.match(result.automaticCycles[0].message, /Add a player-controlled block/);
+});
+
+test("does not flag a media cycle when it waits for player continuation", () => {
+  const result = analyzeSceneFlow([
+    { id: "media", type: "media", src: "assets/scenes/a.png", waitForContinue: true, next: { blockId: "effect" } },
+    { id: "effect", type: "effect", effects: [{ type: "money", value: 1 }], next: { blockId: "media" } },
+  ], "media", "scene_a");
+
+  assert.equal(result.automaticCycles.length, 0);
+});
+
+test("detects self-referencing automatic blocks", () => {
+  const result = analyzeSceneFlow([
+    { id: "loop", type: "jump", destination: { blockId: "loop" } },
+  ], "loop", "scene_a");
+
+  assert.equal(result.automaticCycles.length, 1);
+  assert.deepEqual(result.automaticCycles[0].blockIds, ["loop"]);
+});

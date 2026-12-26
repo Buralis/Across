@@ -1008,13 +1008,14 @@ export class App {
               if (summary) {
                 const reachableCount = flow.reachable.size;
                 const total = draftBlocks.filter((block) => block.id).length;
-                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size + flow.contentIssues.length + flow.startBlockIssues.length;
+                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size + flow.contentIssues.length + flow.startBlockIssues.length + flow.automaticCycles.length;
                 const parts = [reachableCount + " of " + total + " blocks reachable"];
                 if (flow.unreachable.length) parts.push(flow.unreachable.length + " unreachable");
                 if (flow.invalidDestinations.length) parts.push(flow.invalidDestinations.length + " invalid destinations");
                 if (flow.contentIssues.length) parts.push(flow.contentIssues.length + " content issues");
                 if (flow.duplicateIds.size) parts.push(flow.duplicateIds.size + " duplicate IDs");
                 if (flow.startBlockIssues.length) parts.push("invalid start block");
+                if (flow.automaticCycles.length) parts.push(flow.automaticCycles.length + " automatic loops");
                 parts.push(flow.edgeCount + " links");
                 summary.textContent = parts.join(" · ");
                 summary.dataset.hasWarnings = String(warningCount > 0);
@@ -1024,6 +1025,7 @@ export class App {
                   ...[...flow.duplicateIds].map((id) => "Duplicate block ID: " + id),
                   ...flow.unreachable.map((id) => "Unreachable block: " + id),
                   ...flow.startBlockIssues.map((entry) => entry.message),
+                  ...flow.automaticCycles.map((entry) => entry.message),
                 ].join("\n");
               }
               editors.forEach((card) => {
@@ -1036,16 +1038,21 @@ export class App {
                 if (flow.duplicateIds.has(id)) problems.push("Duplicate ID");
                 if (flow.invalidByBlock.has(id)) problems.push("Invalid destination");
                 const issues = flow.contentIssues.filter((entry) => entry.blockId === id);
+                const cycleIssues = flow.automaticCycles
+                  .filter((cycle) => cycle.blockIds.includes(id))
+                  .map((cycle) => ({ message: cycle.message }));
+                const allIssues = [...issues, ...cycleIssues];
                 if (issues.length) problems.push(issues.length + " content issue" + (issues.length === 1 ? "" : "s"));
+                if (cycleIssues.length) problems.push("Automatic loop");
                 const issueList = card.querySelector("[data-block-issues]");
                 if (issueList) {
                   issueList.replaceChildren();
-                  issues.forEach((entry) => {
+                  allIssues.forEach((entry) => {
                     const item = document.createElement("li");
                     item.textContent = entry.message;
                     issueList.append(item);
                   });
-                  issueList.hidden = issues.length === 0;
+                  issueList.hidden = allIssues.length === 0;
                 }
                 status.textContent = problems.length
                   ? problems.join(" · ")

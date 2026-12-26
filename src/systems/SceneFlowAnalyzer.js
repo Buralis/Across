@@ -122,6 +122,59 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     }
   }
 
+  // Automatic blocks are processed without player input. A cycle made entirely
+  // of these blocks would hit the runtime safety limit instead of presenting content.
+  const automaticTypes = new Set(["condition", "jump", "effect", "media"]);
+  const automaticIds = new Set(entries
+    .filter((block) => automaticTypes.has(block?.type) && !(block.type === "media" && block.waitForContinue === true))
+    .map((block) => block.id)
+    .filter((id) => typeof id === "string" && id));
+  const automaticGraph = new Map();
+  for (const edge of edges) {
+    if (automaticIds.has(edge.from) && automaticIds.has(edge.to)) {
+      if (!automaticGraph.has(edge.from)) automaticGraph.set(edge.from, []);
+      automaticGraph.get(edge.from).push(edge.to);
+    }
+  }
+  let cycleIndex = 0;
+  const cycleStack = [];
+  const cycleIndexes = new Map();
+  const cycleLowLinks = new Map();
+  const cycleOnStack = new Set();
+  const automaticCycles = [];
+  const visitAutomatic = (id) => {
+    cycleIndexes.set(id, cycleIndex);
+    cycleLowLinks.set(id, cycleIndex++);
+    cycleStack.push(id);
+    cycleOnStack.add(id);
+    for (const next of automaticGraph.get(id) ?? []) {
+      if (!cycleIndexes.has(next)) {
+        visitAutomatic(next);
+        cycleLowLinks.set(id, Math.min(cycleLowLinks.get(id), cycleLowLinks.get(next)));
+      } else if (cycleOnStack.has(next)) {
+        cycleLowLinks.set(id, Math.min(cycleLowLinks.get(id), cycleIndexes.get(next)));
+      }
+    }
+    if (cycleLowLinks.get(id) !== cycleIndexes.get(id)) return;
+    const component = [];
+    let member;
+    do {
+      member = cycleStack.pop();
+      cycleOnStack.delete(member);
+      component.push(member);
+    } while (member !== id);
+    const selfLoop = (automaticGraph.get(id) ?? []).includes(id);
+    if (component.length > 1 || selfLoop) {
+      automaticCycles.push({
+        blockIds: component.reverse(),
+        message: "Automatic navigation cycle: " + component.join(" → ") + ". Add a player-controlled block or change a destination.",
+      });
+    }
+  };
+  for (const id of automaticIds) {
+    if (!cycleIndexes.has(id)) visitAutomatic(id);
+  }
+
   const startBlockIssues = [];
   const firstBlockId = entries.find((block) => typeof block?.id === "string" && block.id.trim())?.id ?? "";
   const start = startBlockId ? (ids.has(startBlockId) ? startBlockId : "") : firstBlockId;
@@ -147,6 +200,7 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     explicitIncoming,
     invalidDestinations,
     contentIssues,
+    automaticCycles,
     startBlockIssues,
     invalidByBlock,
     duplicateIds,
