@@ -1071,12 +1071,15 @@ export class Game {
       const statuses = new Set(
         this.content.getCollection("presenceRules").interactionStatuses,
       );
+      const knownNpcIds = new Set(
+        this.content.getCollection("npcs").map((npc) => npc.id),
+      );
       const npcIds = new Set();
       for (const entry of snapshot.activityPresence.npcs) {
         if (
           !isRecord(entry) ||
           typeof entry.npcId !== "string" ||
-          !entry.npcId ||
+          !knownNpcIds.has(entry.npcId) ||
           npcIds.has(entry.npcId) ||
           !statuses.has(entry.interactionAvailability) ||
           (entry.activityLabel !== null &&
@@ -1305,6 +1308,20 @@ export class Game {
         );
       }
     }
+    const knownNpcIds = new Set(
+      this.content.getCollection("npcs").map((npc) => npc.id),
+    );
+    for (const field of ["npcStates", "relationships", "relationshipBases", "relationshipStatuses"]) {
+      const unknownNpcId = Object.keys(snapshot[field]).find(
+        (npcId) => !knownNpcIds.has(npcId),
+      );
+      if (unknownNpcId) {
+        throw new Error(
+          `Save data references NPC "${unknownNpcId}" that is not available in the loaded content.`,
+        );
+      }
+    }
+
     const knownStatusIds = new Set(
       this.content.getCollection("relationshipRules").statuses.map(
         (status) => status.id,
@@ -1393,6 +1410,7 @@ export class Game {
         (entry) =>
           !isRecord(entry) ||
           typeof entry.npcId !== "string" ||
+          !knownNpcIds.has(entry.npcId) ||
           typeof entry.type !== "string" ||
           typeof entry.action !== "string",
       )
