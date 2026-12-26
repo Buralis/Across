@@ -22,6 +22,12 @@ function renderSceneBlock(view) {
     `;
   }
 
+  if (block.type === "media") {
+    return block.waitForContinue === true
+      ? '<p class="scene-media-step" role="status">Continue when ready.</p>'
+      : "";
+  }
+
   if (block.type === "choice") {
     return `
       <section class="scene-choices" aria-labelledby="scene-choice-heading">
