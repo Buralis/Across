@@ -4,6 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
+import { analyzeSceneFlow } from "../systems/SceneFlowAnalyzer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
 import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields } from "../ui/screens/ContentPacksScreen.js";
 
@@ -957,6 +958,59 @@ export class App {
                 }
               }
               refreshSceneDestinations();
+
+              const draftBlocks = editors.map((card) => {
+                const type = card.dataset.blockType;
+                const block = { id: card.querySelector('[data-block-field="id"]')?.value.trim(), type };
+                const readDestination = (select) => {
+                  try { return JSON.parse(select?.value || "null"); } catch { return null; }
+                };
+                if (type === "choice") {
+                  block.choices = [...card.querySelectorAll("[data-scene-choice-editor]")].map((choice) => ({
+                    destination: readDestination(choice.querySelector("[data-choice-destination]")),
+                  }));
+                } else if (type === "condition") {
+                  block.trueNext = readDestination(card.querySelector('[data-block-destination="true"]'));
+                  block.falseNext = readDestination(card.querySelector('[data-block-destination="false"]'));
+                } else if (type === "check") {
+                  block.check = {
+                    successNext: readDestination(card.querySelector('[data-block-destination="success"]')),
+                    failureNext: readDestination(card.querySelector('[data-block-destination="failure"]')),
+                  };
+                } else if (type === "jump") {
+                  block.destination = readDestination(card.querySelector('[data-block-destination="destination"]'));
+                } else if (type !== "end") {
+                  const extra = card.querySelector("[data-block-extra]");
+                  if (extra?.value.trim()) {
+                    try {
+                      const values = JSON.parse(extra.value);
+                      if (values && typeof values === "object" && !Array.isArray(values) && Object.hasOwn(values, "next")) block.next = values.next;
+                    } catch {}
+                  }
+                }
+                return block;
+              });
+              const startId = startSelect?.value ?? "";
+              const flow = analyzeSceneFlow(draftBlocks, startId);
+              const summary = this.root.querySelector("[data-scene-flow-summary]");
+              if (summary) {
+                const reachableCount = flow.reachable.size;
+                const total = draftBlocks.filter((block) => block.id).length;
+                summary.textContent = flow.unreachable.length
+                  ? reachableCount + " of " + total + " blocks reachable · " + flow.unreachable.length + " unreachable · " + flow.edgeCount + " links"
+                  : total + " blocks reachable · " + flow.edgeCount + " links";
+                summary.dataset.hasWarnings = String(flow.unreachable.length > 0);
+              }
+              editors.forEach((card) => {
+                const id = card.querySelector('[data-block-field="id"]')?.value.trim();
+                const status = card.querySelector("[data-block-status]");
+                if (!status || !id) return;
+                const incoming = flow.incoming.get(id) ?? 0;
+                status.textContent = flow.reachable.has(id)
+                  ? "Reachable · " + incoming + " incoming"
+                  : "Unreachable from start";
+                status.dataset.unreachable = String(!flow.reachable.has(id));
+              });
             };
             this.root.querySelector('[data-action="block-add"]')?.addEventListener("click", () => {
               const type = this.root.querySelector("[data-block-new]")?.value;
@@ -1100,7 +1154,32 @@ export class App {
                 return;
               }
               if (button.hasAttribute("data-block-remove")) {
-                cards[index]?.remove();
+                const targetCard = cards[index];
+                const targetId = targetCard?.querySelector('[data-block-field="id"]')?.value.trim();
+                const startSelect = this.root.querySelector('select[name="startBlockId"]');
+                const draftCards = [...blockContainer.querySelectorAll("[data-scene-block]")];
+                const draft = draftCards.map((card) => {
+                  const type = card.dataset.blockType;
+                  const block = { id: card.querySelector('[data-block-field="id"]')?.value.trim(), type };
+                  const read = (select) => { try { return JSON.parse(select?.value || "null"); } catch { return null; } };
+                  if (type === "choice") block.choices = [...card.querySelectorAll("[data-scene-choice-editor]")].map((choice) => ({ destination: read(choice.querySelector("[data-choice-destination]")) }));
+                  else if (type === "condition") { block.trueNext = read(card.querySelector('[data-block-destination="true"]')); block.falseNext = read(card.querySelector('[data-block-destination="false"]')); }
+                  else if (type === "check") block.check = { successNext: read(card.querySelector('[data-block-destination="success"]')), failureNext: read(card.querySelector('[data-block-destination="failure"]')) };
+                  else if (type === "jump") block.destination = read(card.querySelector('[data-block-destination="destination"]'));
+                  else if (type !== "end") {
+                    const extra = card.querySelector("[data-block-extra]");
+                    if (extra?.value.trim()) { try { const values = JSON.parse(extra.value); if (values && typeof values === "object" && !Array.isArray(values) && Object.hasOwn(values, "next")) block.next = values.next; } catch {} }
+                  }
+                  return block;
+                });
+                const flow = analyzeSceneFlow(draft, startSelect?.value ?? "");
+                const references = flow.explicitIncoming.get(targetId) ?? [];
+                if (references.length) {
+                  this.notify('Cannot remove "' + targetId + '": it is explicitly targeted by ' + references.join(", ") + '. Update those destinations first.', "error");
+                  return;
+                }
+                if (startSelect?.value === targetId) startSelect.value = "";
+                targetCard?.remove();
               } else if (button.hasAttribute("data-block-up") && index > 0) {
                 blockContainer.insertBefore(cards[index], cards[index - 1]);
               } else if (button.hasAttribute("data-block-down") && index < cards.length - 1) {
