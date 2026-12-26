@@ -69,7 +69,7 @@ export class SaveManager {
     this.autosaveEnabled = autosaveEnabled;
     this.now = now;
     this.idFactory = idFactory;
-    this.slotOperations = new Map();
+    this.storageOperation = Promise.resolve();
 
     this.events?.subscribe("time:advanced", () => {
       void this.handleAutosave();
@@ -80,22 +80,18 @@ export class SaveManager {
     });
   }
 
-  async withSlotLock(slotId, operation) {
-    const previous = this.slotOperations.get(slotId) ?? Promise.resolve();
+  async withStorageLock(operation) {
+    const previous = this.storageOperation;
     let release;
-    const current = new Promise((resolve) => {
+    this.storageOperation = new Promise((resolve) => {
       release = resolve;
     });
-    this.slotOperations.set(slotId, current);
 
     await previous.catch(() => {});
     try {
       return await operation();
     } finally {
       release();
-      if (this.slotOperations.get(slotId) === current) {
-        this.slotOperations.delete(slotId);
-      }
     }
   }
 
@@ -103,7 +99,7 @@ export class SaveManager {
     if (!isValidSlotId(slotId)) {
       return { success: false, message: "That save slot ID is invalid." };
     }
-    return this.withSlotLock(slotId, async () => {
+    return this.withStorageLock(async () => {
     if (isAutosaveSlot(slotId)) {
       return {
         success: false,
@@ -226,7 +222,7 @@ export class SaveManager {
       }
 
       const slotId = getAutosaveSlotId(state.time);
-      return await this.withSlotLock(slotId, async () => {
+      return await this.withStorageLock(async () => {
         const existing = await this.storage.read(slotId);
 
         let createdAt = null;
@@ -242,7 +238,7 @@ export class SaveManager {
         const result = await this.writeSave(slotId, createdAt);
 
         if (result.success) {
-          await this.pruneAutosaves();
+          await this.pruneAutosavesUnlocked();
         }
 
         return result;
@@ -253,6 +249,10 @@ export class SaveManager {
   }
 
   async pruneAutosaves() {
+    return this.withStorageLock(() => this.pruneAutosavesUnlocked());
+  }
+
+  async pruneAutosavesUnlocked() {
     const entries = await this.storage.entries();
 
     const autosaves = entries
@@ -341,6 +341,7 @@ export class SaveManager {
   }
 
   async listSaves() {
+    return this.withStorageLock(async () => {
     try {
       const entries = await this.storage.entries();
 
@@ -376,5 +377,6 @@ export class SaveManager {
     } catch (error) {
       return { success: false, message: error.message, saves: [] };
     }
+    });
   }
 }
