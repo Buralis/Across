@@ -4,8 +4,12 @@ import { SaveSerializer } from "./SaveSerializer.js";
 
 export const AUTOSAVE_SLOT_PREFIX = "autosave_day_";
 
+function isValidSlotId(slotId) {
+  return typeof slotId === "string" && /^[a-zA-Z0-9_-]+$/.test(slotId);
+}
+
 function isAutosaveSlot(slotId) {
-  return slotId.startsWith(AUTOSAVE_SLOT_PREFIX);
+  return typeof slotId === "string" && slotId.startsWith(AUTOSAVE_SLOT_PREFIX);
 }
 
 function createSlotId() {
@@ -65,6 +69,7 @@ export class SaveManager {
     this.autosaveEnabled = autosaveEnabled;
     this.now = now;
     this.idFactory = idFactory;
+    this.slotOperations = new Map();
 
     this.events?.subscribe("time:advanced", () => {
       void this.handleAutosave();
@@ -75,7 +80,30 @@ export class SaveManager {
     });
   }
 
+  async withSlotLock(slotId, operation) {
+    const previous = this.slotOperations.get(slotId) ?? Promise.resolve();
+    let release;
+    const current = new Promise((resolve) => {
+      release = resolve;
+    });
+    this.slotOperations.set(slotId, current);
+
+    await previous.catch(() => {});
+    try {
+      return await operation();
+    } finally {
+      release();
+      if (this.slotOperations.get(slotId) === current) {
+        this.slotOperations.delete(slotId);
+      }
+    }
+  }
+
   async createSave(slotId = this.idFactory()) {
+    if (!isValidSlotId(slotId)) {
+      return { success: false, message: "That save slot ID is invalid." };
+    }
+    return this.withSlotLock(slotId, async () => {
     if (isAutosaveSlot(slotId)) {
       return {
         success: false,
@@ -95,9 +123,14 @@ export class SaveManager {
     } catch (error) {
       return { success: false, message: error.message };
     }
+    });
   }
 
   async overwriteSave(slotId) {
+    if (!isValidSlotId(slotId)) {
+      return { success: false, message: "That save slot ID is invalid." };
+    }
+    return this.withSlotLock(slotId, async () => {
     if (isAutosaveSlot(slotId)) {
       return {
         success: false,
@@ -117,9 +150,13 @@ export class SaveManager {
     } catch (error) {
       return { success: false, message: error.message };
     }
+    });
   }
 
   async writeSave(slotId, createdAt = null) {
+    if (!isValidSlotId(slotId)) {
+      return { success: false, message: "That save slot ID is invalid." };
+    }
     try {
       const state = this.getGameState();
 
@@ -263,32 +300,42 @@ export class SaveManager {
   }
 
   async loadSave(slotId) {
-    try {
-      const serialized = await this.storage.read(slotId);
-
-      if (serialized === null) {
-        return { success: false, message: "That save slot is empty." };
-      }
-
-      const record = this.serializer.deserialize(serialized, slotId);
-      this.restoreGameState(record.gameState);
-
-      return { success: true, save: record };
-    } catch (error) {
-      return { success: false, message: error.message };
+    if (!isValidSlotId(slotId)) {
+      return { success: false, message: "That save slot ID is invalid." };
     }
+    return this.withSlotLock(slotId, async () => {
+      try {
+        const serialized = await this.storage.read(slotId);
+
+        if (serialized === null) {
+          return { success: false, message: "That save slot is empty." };
+        }
+
+        const record = this.serializer.deserialize(serialized, slotId);
+        this.restoreGameState(record.gameState);
+
+        return { success: true, save: record };
+      } catch (error) {
+        return { success: false, message: error.message };
+      }
+    });
   }
 
   async deleteSave(slotId) {
-    try {
-      const deleted = await this.storage.delete(slotId);
-
-      return deleted
-        ? { success: true }
-        : { success: false, message: "That save slot is already empty." };
-    } catch (error) {
-      return { success: false, message: error.message };
+    if (!isValidSlotId(slotId)) {
+      return { success: false, message: "That save slot ID is invalid." };
     }
+    return this.withSlotLock(slotId, async () => {
+      try {
+        const deleted = await this.storage.delete(slotId);
+
+        return deleted
+          ? { success: true }
+          : { success: false, message: "That save slot is already empty." };
+      } catch (error) {
+        return { success: false, message: error.message };
+      }
+    });
   }
 
   async listSaves() {
