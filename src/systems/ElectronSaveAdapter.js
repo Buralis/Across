@@ -17,10 +17,32 @@ export class ElectronSaveAdapter {
         const filenames = await this.api.list();
 
         return Promise.all(
-            filenames.map(async (filename) => ({
-                slotId: filename.replace(/\.json$/, ""),
-                serialized: JSON.stringify(await this.api.load(filename)),
-            })),
+            filenames
+                .filter((filename) => typeof filename === "string" && filename.endsWith(".json"))
+                .map(async (filename) => {
+                    const slotId = filename.slice(0, -5);
+
+                    if (!/^[a-zA-Z0-9_-]+$/.test(slotId)) {
+                        return {
+                            slotId,
+                            serialized: null,
+                            readError: "Invalid save filename.",
+                        };
+                    }
+
+                    try {
+                        return {
+                            slotId,
+                            serialized: JSON.stringify(await this.api.load(filename)),
+                        };
+                    } catch (error) {
+                        return {
+                            slotId,
+                            serialized: null,
+                            readError: error.message || "Unable to read save file.",
+                        };
+                    }
+                }),
         );
     }
 

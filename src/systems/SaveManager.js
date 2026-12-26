@@ -257,7 +257,7 @@ export class SaveManager {
     const entries = await this.storage.entries();
 
     const autosaves = entries
-      .filter(({ slotId }) => isAutosaveSlot(slotId))
+      .filter(({ slotId }) => isValidSlotId(slotId) && isAutosaveSlot(slotId))
       .map(({ slotId, serialized }) => {
         try {
           const record = this.serializer.deserialize(serialized, slotId);
@@ -346,8 +346,9 @@ export class SaveManager {
     try {
       const entries = await this.storage.entries();
 
-      const saves = entries.map(({ slotId, serialized }) => {
+      const saves = entries.map(({ slotId, serialized, readError }) => {
         try {
+          if (readError) throw new Error(readError);
           const record = this.serializer.deserialize(serialized, slotId);
 
           return {
