@@ -1,4 +1,4 @@
-function addDestination(edges, invalidDestinations, from, destination, ids, sceneId, explicit = true) {
+function addDestination(edges, invalidDestinations, from, destination, ids, sceneId, explicit = true, allowSceneJump = false) {
   if (destination == null) return;
   if (!destination || typeof destination !== "object" || Array.isArray(destination)) {
     invalidDestinations.push({ from, destination, reason: "Destination must be an object." });
@@ -6,6 +6,14 @@ function addDestination(edges, invalidDestinations, from, destination, ids, scen
   }
 
   if (destination.sceneId && destination.sceneId !== sceneId) {
+    if (allowSceneJump && !destination.blockId) return;
+    invalidDestinations.push({
+      from,
+      destination,
+      reason: allowSceneJump
+        ? "A scene jump must target either another scene or a local block, not both."
+        : "Only jump blocks can target another scene.",
+    });
     return;
   }
 
@@ -52,8 +60,13 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
       if (block.action !== "hide" && (typeof block.src !== "string" || !block.src.trim())) issue(block, "Media block has no asset path.");
     } else if (block.type === "choice") {
       if (!Array.isArray(block.choices) || !block.choices.length) issue(block, "Choice block has no responses.");
+      const choiceIds = new Set();
       for (const [choiceIndex, choice] of (block.choices ?? []).entries()) {
         if (!choice?.id?.trim() || !choice?.text?.trim()) issue(block, "Response " + (choiceIndex + 1) + " needs an ID and text.");
+        if (choice?.id?.trim() && choiceIds.has(choice.id.trim())) {
+          issue(block, 'Response ID "' + choice.id.trim() + '" is duplicated in this choice block.');
+        }
+        if (choice?.id?.trim()) choiceIds.add(choice.id.trim());
         if (!choice?.destination) issue(block, "Response " + (choiceIndex + 1) + " has no destination.");
         addDestination(edges, invalidDestinations, block.id, choice?.destination, ids, sceneId);
       }
@@ -71,14 +84,22 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
       addDestination(edges, invalidDestinations, block.id, block.check?.failureNext, ids, sceneId);
     } else if (block.type === "jump") {
       if (!block.destination) issue(block, "Jump destination is missing.");
-      addDestination(edges, invalidDestinations, block.id, block.destination, ids, sceneId);
+      addDestination(edges, invalidDestinations, block.id, block.destination, ids, sceneId, true, true);
     } else if (block.type === "end") {
       // End blocks deliberately have no outgoing edge.
-    } else if (Object.hasOwn(block, "next")) {
+    } else if (block.type === "effect") {
+      if (!Array.isArray(block.effects) || block.effects.length === 0) issue(block, "Effect block has no effects.");
       addDestination(edges, invalidDestinations, block.id, block.next, ids, sceneId);
+    } else if (block.type === "text" || block.type === "media") {
+      if (Object.hasOwn(block, "next")) addDestination(edges, invalidDestinations, block.id, block.next, ids, sceneId);
+      else {
+        const next = entries[index + 1];
+        if (next?.id) edges.push({ from: block.id, to: next.id, explicit: false });
+      }
+    } else if (block.type === "end") {
+      // End blocks deliberately have no outgoing edge.
     } else {
-      const next = entries[index + 1];
-      if (next?.id) edges.push({ from: block.id, to: next.id, explicit: false });
+      issue(block, 'Unsupported block type "' + String(block.type ?? "") + '".');
     }
   });
 

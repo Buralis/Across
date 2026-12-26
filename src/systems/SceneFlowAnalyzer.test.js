@@ -64,3 +64,41 @@ test("tracks explicit incoming links for safe deletion", () => {
 
   assert.deepEqual(result.explicitIncoming.get("target"), ["start"]);
 });
+
+
+test("only jump blocks may target another scene", () => {
+  const result = analyzeSceneFlow([
+    { id: "start", type: "choice", choices: [{ id: "go", text: "Go", destination: { sceneId: "scene_b" } }] },
+    { id: "launch", type: "jump", destination: { sceneId: "scene_b" } },
+  ], "start", "scene_a");
+
+  assert.equal(result.invalidDestinations.length, 1);
+  assert.equal(result.invalidDestinations[0].from, "start");
+  assert.match(result.invalidDestinations[0].reason, /Only jump blocks/);
+});
+
+test("reports duplicated response IDs and malformed cross-scene jumps", () => {
+  const result = analyzeSceneFlow([
+    { id: "start", type: "choice", choices: [
+      { id: "same", text: "First", destination: { blockId: "end" } },
+      { id: "same", text: "Second", destination: { blockId: "end" } },
+    ] },
+    { id: "bad_jump", type: "jump", destination: { sceneId: "scene_b", blockId: "end" } },
+    { id: "end", type: "end" },
+  ], "start", "scene_a");
+
+  assert.equal(result.contentIssues.filter((entry) => entry.message.includes("duplicated")).length, 1);
+  assert.equal(result.invalidDestinations.length, 1);
+  assert.match(result.invalidDestinations[0].reason, /either another scene or a local block/);
+});
+
+test("reports unsupported block types and empty effect blocks", () => {
+  const result = analyzeSceneFlow([
+    { id: "start", type: "mystery" },
+    { id: "effect", type: "effect", effects: [] },
+  ], "start", "scene_a");
+
+  assert.equal(result.contentIssues.length, 2);
+  assert.match(result.contentIssues[0].message, /Unsupported block type/);
+  assert.match(result.contentIssues[1].message, /no effects/);
+});
