@@ -1642,6 +1642,9 @@ export class App {
                     for (const key of ["mediaType", "src", "alt", "controls", "autoplay", "waitForContinue"]) {
                       delete block[key];
                     }
+                  } else if (type === "media" && block.mediaType === "image") {
+                    delete block.controls;
+                    delete block.autoplay;
                   }
                   const extra = card.querySelector("[data-block-extra]");
                   if (extra) {
