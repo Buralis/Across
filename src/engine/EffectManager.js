@@ -337,7 +337,9 @@ export class EffectManager {
         influenceDefinitions,
       ),
     );
-    const nextState = this.getGameState();
+    // Apply to an isolated snapshot: a later effect can fail, and the live
+    // game state must remain untouched until the whole batch succeeds.
+    const nextState = structuredClone(this.getGameState());
     nextState.activeEffects ??= [];
     nextState.nextEffectSequence ??= 1;
     nextState.gameVariables ??= {};
