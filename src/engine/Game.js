@@ -947,11 +947,18 @@ export class Game {
   }
 
   restoreSnapshot(snapshot) {
-    const restoredTime = this.validateSnapshot(snapshot);
+    // Validate the persisted payload before deriving any runtime state from it.
+    this.validateSnapshot(snapshot);
+
     const restoredSnapshot = this.npcManager
       ? this.npcManager.reconcileSnapshot(snapshot)
       : structuredClone(snapshot);
     this.effectManager.recalculateEffectiveValues(restoredSnapshot);
+
+    // Reconciliation and effect recalculation can alter the snapshot. Validate
+    // the final candidate before committing anything to the live game state.
+    const restoredTime = this.validateSnapshot(restoredSnapshot);
+
     this.sceneManager.clearCompletionCallback();
     this.state.restoreSnapshot(restoredSnapshot);
     this.time = restoredTime;
