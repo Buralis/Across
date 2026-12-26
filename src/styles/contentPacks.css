@@ -96,3 +96,10 @@
 .scene-choice-editor__json label { display: grid; gap: .3rem; color: #53645f; font-size: .7rem; }
 .scene-choice-editor__json textarea { width: 100%; min-width: 0; border: 1px solid #dfe5df; border-radius: 7px; padding: .55rem; font: .7rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; }
 @media (max-width: 600px) { .scene-choice-editor__json { grid-template-columns: 1fr; } }
+
+.scene-block-list__heading [data-scene-flow-summary][data-has-warnings="true"] { color: #a45b35; }
+.scene-block-list__heading [data-scene-flow-summary][data-has-warnings="false"] { color: #52806c; }
+.scene-block-editor__heading small { color: #7b8982; font-size: .65rem; font-weight: 600; }
+.scene-block-editor__heading small[data-unreachable="true"],
+.scene-block-editor__heading small[data-invalid="true"] { color: #a45b35; }
+.scene-block-editor__heading small[data-invalid="true"] { font-weight: 800; }

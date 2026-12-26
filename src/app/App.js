@@ -991,25 +991,40 @@ export class App {
                 return block;
               });
               const startId = startSelect?.value ?? "";
-              const flow = analyzeSceneFlow(draftBlocks, startId);
+              const currentSceneId = this.root.querySelector('input[name="id"]')?.value.trim() ?? "";
+              const flow = analyzeSceneFlow(draftBlocks, startId, currentSceneId);
               const summary = this.root.querySelector("[data-scene-flow-summary]");
               if (summary) {
                 const reachableCount = flow.reachable.size;
                 const total = draftBlocks.filter((block) => block.id).length;
-                summary.textContent = flow.unreachable.length
-                  ? reachableCount + " of " + total + " blocks reachable · " + flow.unreachable.length + " unreachable · " + flow.edgeCount + " links"
-                  : total + " blocks reachable · " + flow.edgeCount + " links";
-                summary.dataset.hasWarnings = String(flow.unreachable.length > 0);
+                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size;
+                const parts = [reachableCount + " of " + total + " blocks reachable"];
+                if (flow.unreachable.length) parts.push(flow.unreachable.length + " unreachable");
+                if (flow.invalidDestinations.length) parts.push(flow.invalidDestinations.length + " invalid destinations");
+                if (flow.duplicateIds.size) parts.push(flow.duplicateIds.size + " duplicate IDs");
+                parts.push(flow.edgeCount + " links");
+                summary.textContent = parts.join(" · ");
+                summary.dataset.hasWarnings = String(warningCount > 0);
+                summary.title = [
+                  ...flow.invalidDestinations.map((entry) => entry.from + ": " + entry.reason),
+                  ...[...flow.duplicateIds].map((id) => "Duplicate block ID: " + id),
+                  ...flow.unreachable.map((id) => "Unreachable block: " + id),
+                ].join("\n");
               }
               editors.forEach((card) => {
                 const id = card.querySelector('[data-block-field="id"]')?.value.trim();
                 const status = card.querySelector("[data-block-status]");
                 if (!status || !id) return;
                 const incoming = flow.incoming.get(id) ?? 0;
-                status.textContent = flow.reachable.has(id)
-                  ? "Reachable · " + incoming + " incoming"
-                  : "Unreachable from start";
+                const problems = [];
+                if (!flow.reachable.has(id)) problems.push("Unreachable");
+                if (flow.duplicateIds.has(id)) problems.push("Duplicate ID");
+                if (flow.invalidByBlock.has(id)) problems.push("Invalid destination");
+                status.textContent = problems.length
+                  ? problems.join(" · ")
+                  : "Reachable · " + incoming + " incoming";
                 status.dataset.unreachable = String(!flow.reachable.has(id));
+                status.dataset.invalid = String(flow.duplicateIds.has(id) || flow.invalidByBlock.has(id));
               });
             };
             this.root.querySelector('[data-action="block-add"]')?.addEventListener("click", () => {
@@ -1172,7 +1187,8 @@ export class App {
                   }
                   return block;
                 });
-                const flow = analyzeSceneFlow(draft, startSelect?.value ?? "");
+                const currentSceneId = this.root.querySelector('input[name="id"]')?.value.trim() ?? "";
+                const flow = analyzeSceneFlow(draft, startSelect?.value ?? "", currentSceneId);
                 const references = flow.explicitIncoming.get(targetId) ?? [];
                 if (references.length) {
                   this.notify('Cannot remove "' + targetId + '": it is explicitly targeted by ' + references.join(", ") + '. Update those destinations first.', "error");
@@ -1187,6 +1203,13 @@ export class App {
               } else return;
               renderBlocks();
             });
+            blockContainer.addEventListener("change", (event) => {
+              if (
+                event.target.matches("[data-block-destination], [data-choice-destination], [data-block-extra]") &&
+                !event.target.matches('[data-block-field="id"]')
+              ) renderBlocks();
+            });
+            this.root.querySelector('select[name="startBlockId"]')?.addEventListener("change", renderBlocks);
             renderBlocks();
           }
           if (this.packEditorMode === "edit") {
