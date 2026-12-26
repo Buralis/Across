@@ -226,25 +226,27 @@ export class SaveManager {
       }
 
       const slotId = getAutosaveSlotId(state.time);
-      const existing = await this.storage.read(slotId);
+      return await this.withSlotLock(slotId, async () => {
+        const existing = await this.storage.read(slotId);
 
-      let createdAt = null;
+        let createdAt = null;
 
-      if (existing !== null) {
-        try {
-          createdAt = this.serializer.deserialize(existing, slotId).createdAt;
-        } catch {
-          createdAt = null;
+        if (existing !== null) {
+          try {
+            createdAt = this.serializer.deserialize(existing, slotId).createdAt;
+          } catch {
+            createdAt = null;
+          }
         }
-      }
 
-      const result = await this.writeSave(slotId, createdAt);
+        const result = await this.writeSave(slotId, createdAt);
 
-      if (result.success) {
-        await this.pruneAutosaves();
-      }
+        if (result.success) {
+          await this.pruneAutosaves();
+        }
 
-      return result;
+        return result;
+      });
     } catch (error) {
       return { success: false, message: error.message };
     }
