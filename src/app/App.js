@@ -1050,6 +1050,8 @@ export class App {
                   : "Reachable · " + incoming + " incoming";
                 status.dataset.unreachable = String(!flow.reachable.has(id));
                 status.dataset.invalid = String(flow.duplicateIds.has(id) || flow.invalidByBlock.has(id));
+                card.dataset.hasIssues = String(problems.length > 0);
+                card.dataset.reachable = String(flow.reachable.has(id));
               });
             };
             this.root.querySelector('[data-action="block-add"]')?.addEventListener("click", () => {
@@ -1248,11 +1250,13 @@ export class App {
             const filterBlocks = () => {
               const query = (this.root.querySelector("[data-scene-block-search]")?.value ?? "").trim().toLowerCase();
               const type = this.root.querySelector("[data-scene-block-filter]")?.value ?? "";
+              const status = this.root.querySelector("[data-scene-block-status-filter]")?.value ?? "";
               const cards = [...blockContainer.querySelectorAll("[data-scene-block]")];
               let visible = 0;
               cards.forEach((card) => {
                 const matches = (!type || card.dataset.blockType === type) &&
-                  (!query || card.textContent.toLowerCase().includes(query));
+                  (!query || card.textContent.toLowerCase().includes(query)) &&
+                  (!status || (status === "issues" ? card.dataset.hasIssues === "true" : card.dataset.reachable === "true"));
                 card.hidden = !matches;
                 if (matches) visible++;
               });
@@ -1261,6 +1265,13 @@ export class App {
             };
             this.root.querySelector("[data-scene-block-search]")?.addEventListener("input", filterBlocks);
             this.root.querySelector("[data-scene-block-filter]")?.addEventListener("change", filterBlocks);
+            this.root.querySelector("[data-scene-block-status-filter]")?.addEventListener("change", filterBlocks);
+            blockContainer.addEventListener("input", (event) => {
+              if (event.target.matches('[data-block-field="content"], [data-block-field="src"], [data-block-field="attributeId"], [data-block-field="difficulty"], [data-choice-field="id"], [data-choice-field="text"], [data-condition-root], [data-condition-path], [data-condition-operator]')) {
+                renderBlocks();
+                filterBlocks();
+              }
+            });
             this.root.querySelector("[data-block-collapse-all]")?.addEventListener("click", () => {
               blockContainer.querySelectorAll("[data-scene-block]").forEach((card) => {
                 card.dataset.collapsed = "true";
