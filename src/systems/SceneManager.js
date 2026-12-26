@@ -1,6 +1,7 @@
 import { ConditionEvaluator } from "./ConditionEvaluator.js";
 import { analyzeSceneFlow } from "./SceneFlowAnalyzer.js";
 import { isValidSceneCheckResult } from "./SceneCheckResult.js";
+import { isValidSceneVariableEntry, isValidSceneVariables } from "./SceneVariables.js";
 
 const MAX_AUTOMATIC_TRANSITIONS = 100;
 const MAX_SCENE_STEPS = 1000;
@@ -92,6 +93,13 @@ export class SceneManager {
       return {
         success: false,
         message: "Another scene is already active.",
+      };
+    }
+
+    if (!isValidSceneVariables(initialVariables)) {
+      return {
+        success: false,
+        message: "Scene initial variables must be an object containing only strings, finite numbers, or booleans.",
       };
     }
 
@@ -190,7 +198,7 @@ export class SceneManager {
         };
       }
       if (effect.type === "sceneVariable" || effect.type === "scene_variable") {
-        if (typeof effect.key !== "string" || !effect.key.trim() || !Object.hasOwn(effect, "value")) {
+        if (!Object.hasOwn(effect, "value") || !isValidSceneVariableEntry(effect.key, effect.value)) {
           return {
             success: false,
             message: "Scene variable effects need a non-empty key and a value.",

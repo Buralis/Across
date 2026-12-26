@@ -18,6 +18,7 @@ import { NpcPortraitManager } from "../systems/NpcPortraitManager.js";
 import { PackManager } from "../systems/PackManager.js";
 import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
 import { isValidSceneCheckResult, isValidSceneCheck } from "../systems/SceneCheckResult.js";
+import { isValidSceneVariables } from "../systems/SceneVariables.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -1212,7 +1213,7 @@ export class Game {
       !Array.isArray(snapshot.scene.choices) ||
       !Array.isArray(snapshot.scene.history) ||
       (snapshot.scene.checks !== undefined && !Array.isArray(snapshot.scene.checks)) ||
-      !isRecord(snapshot.scene.variables) ||
+      !isValidSceneVariables(snapshot.scene.variables) ||
       !Number.isInteger(snapshot.scene.stepCount) ||
       snapshot.scene.stepCount < 0
     ) {
@@ -1244,12 +1245,8 @@ export class Game {
             entry.visitedSceneIds.some((sceneId) => typeof sceneId !== "string" || !sceneId) ||
             new Set(entry.visitedSceneIds).size !== entry.visitedSceneIds.length)) ||
         (entry.checks !== undefined &&
-          (!Array.isArray(entry.checks) || entry.checks.some((check) => !isValidSceneCheck(check))))
-      ) ||
-      Object.values(snapshot.scene.variables).some(
-        (value) =>
-          !["boolean", "string", "number"].includes(typeof value) ||
-          (typeof value === "number" && !Number.isFinite(value)),
+          (!Array.isArray(entry.checks) || entry.checks.some((check) => !isValidSceneCheck(check)))) ||
+        (entry.variables !== undefined && !isValidSceneVariables(entry.variables))
       )
     ) {
       throw new Error("Save data has invalid scene progress.");

@@ -501,3 +501,57 @@ test("does not add an invalid D100 destination to the scene check history", () =
   assert.equal(getState().scene.checks.length, 0);
   assert.deepEqual(getState().scene.history.at(-1).checks, []);
 });
+
+test("rejects invalid initial scene variables before starting a session", () => {
+  const { manager, getState } = createManager([{
+    id: "scene",
+    blocks: [{ id: "start", type: "text", content: "Hello" }],
+  }]);
+
+  const result = manager.start("scene", {
+    initialVariables: { valid: true, invalid: Number.NaN },
+  });
+
+  assert.equal(result.success, false);
+  assert.match(result.message, /initial variables/i);
+  assert.equal(getState().scene.active, false);
+});
+
+test("rejects non-primitive scene variable effects before applying game effects", () => {
+  let appliedEffects = 0;
+  const { manager, getState } = createManager([{
+    id: "scene",
+    blocks: [{ id: "start", type: "text", content: "Hello" }],
+  }]);
+  manager.applyEffects = () => {
+    appliedEffects += 1;
+    return { success: true, notifications: [] };
+  };
+  manager.start("scene");
+
+  const result = manager.applySceneEffects([
+    { type: "money", target: "money", value: 5 },
+    { type: "sceneVariable", key: "invalid", value: { nested: true } },
+  ]);
+
+  assert.equal(result.success, false);
+  assert.equal(appliedEffects, 0);
+  assert.deepEqual(getState().scene.variables, {});
+});
+
+test("accepts finite primitive values in scene variables", () => {
+  const { manager, getState } = createManager([{
+    id: "scene",
+    blocks: [{ id: "start", type: "text", content: "Hello" }],
+  }]);
+  manager.start("scene", { initialVariables: { count: 2, ready: true, label: "ok" } });
+
+  const result = manager.applySceneEffects([{
+    type: "sceneVariable",
+    key: "count",
+    value: 3,
+  }]);
+
+  assert.equal(result.success, true);
+  assert.deepEqual(getState().scene.variables, { count: 3, ready: true, label: "ok" });
+});
