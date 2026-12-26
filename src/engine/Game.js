@@ -299,6 +299,63 @@ export class Game {
     this.events.emit("game:initialized", this.getSnapshot());
   }
 
+  reconcileContentReferences() {
+    const snapshot = this.getSnapshot();
+    const locationIds = new Set(
+      this.content.getCollection("locations").map(({ id }) => id),
+    );
+    const activityDefinitions = this.content.getCollection("activities");
+    const mainActivityIds = new Set(
+      activityDefinitions.mainActivities.map(({ id }) => id),
+    );
+    const subActivityIds = new Set(
+      activityDefinitions.subActivities.map(({ id }) => id),
+    );
+    const questIds = new Set(
+      this.content.getCollection("quests").map(({ id }) => id),
+    );
+
+    if (!locationIds.has(snapshot.location)) {
+      const fallbackLocation = locationIds.has("location_apartment")
+        ? "location_apartment"
+        : this.content.getCollection("locations")[0]?.id ?? null;
+      snapshot.location = fallbackLocation;
+    }
+
+    if (
+      snapshot.activity.mainActivityId &&
+      !mainActivityIds.has(snapshot.activity.mainActivityId)
+    ) {
+      snapshot.activity = {
+        mainActivityId: null,
+        isFinished: false,
+        pendingSubActivityId: null,
+      };
+      snapshot.activityPresence = null;
+    } else if (
+      snapshot.activity.pendingSubActivityId &&
+      !subActivityIds.has(snapshot.activity.pendingSubActivityId)
+    ) {
+      snapshot.activity.pendingSubActivityId = null;
+      snapshot.activityPresence = null;
+    }
+
+    const progress = snapshot.questProgress;
+    if (progress && isRecord(progress.quests)) {
+      for (const questId of Object.keys(progress.quests)) {
+        if (!questIds.has(questId)) delete progress.quests[questId];
+      }
+      progress.unlockedQuestIds = (progress.unlockedQuestIds ?? []).filter(
+        (questId) => questIds.has(questId),
+      );
+      progress.pendingTriggers = (progress.pendingTriggers ?? []).filter(
+        (trigger) => questIds.has(trigger?.questId),
+      );
+    }
+
+    this.state.restoreSnapshot(snapshot);
+  }
+
   async refreshPackContent({ discoverPacks = true } = {}) {
     if (discoverPacks) {
       await this.packManager.discoverPacks();
@@ -347,6 +404,8 @@ export class Game {
       events: this.events,
       getInfluenceDefinitions: () => this.content.getCollection("influences"),
     });
+
+    this.reconcileContentReferences();
 
     if (this.npcManager) {
       const reconciledState = this.npcManager.reconcileSnapshot(this.getSnapshot());

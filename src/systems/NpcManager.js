@@ -144,11 +144,42 @@ export class NpcManager {
     next.relationshipStatuses ??= {};
     next.relationshipHistory ??= [];
 
+    const npcDefinitions = this.contentRegistry.getCollection("npcs");
+    const knownNpcIds = new Set(npcDefinitions.map(({ id }) => id));
+
+    // Remove runtime data owned by content that is no longer installed. Keeping
+    // these keys would make otherwise healthy saves fail reference validation.
+    for (const field of [
+      "npcStates",
+      "relationships",
+      "relationshipBases",
+      "relationshipStatuses",
+    ]) {
+      for (const npcId of Object.keys(next[field])) {
+        if (!knownNpcIds.has(npcId)) delete next[field][npcId];
+      }
+    }
+    next.relationshipHistory = next.relationshipHistory.filter((entry) =>
+      knownNpcIds.has(entry?.npcId),
+    );
+
+    const knownLocationIds = new Set(
+      this.contentRegistry.getCollection("locations").map(({ id }) => id),
+    );
+    for (const runtime of Object.values(next.npcStates)) {
+      if (
+        runtime.currentLocationId !== null &&
+        !knownLocationIds.has(runtime.currentLocationId)
+      ) {
+        runtime.currentLocationId = null;
+      }
+    }
+
     const relationshipRules =
       this.contentRegistry.getCollection("relationshipRules");
     const minimum = relationshipRules.relationshipScale.minimum;
 
-    for (const definition of this.contentRegistry.getCollection("npcs")) {
+    for (const definition of npcDefinitions) {
       const { id } = definition;
       next.npcStates[id] ??= this.createRuntimeState(definition);
       next.relationshipBases[id] ??= {};
