@@ -155,3 +155,26 @@ test("detects self-referencing automatic blocks", () => {
   assert.equal(result.automaticCycles.length, 1);
   assert.deepEqual(result.automaticCycles[0].blockIds, ["loop"]);
 });
+
+
+test("validates media type and asset path while allowing hide actions without an asset", () => {
+  const result = analyzeSceneFlow([
+    { id: "bad_image", type: "media", mediaType: "image", src: "assets/scenes/clip.mp4" },
+    { id: "bad_video", type: "media", mediaType: "video", src: "assets/characters/clip.mp4" },
+    { id: "hidden", type: "media", action: "hide", mediaType: "image", src: "" },
+    { id: "valid", type: "media", mediaType: "video", src: "assets/scenes/clip.webm", waitForContinue: true },
+  ], "bad_image", "scene_a");
+
+  assert.equal(result.contentIssues.length, 2);
+  assert.match(result.contentIssues[0].message, /Image media must use/);
+  assert.match(result.contentIssues[1].message, /Video media must use/);
+});
+
+test("reports unsupported media types", () => {
+  const result = analyzeSceneFlow([
+    { id: "media", type: "media", mediaType: "audio", src: "assets/scenes/clip.mp3" },
+  ], "media", "scene_a");
+
+  assert.equal(result.contentIssues.length, 1);
+  assert.match(result.contentIssues[0].message, /Unsupported media type/);
+});

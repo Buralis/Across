@@ -59,7 +59,18 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     if (block.type === "text") {
       if (typeof block.content !== "string" || !block.content.trim()) issue(block, "Text block has no content.");
     } else if (block.type === "media") {
-      if (block.action !== "hide" && (typeof block.src !== "string" || !block.src.trim())) issue(block, "Media block has no asset path.");
+      if (block.action !== "hide") {
+        if (typeof block.src !== "string" || !block.src.trim()) {
+          issue(block, "Media block has no asset path.");
+        } else {
+          const path = block.src;
+          const isImage = /^assets\\/scenes\\/.+\\.(svg|png|jpe?g|webp)$/i.test(path);
+          const isVideo = /^assets\\/scenes\\/.+\\.(mp4|webm)$/i.test(path);
+          if (block.mediaType === "image" && !isImage) issue(block, "Image media must use an assets/scenes/ path with an SVG, PNG, JPG or WEBP extension.");
+          else if (block.mediaType === "video" && !isVideo) issue(block, "Video media must use an assets/scenes/ path with an MP4 or WEBM extension.");
+          else if (!["image", "video"].includes(block.mediaType)) issue(block, 'Unsupported media type "' + String(block.mediaType ?? "") + '".');
+        }
+      }
     } else if (block.type === "choice") {
       if (!Array.isArray(block.choices) || !block.choices.length) issue(block, "Choice block has no responses.");
       const choiceIds = new Set();

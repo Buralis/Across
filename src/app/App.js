@@ -969,8 +969,13 @@ export class App {
                 if (type === "text") {
                   block.content = readField("content");
                 } else if (type === "media") {
+                  block.mediaType = readField("mediaType");
                   block.src = readField("src");
+                  block.alt = readField("alt");
                   block.action = readField("action");
+                  block.controls = card.querySelector('[data-block-field="controls"]')?.checked !== false;
+                  block.autoplay = card.querySelector('[data-block-field="autoplay"]')?.checked === true;
+                  block.waitForContinue = card.querySelector('[data-block-field="waitForContinue"]')?.checked === true;
                 } else if (type === "choice") {
                   block.choices = [...card.querySelectorAll("[data-scene-choice-editor]")].map((choice) => ({
                     id: choice.querySelector('[data-choice-field="id"]')?.value.trim() ?? "",
@@ -1251,7 +1256,7 @@ export class App {
             });
             blockContainer.addEventListener("change", (event) => {
               if (
-                event.target.matches("[data-block-destination], [data-choice-destination], [data-block-extra]") &&
+                event.target.matches("[data-block-destination], [data-choice-destination], [data-block-extra], [data-block-field]") &&
                 !event.target.matches('[data-block-field="id"]')
               ) renderBlocks();
             });
@@ -1276,7 +1281,7 @@ export class App {
             this.root.querySelector("[data-scene-block-filter]")?.addEventListener("change", filterBlocks);
             this.root.querySelector("[data-scene-block-status-filter]")?.addEventListener("change", filterBlocks);
             blockContainer.addEventListener("input", (event) => {
-              if (event.target.matches('[data-block-field="content"], [data-block-field="src"], [data-block-field="attributeId"], [data-block-field="difficulty"], [data-choice-field="id"], [data-choice-field="text"], [data-condition-root], [data-condition-path], [data-condition-operator]')) {
+              if (event.target.matches('[data-block-field="content"], [data-block-field="src"], [data-block-field="mediaType"], [data-block-field="action"], [data-block-field="alt"], [data-block-field="controls"], [data-block-field="autoplay"], [data-block-field="waitForContinue"], [data-block-field="attributeId"], [data-block-field="difficulty"], [data-choice-field="id"], [data-choice-field="text"], [data-condition-root], [data-condition-path], [data-condition-operator]')) {
                 renderBlocks();
                 filterBlocks();
               }
