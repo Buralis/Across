@@ -294,3 +294,15 @@ test("centralizes duplicate ID and configured entry validation", () => {
   assert.equal(missingEntry.startBlockId, "");
   assert.equal(missingEntry.startBlockIssues.length, 1);
 });
+
+test("uses runtime scene-variable validation for effect block definitions", () => {
+  const result = analyzeSceneFlow([
+    { id: "empty_key", type: "effect", effects: [{ type: "sceneVariable", key: " ", value: true }] },
+    { id: "non_finite", type: "effect", effects: [{ type: "sceneVariable", key: "count", value: Number.POSITIVE_INFINITY }] },
+    { id: "valid", type: "effect", effects: [{ type: "sceneVariable", key: "count", value: 2 }] },
+  ], "empty_key", "scene_a");
+
+  assert.equal(result.contentIssues.length, 2);
+  assert.match(result.contentIssues[0].message, /Scene variable effects need/);
+  assert.match(result.contentIssues[1].message, /Scene variable effects need/);
+});

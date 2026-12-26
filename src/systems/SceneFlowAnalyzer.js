@@ -1,3 +1,4 @@
+import { isValidSceneVariableEntry } from "./SceneVariables.js";
 import { ConditionEvaluator } from "./ConditionEvaluator.js";
 
 const conditionEvaluator = new ConditionEvaluator();
@@ -126,11 +127,8 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
           }
           if (["sceneVariable", "scene_variable"].includes(effect.type)) {
             if (
-              typeof effect.key !== "string" ||
-              !effect.key.trim() ||
               !Object.hasOwn(effect, "value") ||
-              !["boolean", "string", "number"].includes(typeof effect.value) ||
-              (typeof effect.value === "number" && !Number.isFinite(effect.value))
+              !isValidSceneVariableEntry(effect.key, effect.value)
             ) {
               issue(block, "Scene variable effects need a non-empty key and a finite scalar value.");
             }

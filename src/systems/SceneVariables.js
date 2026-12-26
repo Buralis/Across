@@ -11,7 +11,7 @@ export function isValidSceneVariables(variables) {
     variables !== null &&
     typeof variables === "object" &&
     !Array.isArray(variables) &&
-    Object.values(variables).every(isValidSceneVariableValue)
+    Object.entries(variables).every(([key, value]) => isValidSceneVariableEntry(key, value))
   );
 }
 

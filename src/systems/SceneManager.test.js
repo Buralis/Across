@@ -555,3 +555,14 @@ test("accepts finite primitive values in scene variables", () => {
   assert.equal(result.success, true);
   assert.deepEqual(getState().scene.variables, { count: 3, ready: true, label: "ok" });
 });
+test("rejects initial scene variables with empty keys", () => {
+  const { manager, getState } = createManager([{
+    id: "scene",
+    blocks: [{ id: "start", type: "text", content: "Hello" }],
+  }]);
+
+  const result = manager.start("scene", { initialVariables: { " ": true } });
+
+  assert.equal(result.success, false);
+  assert.equal(getState().scene.active, false);
+});
