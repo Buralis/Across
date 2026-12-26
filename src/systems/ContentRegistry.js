@@ -143,7 +143,7 @@ export class ContentRegistry {
           }
           if (block.action === "hide") {
             if (
-              ["mediaType", "src", "alt", "controls", "autoplay"].some((key) =>
+              ["mediaType", "src", "alt", "controls", "autoplay", "waitForContinue"].some((key) =>
                 Object.hasOwn(block, key),
               )
             ) {
@@ -168,7 +168,9 @@ export class ContentRegistry {
               (block.controls !== undefined &&
                 typeof block.controls !== "boolean") ||
               (block.autoplay !== undefined &&
-                typeof block.autoplay !== "boolean")
+                typeof block.autoplay !== "boolean") ||
+              (block.waitForContinue !== undefined &&
+                typeof block.waitForContinue !== "boolean")
             ) {
               throw new Error(
                 `Media block "${block.id}" in scene "${scene.id}" has invalid options.`,

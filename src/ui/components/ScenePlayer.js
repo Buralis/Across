@@ -101,6 +101,7 @@ export class ScenePlayer {
 
     const block = view.block;
     const canContinue = block.type === "text" ||
+      (block.type === "media" && block.waitForContinue === true) ||
       (block.type === "end" && typeof block.text === "string");
     const isCheck = block.type === "check";
     const isChoice = block.type === "choice";

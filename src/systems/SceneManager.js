@@ -146,6 +146,13 @@ export class SceneManager {
       return this.finishEndNode();
     }
 
+    if (block.type === "media" && block.waitForContinue === true) {
+      const scene = this.getCurrentScene();
+      const nextBlock = this.getNextDestination(scene, block);
+      if (!nextBlock) return this.complete(true, "Scene completed.");
+      return this.navigateTo(nextBlock);
+    }
+
     if (block.type !== "text") {
       return {
         success: false,
@@ -439,6 +446,14 @@ export class SceneManager {
           ...session,
           media,
         });
+
+        if (block.waitForContinue === true) {
+          return {
+            success: true,
+            active: true,
+            view: this.getView(),
+          };
+        }
 
         const nextBlock = this.getNextDestination(scene, block);
 
