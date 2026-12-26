@@ -22,17 +22,8 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function isValidSceneCheck(check) {
-  if (
-    !isRecord(check) ||
-    typeof check.sceneId !== "string" ||
-    !check.sceneId ||
-    typeof check.blockId !== "string" ||
-    !check.blockId ||
-    !isRecord(check.result)
-  ) return false;
-
-  const result = check.result;
+function isValidSceneCheckResult(result) {
+  if (!isRecord(result)) return false;
   const validOutcomes = ["success", "failure", "critical_success", "critical_failure"];
   return (
     typeof result.success === "boolean" &&
@@ -45,6 +36,17 @@ function isValidSceneCheck(check) {
     validOutcomes.includes(result.outcome) &&
     result.success === (result.roll <= result.target) &&
     result.success === ["success", "critical_success"].includes(result.outcome)
+  );
+}
+
+function isValidSceneCheck(check) {
+  return (
+    isRecord(check) &&
+    typeof check.sceneId === "string" &&
+    check.sceneId.length > 0 &&
+    typeof check.blockId === "string" &&
+    check.blockId.length > 0 &&
+    isValidSceneCheckResult(check.result)
   );
 }
 
@@ -1252,10 +1254,16 @@ export class Game {
           typeof choice.choiceId !== "string",
       ) ||
       (snapshot.scene.checks ?? []).some((check) => !isValidSceneCheck(check)) ||
+      (snapshot.scene.lastCheckResult != null &&
+        !isValidSceneCheckResult(snapshot.scene.lastCheckResult)) ||
       (snapshot.scene.visitedSceneIds !== undefined &&
         (!Array.isArray(snapshot.scene.visitedSceneIds) ||
           snapshot.scene.visitedSceneIds.some((sceneId) => typeof sceneId !== "string" || !sceneId) ||
-          new Set(snapshot.scene.visitedSceneIds).size !== snapshot.scene.visitedSceneIds.length)) ||
+          new Set(snapshot.scene.visitedSceneIds).size !== snapshot.scene.visitedSceneIds.length ||
+          (snapshot.scene.active &&
+            (!snapshot.scene.visitedSceneIds.includes(snapshot.scene.sceneId) ||
+              (snapshot.scene.rootSceneId &&
+                !snapshot.scene.visitedSceneIds.includes(snapshot.scene.rootSceneId)))))) ||
       snapshot.scene.history.some((entry) =>
         !isRecord(entry) ||
         (entry.visitedSceneIds !== undefined &&
