@@ -32,7 +32,14 @@ function applyBaseOverrides(definitions, overrides, contentType) {
     return {
       ...definition,
       ...(override ?? {}),
-      source: { packId: "base_game", packName: "Across (Base Game)", filename: definition.id + ".json", isBaseGame: true, isOverridden: Boolean(override) },
+      source: {
+        packId: "base_game",
+        packName: "Across (Base Game)",
+        filename: definition.id + ".json",
+        isBaseGame: true,
+        isOverridden: Boolean(override),
+        baseDefinition: override ? { ...definition } : undefined,
+      },
     };
   });
 }
@@ -505,6 +512,21 @@ export class ContentRegistry {
         this.validateScenes([scene], sceneCandidates, false);
         validScenes.push(scene);
       } catch (error) {
+        if (scene.source?.isOverridden && scene.source.baseDefinition) {
+          const fallback = {
+            ...scene.source.baseDefinition,
+            source: { ...scene.source, isOverridden: true },
+          };
+          try {
+            this.validateScenes([fallback], sceneCandidates, false);
+            validScenes.push(fallback);
+            this.recordContentError(contentErrors.scenes, scene,
+              "Saved override was ignored; the original scene is being used. " + error.message);
+            continue;
+          } catch {
+            // The original definition is also invalid.
+          }
+        }
         this.recordContentError(contentErrors.scenes, scene, error.message);
       }
     }
@@ -539,18 +561,39 @@ export class ContentRegistry {
     this.registerCollection("quests", questValidation.definitions);
     contentErrors.quests.push(...questValidation.errors);
 
-    const activityValidation = this.validateActivityReferences({
-      mainActivities: this.filterDuplicateContent(
-        [...applyBaseOverrides(mainActivityDefinitions, baseOverrides, "mainActivity"), ...additionalMainActivities],
-        "main activity",
-        contentErrors.mainActivities,
-      ),
-      subActivities: this.filterDuplicateContent(
-        [...applyBaseOverrides(subActivityDefinitions, baseOverrides, "subActivity"), ...additionalSubActivities],
-        "sub-activity",
-        contentErrors.subActivities,
-      ),
+    const mainActivityCandidates = this.filterDuplicateContent(
+      [...applyBaseOverrides(mainActivityDefinitions, baseOverrides, "mainActivity"), ...additionalMainActivities],
+      "main activity", contentErrors.mainActivities,
+    );
+    const subActivityCandidates = this.filterDuplicateContent(
+      [...applyBaseOverrides(subActivityDefinitions, baseOverrides, "subActivity"), ...additionalSubActivities],
+      "sub-activity", contentErrors.subActivities,
+    );
+    let activityValidation = this.validateActivityReferences({
+      mainActivities: mainActivityCandidates, subActivities: subActivityCandidates,
     });
+    const restoreInvalidOverrides = (candidates, errors, targetErrors) => {
+      let restored = false;
+      for (const error of errors) {
+        const candidate = candidates.find((entry) => entry.id === error.contentId);
+        if (!candidate?.source?.isOverridden || !candidate.source.baseDefinition) continue;
+        candidates[candidates.indexOf(candidate)] = {
+          ...candidate.source.baseDefinition,
+          source: { ...candidate.source, isOverridden: true },
+        };
+        this.recordContentError(targetErrors, candidate,
+          "Saved override was ignored; the original definition is being used. " + error.message);
+        restored = true;
+      }
+      return restored;
+    };
+    const restoredSub = restoreInvalidOverrides(subActivityCandidates, activityValidation.subActivityErrors, contentErrors.subActivities);
+    const restoredMain = restoreInvalidOverrides(mainActivityCandidates, activityValidation.mainActivityErrors, contentErrors.mainActivities);
+    if (restoredSub || restoredMain) {
+      activityValidation = this.validateActivityReferences({
+        mainActivities: mainActivityCandidates, subActivities: subActivityCandidates,
+      });
+    }
     this.registerCollection("activities", activityValidation.activities);
     contentErrors.mainActivities.push(...activityValidation.mainActivityErrors);
     contentErrors.subActivities.push(...activityValidation.subActivityErrors);
