@@ -241,3 +241,40 @@ test("accepts embedded image data URLs in scene media blocks", () => {
 
   assert.equal(result.contentIssues.length, 0);
 });
+
+
+test("warns when an implicit continuation falls into another explicit branch destination", () => {
+  const result = analyzeSceneFlow([
+    {
+      id: "choice",
+      type: "choice",
+      choices: [
+        { id: "first", text: "First", destination: { blockId: "first_branch" } },
+        { id: "second", text: "Second", destination: { blockId: "second_branch" } },
+      ],
+    },
+    { id: "first_branch", type: "text", content: "First branch" },
+    { id: "second_branch", type: "text", content: "Second branch" },
+    { id: "end", type: "end" },
+  ], "choice", "scene_a");
+
+  assert.equal(result.branchFallthroughs.length, 1);
+  assert.equal(result.branchFallthroughs[0].from, "first_branch");
+  assert.equal(result.branchFallthroughs[0].to, "second_branch");
+  assert.match(result.branchFallthroughs[0].message, /explicit next destination/);
+});
+
+test("does not warn about ordinary sequential text blocks after a branch", () => {
+  const result = analyzeSceneFlow([
+    {
+      id: "choice",
+      type: "choice",
+      choices: [{ id: "first", text: "First", destination: { blockId: "branch" } }],
+    },
+    { id: "branch", type: "text", content: "Branch text" },
+    { id: "followup", type: "text", content: "Normal follow-up" },
+    { id: "end", type: "end" },
+  ], "choice", "scene_a");
+
+  assert.equal(result.branchFallthroughs.length, 0);
+});

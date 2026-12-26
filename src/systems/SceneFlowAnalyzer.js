@@ -173,6 +173,17 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     }
   }
 
+  // An implicit sequential edge between two blocks that are both explicit
+  // branch destinations is often an accidental fallthrough: selecting the
+  // first branch silently enters the next branch when its text is continued.
+  const branchFallthroughs = edges
+    .filter((edge) => !edge.explicit && explicitIncoming.has(edge.from) && explicitIncoming.has(edge.to))
+    .map((edge) => ({
+      from: edge.from,
+      to: edge.to,
+      message: 'Implicit continuation from "' + edge.from + '" enters "' + edge.to + '", which is also a branch destination. Add an explicit next destination or reorder the blocks if this is intentional.',
+    }));
+
   // Automatic blocks are processed without player input. A cycle made entirely
   // of these blocks would hit the runtime safety limit instead of presenting content.
   const automaticTypes = new Set(["condition", "jump", "effect", "media"]);
@@ -252,6 +263,7 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     invalidDestinations,
     contentIssues,
     automaticCycles,
+    branchFallthroughs,
     startBlockIssues,
     invalidByBlock,
     duplicateIds,
