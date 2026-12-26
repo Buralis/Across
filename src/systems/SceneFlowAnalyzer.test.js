@@ -285,7 +285,7 @@ test("centralizes duplicate ID and configured entry validation", () => {
   ], "entry", "scene_a");
 
   assert.deepEqual([...duplicate.duplicateIds], ["entry"]);
-  assert.equal(duplicate.contentIssues.some((entry) => entry.message === 'Duplicate block ID "entry".'), true);
+  assert.equal(duplicate.contentIssues.some((entry) => entry.message === 'Scene contains duplicate block ID "entry".'), true);
   assert.equal(duplicate.startBlockId, "entry");
 
   const missingEntry = analyzeSceneFlow([
