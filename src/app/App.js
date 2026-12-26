@@ -1268,6 +1268,11 @@ export class App {
                       block[key] = input.value;
                     }
                   });
+                  if (type === "media" && block.action === "hide") {
+                    for (const key of ["mediaType", "src", "alt", "controls", "autoplay", "waitForContinue"]) {
+                      delete block[key];
+                    }
+                  }
                   const extra = card.querySelector("[data-block-extra]");
                   if (extra) {
                     try {
