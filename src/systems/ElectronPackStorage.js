@@ -9,6 +9,7 @@ export class ElectronPackStorage {
       typeof api.create !== "function" ||
       typeof api.saveManifest !== "function" ||
       typeof api.saveContent !== "function" ||
+      typeof api.selectNpcPortrait !== "function" ||
       typeof api.deleteContent !== "function" ||
       typeof api.delete !== "function" ||
       typeof api.export !== "function" ||
@@ -45,6 +46,10 @@ export class ElectronPackStorage {
 
   async saveContent(packDirectory, contentType, definition) {
     return this.api.saveContent(packDirectory, contentType, definition);
+  }
+
+  async selectNpcPortrait() {
+    return this.api.selectNpcPortrait();
   }
 
   async deleteContent(packDirectory, contentType, contentId) {

@@ -540,6 +540,37 @@ export class App {
             });
           }
           if (isNpc) {
+            const portraitEditor = this.root.querySelector("[data-npc-portrait-editor]");
+            const portraitInput = portraitEditor?.querySelector('[name="portraitCard"]');
+            const portraitPreview = portraitEditor?.querySelector("[data-portrait-preview]");
+            const portraitPlaceholder = portraitEditor?.querySelector("[data-portrait-placeholder]");
+            const portraitRemove = portraitEditor?.querySelector('[data-action="portrait-remove"]');
+            portraitEditor?.querySelector('[data-action="portrait-select"]')?.addEventListener("click", async (event) => {
+              const button = event.currentTarget;
+              button.disabled = true;
+              try {
+                const result = await this.game.selectNpcPortraitImage();
+                if (result.canceled) return;
+                portraitInput.value = result.dataUrl;
+                portraitPreview.src = result.dataUrl;
+                portraitPreview.hidden = false;
+                portraitPlaceholder.hidden = true;
+                portraitRemove.disabled = false;
+                portraitInput.dispatchEvent(new Event("change", { bubbles: true }));
+              } catch (error) {
+                this.notify(error.message || "Unable to load the selected portrait.", "error");
+              } finally {
+                button.disabled = false;
+              }
+            });
+            portraitRemove?.addEventListener("click", () => {
+              portraitInput.value = "";
+              portraitPreview.removeAttribute("src");
+              portraitPreview.hidden = true;
+              portraitPlaceholder.hidden = false;
+              portraitRemove.disabled = true;
+              portraitInput.dispatchEvent(new Event("change", { bubbles: true }));
+            });
             const presenceList = this.root.querySelector("[data-presence-list]");
             this.root.querySelector("[data-presence-add]")?.addEventListener("click", () => {
               presenceList.insertAdjacentHTML("beforeend", renderNpcPresenceEntry("", { baseChance: 50, interactionAvailability: "available" }, pack));

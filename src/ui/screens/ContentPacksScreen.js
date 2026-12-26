@@ -175,8 +175,16 @@ export function renderNpcPresenceEntry(locationId = "", config = {}, pack = {}) 
 
 function renderNpcPortraitEditor(portraits = {}) {
   const card = typeof portraits === "string" ? portraits : portraits?.card ?? "";
-  return '<section class="scene-block-list"><div class="scene-block-list__heading"><div><h2>Character portrait</h2><p>One standard portrait is used for the character profile and regular character displays. Scene imagery belongs in scene media blocks.</p></div></div>' +
-    '<label><span>Portrait image path</span><input name="portraitCard" value="' + escapeHtml(card) + '" placeholder="assets/characters/character_name/portrait.png" /></label></section>';
+  const preview = card.startsWith("data:image/") ? card : card ? "/" + card.replace(/^\\/+/, "") : "";
+  return '<section class="scene-block-list npc-portrait-editor" data-npc-portrait-editor>' +
+    '<div class="scene-block-list__heading"><div><h2>Character portrait</h2><p>One standard portrait is used for the character profile and regular character displays. Scene imagery belongs in scene media blocks.</p></div></div>' +
+    '<div class="npc-portrait-editor__layout"><div class="npc-portrait-editor__preview">' +
+    '<img data-portrait-preview src="' + escapeHtml(preview) + '" alt="Character portrait preview"' + (preview ? "" : " hidden") + ' />' +
+    '<span data-portrait-placeholder' + (preview ? " hidden" : "") + '>No portrait selected</span></div>' +
+    '<div class="npc-portrait-editor__controls"><input type="hidden" name="portraitCard" value="' + escapeHtml(card) + '" />' +
+    '<button type="button" class="button-secondary" data-action="portrait-select">Choose image</button>' +
+    '<button type="button" class="button-secondary" data-action="portrait-remove"' + (card ? "" : " disabled") + '>Remove portrait</button>' +
+    '<p class="content-pack-browser__hint">PNG, JPG or WEBP · 8 MB maximum. The image is stored inside the character definition, so exported packs remain self-contained.</p></div></div></section>';
 }
 
 function renderNpcPresenceEditor(presence = {}, pack = {}) {

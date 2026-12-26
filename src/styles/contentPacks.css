@@ -57,6 +57,14 @@
 .content-item-editor__advanced p { color: #89938f; font-size: .72rem; }
 .content-item-editor__advanced textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .72rem; }
 .content-item-editor__actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.npc-portrait-editor__layout { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); align-items: center; gap: 1.1rem; }
+.npc-portrait-editor__preview { display: grid; width: 100%; aspect-ratio: 3 / 4; place-items: center; overflow: hidden; border: 1px dashed #cfd9d0; border-radius: 10px; color: #89938f; background: #f5f7f3; font-size: .75rem; }
+.npc-portrait-editor__preview img { width: 100%; height: 100%; object-fit: cover; }
+.npc-portrait-editor__preview img[hidden], .npc-portrait-editor__preview span[hidden] { display: none; }
+.npc-portrait-editor__controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.npc-portrait-editor__controls input[type="hidden"] { display: none; }
+.npc-portrait-editor__controls p { flex-basis: 100%; }
+@media (max-width: 600px) { .npc-portrait-editor__layout { grid-template-columns: minmax(110px, 145px) minmax(0, 1fr); } }
 @media (max-width: 600px) { .content-item-editor__grid { grid-template-columns: 1fr; } }
 
 .scene-block-list { display: grid; gap: .8rem; }

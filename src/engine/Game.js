@@ -442,6 +442,10 @@ export class Game {
     return this.packManager.createPack(manifest);
   }
 
+  async selectNpcPortraitImage() {
+    return this.packManager.storage.selectNpcPortrait();
+  }
+
   async exportContentPack(packId) {
     const pack = this.packManager.getPacks().find(
       (entry) => (entry.manifest?.id ?? entry.directory) === packId,
