@@ -1263,7 +1263,7 @@ export class App {
                     const key = input.dataset.blockField;
                     if (key === "id") return;
                     if (input.type === "checkbox") {
-                      if (input.checked) block[key] = true;
+                      block[key] = input.checked;
                     } else if (input.value !== "") {
                       block[key] = input.value;
                     }
