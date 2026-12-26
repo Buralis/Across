@@ -1596,6 +1596,18 @@ export class App {
                 else delete advanced.portraits;
               }
               if (isScene) {
+                const applySequentialDestination = (block, card) => {
+                  const select = card.querySelector("[data-block-sequential-next]");
+                  if (!select || select.value === "__implicit__") { delete block.next; return; }
+                  if (select.value === "null") { block.next = null; return; }
+                  let destination;
+                  try { destination = JSON.parse(select.value); }
+                  catch { throw new Error("The next-block destination is invalid."); }
+                  if (!destination?.blockId || destination.sceneId) {
+                    throw new Error("A sequential destination must target a block in the current scene.");
+                  }
+                  block.next = { blockId: destination.blockId };
+                };
                 advanced.blocks = [...form.querySelectorAll("[data-scene-block]")].map((card, index) => {
                   const type = card.dataset.blockType;
                   if (type === "choice") {
@@ -1671,7 +1683,7 @@ export class App {
                       }
                       else if(type==="jump"){block.destination=jumpDestination();}
                       else if(type==="end"){const message=card.querySelector('[data-block-field="message"]').value.trim();if(message)block.message=message;}
-                      const extra=card.querySelector("[data-block-extra]");if(extra){const values=JSON.parse(extra.value||"{}");if(!values||typeof values!=="object"||Array.isArray(values))throw new Error("Additional properties must be a JSON object.");Object.assign(block,values);}return block;
+                      const extra=card.querySelector("[data-block-extra]");if(extra){const values=JSON.parse(extra.value||"{}");if(!values||typeof values!=="object"||Array.isArray(values))throw new Error("Additional properties must be a JSON object.");Object.assign(block,values);}applySequentialDestination(block,card);return block;
                     } catch(error){throw new Error("Invalid "+type+" block "+(index+1)+": "+error.message);}
                   }
                   if (type !== "text" && type !== "media") {
@@ -1712,6 +1724,7 @@ export class App {
                       throw new Error("Invalid additional properties in scene block " + (index + 1) + ": " + error.message);
                     }
                   }
+                  applySequentialDestination(block, card);
                   if (type === "media" && block.action !== "hide") {
                     const path = String(block.src ?? "");
                     const isImage = /^assets\/scenes\/.+\.(svg|png|jpe?g|webp)$/i.test(path);
