@@ -308,3 +308,42 @@ test("work shift paperwork branch skips the briefing and rejoins at the shift en
   assert.equal(getState().scene.active, false);
   assert.equal(getState().scene.completed, true);
 });
+
+
+test("keeps scene media visible through choices, jumps and the rejoined ending text", () => {
+  const { manager, getState } = createManager([{
+    id: "work_shift",
+    startBlockId: "arrival_media",
+    blocks: [
+      { id: "arrival_media", type: "media", mediaType: "image", src: "assets/scenes/work.png", alt: "Station", next: { blockId: "intro" } },
+      { id: "intro", type: "text", content: "The shift begins.", next: { blockId: "choice" } },
+      { id: "choice", type: "choice", choices: [
+        { id: "paperwork", text: "Paperwork", destination: { blockId: "paperwork" } },
+        { id: "briefing", text: "Briefing", destination: { blockId: "briefing" } },
+      ] },
+      { id: "paperwork", type: "text", content: "You review reports.", next: { blockId: "paperwork_jump" } },
+      { id: "paperwork_jump", type: "jump", destination: { blockId: "shift_end" } },
+      { id: "briefing", type: "text", content: "You read the briefing.", next: { blockId: "briefing_jump" } },
+      { id: "briefing_jump", type: "jump", destination: { blockId: "shift_end" } },
+      { id: "shift_end", type: "text", content: "The rest of the shift is waiting." },
+    ],
+  }]);
+
+  manager.start("work_shift");
+  assert.deepEqual(getState().scene.media, {
+    type: "image",
+    src: "assets/scenes/work.png",
+    alt: "Station",
+  });
+  manager.continue();
+  manager.continue();
+  manager.choose("paperwork");
+
+  assert.equal(getState().scene.blockId, "shift_end");
+  assert.equal(manager.getView().block.content, "The rest of the shift is waiting.");
+  assert.deepEqual(manager.getView().media, {
+    type: "image",
+    src: "assets/scenes/work.png",
+    alt: "Station",
+  });
+});

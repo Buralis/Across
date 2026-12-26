@@ -501,6 +501,9 @@ export class SceneManager {
 
     this.updateSceneState({
       ...session,
+      // Media belongs to the scene session, not to an individual text block.
+      // Keep it explicit during navigation so branch changes cannot drop it.
+      media: session.media ?? null,
       sceneId: targetSceneId,
       blockId: targetBlockId,
       stepCount,
