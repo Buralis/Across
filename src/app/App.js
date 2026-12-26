@@ -539,6 +539,43 @@ export class App {
               }
             });
           }
+          editorForm.querySelectorAll("[data-image-picker]").forEach((picker) => {
+            const preview = picker.querySelector("[data-image-preview]");
+            const placeholder = picker.querySelector("[data-image-placeholder]");
+            const select = picker.querySelector("[data-image-select]");
+            const remove = picker.querySelector("[data-image-remove]");
+            const getInput = () => picker.querySelector("[data-image-value]") ??
+              picker.closest("[data-scene-block]")?.querySelector('[data-block-field="src"]');
+            const update = (value) => {
+              const input = getInput();
+              if (input) input.value = value;
+              if (preview) {
+                if (value) { preview.src = value.startsWith("data:image/") ? value : "/" + value; preview.hidden = false; }
+                else { preview.removeAttribute("src"); preview.hidden = true; }
+              }
+              if (placeholder) placeholder.hidden = Boolean(value);
+              if (remove) remove.disabled = !value;
+              if (input) input.dispatchEvent(new Event("change", { bubbles: true }));
+            };
+            select?.addEventListener("click", async () => {
+              if (select.disabled) return;
+              select.disabled = true;
+              try {
+                const result = await this.game.selectContentImage();
+                if (!result.canceled) update(result.dataUrl);
+              } catch (error) {
+                this.notify(error.message || "Unable to load the selected image.", "error");
+              } finally { select.disabled = false; }
+            });
+            remove?.addEventListener("click", () => update(""));
+            const mediaType = picker.closest("[data-scene-block]")?.querySelector('[data-block-field="mediaType"]');
+            mediaType?.addEventListener("change", () => {
+              const imageMode = mediaType.value === "image";
+              if (select) select.disabled = !imageMode;
+              if (preview) preview.hidden = !imageMode || !getInput()?.value;
+              if (placeholder) placeholder.hidden = !imageMode && Boolean(getInput()?.value);
+            });
+          });
           if (isNpc) {
             const portraitEditor = this.root.querySelector("[data-npc-portrait-editor]");
             const portraitInput = portraitEditor?.querySelector('[name="portraitCard"]');
