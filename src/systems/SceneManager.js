@@ -101,11 +101,16 @@ export class SceneManager {
       };
     }
 
+    const entry = this.getSceneEntry(scene);
+    if (!entry.success) {
+      return entry;
+    }
+
     this.completionCallback = onComplete;
     this.updateSceneState({
       sceneId,
       rootSceneId: sceneId,
-      blockId: scene.startBlockId ?? scene.blocks[0].id,
+      blockId: entry.blockId,
       choices: [],
       variables: structuredClone(initialVariables),
       active: true,
@@ -320,7 +325,34 @@ export class SceneManager {
     return { ...result, active: false, view: this.getView() };
   }
 
+  getSceneEntry(scene) {
+    if (!Array.isArray(scene?.blocks) || scene.blocks.length === 0) {
+      return { success: false, message: `Scene "${scene?.id ?? "unknown"}" has no blocks.` };
+    }
+
+    const ids = new Set();
+    for (const block of scene.blocks) {
+      if (!block || typeof block.id !== "string" || !block.id.trim()) {
+        return { success: false, message: `Scene "${scene.id}" contains a block without a valid ID.` };
+      }
+      if (ids.has(block.id)) {
+        return { success: false, message: `Scene "${scene.id}" contains duplicate block ID "${block.id}".` };
+      }
+      ids.add(block.id);
+    }
+
+    const blockId = scene.startBlockId ?? scene.blocks[0].id;
+    if (typeof blockId !== "string" || !ids.has(blockId)) {
+      return {
+        success: false,
+        message: `Scene "${scene.id}" has an invalid configured start block "${String(blockId ?? "")}".`,
+      };
+    }
+    return { success: true, blockId };
+  }
+
   getSequentialDestination(scene, block) {
+    if (!Array.isArray(scene?.blocks) || !block?.id) return null;
     const index = scene.blocks.findIndex((entry) => entry.id === block.id);
     const nextBlock = scene.blocks[index + 1];
 
@@ -345,7 +377,21 @@ export class SceneManager {
   moveTo(destination) {
     const session = this.getCurrentSession();
     const currentScene = this.getCurrentScene();
+    if (!destination || typeof destination !== "object" || Array.isArray(destination)) {
+      return { success: false, message: "Scene destination must be an object." };
+    }
+    if (!currentScene) {
+      return { success: false, message: "The current scene no longer exists." };
+    }
+
     const targetSceneId = destination.sceneId ?? currentScene.id;
+    if (typeof targetSceneId !== "string" || !targetSceneId) {
+      return { success: false, message: "Scene destination has no valid scene ID." };
+    }
+    if (destination.sceneId && destination.sceneId !== currentScene.id && destination.blockId) {
+      return { success: false, message: "A jump to another scene must use that scene's configured entry point." };
+    }
+
     const targetScene = this.getScene(targetSceneId);
     if (!targetScene) {
       return {
@@ -354,14 +400,13 @@ export class SceneManager {
       };
     }
 
-    const targetBlockId =
-      destination.blockId ??
-      targetScene.startBlockId ??
-      targetScene.blocks[0]?.id;
-    if (!targetScene.blocks.some((block) => block.id === targetBlockId)) {
+    const entry = this.getSceneEntry(targetScene);
+    if (!entry.success) return entry;
+    const targetBlockId = destination.blockId ?? entry.blockId;
+    if (typeof targetBlockId !== "string" || !targetScene.blocks.some((block) => block.id === targetBlockId)) {
       return {
         success: false,
-        message: `Unknown destination block: ${targetBlockId}`,
+        message: `Unknown destination block: ${String(targetBlockId ?? "")}`,
       };
     }
 
