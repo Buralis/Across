@@ -1210,6 +1210,14 @@ export class Game {
     const scenesById = new Map(
       this.content.getCollection("scenes").map((scene) => [scene.id, scene]),
     );
+    const activities = this.content.getCollection("activities");
+    const sceneHistoryContext = {
+      scenesById,
+      npcsById: new Map(this.content.getCollection("npcs").map((npc) => [npc.id, npc])),
+      mainActivitiesById: new Map(activities.filter((activity) => activity.type !== "sub").map((activity) => [activity.id, activity])),
+      subActivitiesById: new Map(activities.filter((activity) => activity.type === "sub").map((activity) => [activity.id, activity])),
+      questsById: new Map(this.content.getCollection("quests").map((quest) => [quest.id, quest])),
+    };
     if (
       !isRecord(snapshot.scene) ||
       typeof snapshot.scene.active !== "boolean" ||
@@ -1242,7 +1250,7 @@ export class Game {
             (!snapshot.scene.visitedSceneIds.includes(snapshot.scene.sceneId) ||
               (snapshot.scene.rootSceneId &&
                 !snapshot.scene.visitedSceneIds.includes(snapshot.scene.rootSceneId)))))) ||
-      snapshot.scene.history.some((entry) => !isValidSceneHistoryEntry(entry, scenesById))
+      snapshot.scene.history.some((entry) => !isValidSceneHistoryEntry(entry, sceneHistoryContext))
     ) {
       throw new Error("Save data has invalid scene progress.");
     }

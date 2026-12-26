@@ -18,7 +18,8 @@ function isValidSceneChoice(choice) {
     typeof choice.choiceId === "string" && choice.choiceId.trim().length > 0;
 }
 
-export function isValidSceneHistoryEntry(entry, scenesById = null) {
+export function isValidSceneHistoryEntry(entry, context = null) {
+  const scenesById = context instanceof Map ? context : context?.scenesById ?? null;
   if (!isRecord(entry)) return false;
   if (entry.sceneId !== undefined &&
     (typeof entry.sceneId !== "string" || !entry.sceneId.trim())) return false;
@@ -57,6 +58,20 @@ export function isValidSceneHistoryEntry(entry, scenesById = null) {
     if (source.type !== "npc" && entry.npcId != null) return false;
   } else if (entry.npcId != null) {
     return false;
+  }
+
+  if (context && !(context instanceof Map) && entry.source != null) {
+    const source = entry.source;
+    if (source.type === "npc" && !context.npcsById?.has(source.npcId)) return false;
+    if (source.type === "activity") {
+      const mainActivity = context.mainActivitiesById?.get(source.mainActivityId);
+      const subActivity = context.subActivitiesById?.get(source.subActivityId);
+      if (!mainActivity || !subActivity || !mainActivity.subActivityIds?.includes(subActivity.id)) return false;
+    }
+    if (source.type === "quest") {
+      const quest = context.questsById?.get(source.questId);
+      if (!quest || !quest.stages?.some((stage) => stage.id === source.stageId)) return false;
+    }
   }
 
   if (scenesById instanceof Map) {

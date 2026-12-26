@@ -66,3 +66,17 @@ test("validates source-specific metadata and NPC identity consistency", () => {
   assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "quest", questId: "quest_a", stageId: "stage_a" }, npcId: "maya" }), false);
   assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "quest", questId: "quest_a", stageId: "stage_a" }, npcId: null }), true);
 });
+
+test("validates history source references against loaded content", () => {
+  const context = {
+    scenesById: new Map(),
+    npcsById: new Map([["maya", { id: "maya" }]]),
+    mainActivitiesById: new Map([["work", { id: "work", subActivityIds: ["paperwork"] }]]),
+    subActivitiesById: new Map([["paperwork", { id: "paperwork" }]]),
+    questsById: new Map([["intro_quest", { id: "intro_quest", stages: [{ id: "first" }] }]]),
+  };
+  assert.equal(isValidSceneHistoryEntry(validEntry, context), true);
+  assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "npc", npcId: "missing" } }, context), false);
+  assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "activity", mainActivityId: "work", subActivityId: "missing" }, npcId: null }, context), false);
+  assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "quest", questId: "intro_quest", stageId: "missing" }, npcId: null }, context), false);
+});
