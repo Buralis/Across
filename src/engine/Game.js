@@ -19,7 +19,7 @@ import { PackManager } from "../systems/PackManager.js";
 import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
 import { isValidSceneCheckResult, isValidSceneCheck } from "../systems/SceneCheckResult.js";
 import { isValidSceneVariables } from "../systems/SceneVariables.js";
-import { isValidSceneHistoryEntry } from "../systems/SceneHistory.js";
+import { areSceneProgressReferencesValid, isValidSceneHistoryEntry } from "../systems/SceneHistory.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -1232,14 +1232,7 @@ export class Game {
       throw new Error("Save data has invalid scene state.");
     }
     if (
-      snapshot.scene.choices.some(
-        (choice) =>
-          !isRecord(choice) ||
-          typeof choice.sceneId !== "string" ||
-          typeof choice.blockId !== "string" ||
-          typeof choice.choiceId !== "string",
-      ) ||
-      (snapshot.scene.checks ?? []).some((check) => !isValidSceneCheck(check)) ||
+      !areSceneProgressReferencesValid(snapshot.scene.choices, snapshot.scene.checks ?? [], scenesById) ||
       (snapshot.scene.lastCheckResult != null &&
         !isValidSceneCheckResult(snapshot.scene.lastCheckResult)) ||
       (snapshot.scene.visitedSceneIds !== undefined &&

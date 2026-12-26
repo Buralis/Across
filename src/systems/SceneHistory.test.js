@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidSceneHistoryEntry } from "./SceneHistory.js";
+import { areSceneProgressReferencesValid, isValidSceneHistoryEntry } from "./SceneHistory.js";
 
 const validEntry = {
   sceneId: "intro",
@@ -79,4 +79,15 @@ test("validates history source references against loaded content", () => {
   assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "npc", npcId: "missing" } }, context), false);
   assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "activity", mainActivityId: "work", subActivityId: "missing" }, npcId: null }, context), false);
   assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "quest", questId: "intro_quest", stageId: "missing" }, npcId: null }, context), false);
+});
+test("validates active scene decisions against their original blocks", () => {
+  const scenes = new Map([
+    ["intro", { id: "intro", blocks: [{ id: "question", type: "choice", choices: [{ id: "yes" }] }, { id: "skill", type: "check" }] }],
+  ]);
+  const choices = [{ sceneId: "intro", blockId: "question", choiceId: "yes" }];
+  const checks = [{ sceneId: "intro", blockId: "skill", result: { success: true, roll: 20, target: 60, outcome: "success" } }];
+  assert.equal(areSceneProgressReferencesValid(choices, checks, scenes), true);
+  assert.equal(areSceneProgressReferencesValid([{ ...choices[0], choiceId: "missing" }], checks, scenes), false);
+  assert.equal(areSceneProgressReferencesValid(choices, [{ ...checks[0], blockId: "question" }], scenes), false);
+  assert.equal(areSceneProgressReferencesValid(choices, [{ ...checks[0], sceneId: "missing" }], scenes), false);
 });

@@ -18,16 +18,33 @@ function isValidSceneChoice(choice) {
     typeof choice.choiceId === "string" && choice.choiceId.trim().length > 0;
 }
 
+export function areSceneProgressReferencesValid(choices, checks, scenesById = null) {
+  if (!Array.isArray(choices) || !choices.every(isValidSceneChoice) ||
+    !Array.isArray(checks) || !checks.every(isValidSceneCheck)) return false;
+  if (!(scenesById instanceof Map)) return true;
+
+  for (const choice of choices) {
+    const scene = scenesById.get(choice.sceneId);
+    const block = scene?.blocks?.find((candidate) => candidate.id === choice.blockId);
+    if (block?.type !== "choice" || !Array.isArray(block.choices) ||
+      !block.choices.some((candidate) => candidate?.id === choice.choiceId)) return false;
+  }
+  for (const check of checks) {
+    const scene = scenesById.get(check.sceneId);
+    if (scene?.blocks?.find((candidate) => candidate.id === check.blockId)?.type !== "check") return false;
+  }
+  return true;
+}
+
 export function isValidSceneHistoryEntry(entry, context = null) {
   const scenesById = context instanceof Map ? context : context?.scenesById ?? null;
   if (!isRecord(entry)) return false;
   if (entry.sceneId !== undefined &&
     (typeof entry.sceneId !== "string" || !entry.sceneId.trim())) return false;
   if (entry.completed !== undefined && typeof entry.completed !== "boolean") return false;
-  if (entry.choices !== undefined &&
-    (!Array.isArray(entry.choices) || !entry.choices.every(isValidSceneChoice))) return false;
-  if (entry.checks !== undefined &&
-    (!Array.isArray(entry.checks) || !entry.checks.every(isValidSceneCheck))) return false;
+  if (entry.choices !== undefined && !Array.isArray(entry.choices)) return false;
+  if (entry.checks !== undefined && !Array.isArray(entry.checks)) return false;
+  if (!areSceneProgressReferencesValid(entry.choices ?? [], entry.checks ?? [], scenesById)) return false;
   if (entry.variables !== undefined && !isValidSceneVariables(entry.variables)) return false;
   if (entry.visitedSceneIds !== undefined &&
     (!Array.isArray(entry.visitedSceneIds) ||
@@ -83,17 +100,7 @@ export function isValidSceneHistoryEntry(entry, context = null) {
     ];
     if (referencedSceneIds.some((sceneId) => !scenesById.has(sceneId))) return false;
 
-    for (const choice of entry.choices ?? []) {
-      const scene = scenesById.get(choice.sceneId);
-      const block = scene?.blocks?.find((candidate) => candidate.id === choice.blockId);
-      if (block?.type !== "choice" || !Array.isArray(block.choices) ||
-        !block.choices.some((candidate) => candidate?.id === choice.choiceId)) return false;
-    }
 
-    for (const check of entry.checks ?? []) {
-      const scene = scenesById.get(check.sceneId);
-      if (scene?.blocks?.find((candidate) => candidate.id === check.blockId)?.type !== "check") return false;
-    }
   }
 
   return true;
