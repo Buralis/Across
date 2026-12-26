@@ -109,6 +109,7 @@ export class ScenePlayer {
     if (!root) throw new Error("ScenePlayer requires a root element.");
     this.root = root;
     this.mediaElement = null;
+    this.actionPending = false;
     this.onContinue = onContinue;
     this.onChoose = onChoose;
     this.onResolveCheck = onResolveCheck;
@@ -122,6 +123,7 @@ export class ScenePlayer {
       throw new Error("ScenePlayer requires an active scene view.");
     }
 
+    this.actionPending = false;
     const block = view.block;
     const canContinue = block.type === "text" ||
       (block.type === "media" && block.waitForContinue === true) ||
@@ -155,18 +157,55 @@ ${renderSceneBlock(view)}
     `, this.mediaElement);
     this.mediaElement = this.root.querySelector(".scene-media > video, .scene-media > img");
 
-    this.root.querySelector('[data-scene-action="continue"]')
-      ?.addEventListener("click", () => this.onContinue());
-    this.root.querySelector('[data-scene-action="check"]')
-      ?.addEventListener("click", () => this.onResolveCheck?.());
-    this.root.querySelector('[data-scene-action="end"]')
-      ?.addEventListener("click", () => this.onEnd?.());
-    this.root.querySelector('[data-scene-action="save-load"]')
-      ?.addEventListener("click", () => this.onSaveLoad?.());
-    this.root.querySelector('[data-scene-action="pass-time"]')
-      ?.addEventListener("click", () => this.onPassTime?.());
+    const runAction = (button, action) => {
+      button?.addEventListener("click", () => {
+        if (this.actionPending || button.disabled) return;
+        this.actionPending = true;
+        this.root.querySelectorAll("button").forEach((entry) => {
+          entry.disabled = true;
+        });
+        try {
+          const result = action();
+          if (result && typeof result.then === "function") {
+            result.catch(() => {
+              this.actionPending = false;
+              this.root.querySelectorAll("button").forEach((entry) => {
+                entry.disabled = false;
+              });
+            });
+          }
+        } catch (error) {
+          this.actionPending = false;
+          this.root.querySelectorAll("button").forEach((entry) => {
+            entry.disabled = false;
+          });
+          throw error;
+        }
+      });
+    };
+
+    runAction(
+      this.root.querySelector('[data-scene-action="continue"]'),
+      () => this.onContinue(),
+    );
+    runAction(
+      this.root.querySelector('[data-scene-action="check"]'),
+      () => this.onResolveCheck?.(),
+    );
+    runAction(
+      this.root.querySelector('[data-scene-action="end"]'),
+      () => this.onEnd?.(),
+    );
+    runAction(
+      this.root.querySelector('[data-scene-action="save-load"]'),
+      () => this.onSaveLoad?.(),
+    );
+    runAction(
+      this.root.querySelector('[data-scene-action="pass-time"]'),
+      () => this.onPassTime?.(),
+    );
     this.root.querySelectorAll("[data-scene-choice]").forEach((button) => {
-      button.addEventListener("click", () => this.onChoose(button.dataset.sceneChoice));
+      runAction(button, () => this.onChoose(button.dataset.sceneChoice));
     });
   }
 }

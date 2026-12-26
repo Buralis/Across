@@ -223,6 +223,36 @@ test("rejects incomplete D100 results without advancing the scene", () => {
   assert.equal(getState().scene.lastCheckResult, null);
 });
 
+test("rejects D100 results whose success flag contradicts roll and target", () => {
+  const { manager, getState } = createManager([{
+    id: "check_scene",
+    blocks: [
+      { id: "check", type: "check", check: {
+        attributeId: "strength",
+        difficulty: 10,
+        successNext: { blockId: "success" },
+        failureNext: { blockId: "failure" },
+      } },
+      { id: "success", type: "end" },
+      { id: "failure", type: "end" },
+    ],
+  }]);
+  manager.resolveCheck = () => ({
+    success: true,
+    roll: 80,
+    target: 60,
+    outcome: "success",
+  });
+  manager.start("check_scene");
+
+  const result = manager.resolveCurrentCheck();
+
+  assert.equal(result.success, false);
+  assert.match(result.message, /invalid result/i);
+  assert.equal(getState().scene.blockId, "check");
+  assert.equal(getState().scene.lastCheckResult, null);
+});
+
 test("rejects inconsistent D100 outcome and success values", () => {
   const { manager, getState } = createManager([{
     id: "check_scene",

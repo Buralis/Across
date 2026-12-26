@@ -320,7 +320,10 @@ export class SceneManager {
       checkResult.roll < 1 ||
       checkResult.roll > 100 ||
       !Number.isFinite(checkResult.target) ||
+      checkResult.target < 1 ||
+      checkResult.target > 100 ||
       !validOutcomes.has(checkResult.outcome) ||
+      checkResult.success !== (checkResult.roll <= checkResult.target) ||
       checkResult.success !== ["success", "critical_success"].includes(checkResult.outcome)
     ) {
       return {
