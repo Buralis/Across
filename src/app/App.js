@@ -962,18 +962,29 @@ export class App {
               const draftBlocks = editors.map((card) => {
                 const type = card.dataset.blockType;
                 const block = { id: card.querySelector('[data-block-field="id"]')?.value.trim(), type };
+                const readField = (name) => card.querySelector('[data-block-field="' + name + '"]')?.value ?? "";
                 const readDestination = (select) => {
                   try { return JSON.parse(select?.value || "null"); } catch { return null; }
                 };
-                if (type === "choice") {
+                if (type === "text") {
+                  block.content = readField("content");
+                } else if (type === "media") {
+                  block.src = readField("src");
+                  block.action = readField("action");
+                } else if (type === "choice") {
                   block.choices = [...card.querySelectorAll("[data-scene-choice-editor]")].map((choice) => ({
+                    id: choice.querySelector('[data-choice-field="id"]')?.value.trim() ?? "",
+                    text: choice.querySelector('[data-choice-field="text"]')?.value.trim() ?? "",
                     destination: readDestination(choice.querySelector("[data-choice-destination]")),
                   }));
                 } else if (type === "condition") {
+                  block.condition = { path: [card.querySelector("[data-condition-root]")?.value, card.querySelector("[data-condition-path]")?.value].filter(Boolean).join("."), operator: card.querySelector("[data-condition-operator]")?.value ?? "" };
                   block.trueNext = readDestination(card.querySelector('[data-block-destination="true"]'));
                   block.falseNext = readDestination(card.querySelector('[data-block-destination="false"]'));
                 } else if (type === "check") {
                   block.check = {
+                    attributeId: readField("attributeId"),
+                    difficulty: Number(readField("difficulty")),
                     successNext: readDestination(card.querySelector('[data-block-destination="success"]')),
                     failureNext: readDestination(card.querySelector('[data-block-destination="failure"]')),
                   };
@@ -997,15 +1008,17 @@ export class App {
               if (summary) {
                 const reachableCount = flow.reachable.size;
                 const total = draftBlocks.filter((block) => block.id).length;
-                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size;
+                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size + flow.contentIssues.length;
                 const parts = [reachableCount + " of " + total + " blocks reachable"];
                 if (flow.unreachable.length) parts.push(flow.unreachable.length + " unreachable");
                 if (flow.invalidDestinations.length) parts.push(flow.invalidDestinations.length + " invalid destinations");
+                if (flow.contentIssues.length) parts.push(flow.contentIssues.length + " content issues");
                 if (flow.duplicateIds.size) parts.push(flow.duplicateIds.size + " duplicate IDs");
                 parts.push(flow.edgeCount + " links");
                 summary.textContent = parts.join(" · ");
                 summary.dataset.hasWarnings = String(warningCount > 0);
                 summary.title = [
+                  ...flow.contentIssues.map((entry) => (entry.blockId || "Block") + ": " + entry.message),
                   ...flow.invalidDestinations.map((entry) => entry.from + ": " + entry.reason),
                   ...[...flow.duplicateIds].map((id) => "Duplicate block ID: " + id),
                   ...flow.unreachable.map((id) => "Unreachable block: " + id),
@@ -1020,6 +1033,8 @@ export class App {
                 if (!flow.reachable.has(id)) problems.push("Unreachable");
                 if (flow.duplicateIds.has(id)) problems.push("Duplicate ID");
                 if (flow.invalidByBlock.has(id)) problems.push("Invalid destination");
+                const issues = flow.contentIssues.filter((entry) => entry.blockId === id);
+                if (issues.length) problems.push(issues.length + " content issue" + (issues.length === 1 ? "" : "s"));
                 status.textContent = problems.length
                   ? problems.join(" · ")
                   : "Reachable · " + incoming + " incoming";

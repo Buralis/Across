@@ -41,6 +41,21 @@ test("reports dangling local destinations and duplicate block IDs", () => {
   assert.equal(result.invalidByBlock.has("start"), true);
 });
 
+test("reports incomplete content and missing destinations by block", () => {
+  const result = analyzeSceneFlow([
+    { id: "empty_text", type: "text", content: "  " },
+    { id: "empty_media", type: "media", src: "" },
+    { id: "choice", type: "choice", choices: [{ id: "", text: "", destination: null }] },
+    { id: "condition", type: "condition", condition: {}, trueNext: null, falseNext: null },
+    { id: "jump", type: "jump", destination: null },
+  ], "empty_text", "scene_a");
+
+  assert.equal(result.contentIssues.length, 8);
+  assert.deepEqual([...new Set(result.contentIssues.map((entry) => entry.blockId))], [
+    "empty_text", "empty_media", "choice", "condition", "jump",
+  ]);
+});
+
 test("tracks explicit incoming links for safe deletion", () => {
   const result = analyzeSceneFlow([
     { id: "start", type: "choice", choices: [{ destination: { blockId: "target" } }] },

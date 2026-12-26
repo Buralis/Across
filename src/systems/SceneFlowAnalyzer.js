@@ -40,27 +40,45 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
 
   const edges = [];
   const invalidDestinations = [];
+  const contentIssues = [];
+  const issue = (block, message) => contentIssues.push({ blockId: block?.id ?? "", message });
   entries.forEach((block, index) => {
-    if (!block?.id) return;
-    if (block.type === "choice") {
-      for (const choice of block.choices ?? []) {
-        addDestination(edges, invalidDestinations, block.id, choice.destination, ids, sceneId);
+    if (!block || typeof block !== "object") return;
+    if (typeof block.id !== "string" || !block.id.trim()) issue(block, "Missing block ID.");
+    if (!block.id) return;
+    if (block.type === "text") {
+      if (typeof block.content !== "string" || !block.content.trim()) issue(block, "Text block has no content.");
+    } else if (block.type === "media") {
+      if (block.action !== "hide" && (typeof block.src !== "string" || !block.src.trim())) issue(block, "Media block has no asset path.");
+    } else if (block.type === "choice") {
+      if (!Array.isArray(block.choices) || !block.choices.length) issue(block, "Choice block has no responses.");
+      for (const [choiceIndex, choice] of (block.choices ?? []).entries()) {
+        if (!choice?.id?.trim() || !choice?.text?.trim()) issue(block, "Response " + (choiceIndex + 1) + " needs an ID and text.");
+        if (!choice?.destination) issue(block, "Response " + (choiceIndex + 1) + " has no destination.");
+        addDestination(edges, invalidDestinations, block.id, choice?.destination, ids, sceneId);
       }
     } else if (block.type === "condition") {
+      if (!block.condition?.path || !block.condition?.operator) issue(block, "Condition is incomplete.");
+      if (!block.trueNext) issue(block, "True destination is missing.");
+      if (!block.falseNext) issue(block, "False destination is missing.");
       addDestination(edges, invalidDestinations, block.id, block.trueNext, ids, sceneId);
       addDestination(edges, invalidDestinations, block.id, block.falseNext, ids, sceneId);
     } else if (block.type === "check") {
+      if (!block.check?.attributeId || !Number.isFinite(block.check?.difficulty)) issue(block, "D100 check needs an attribute and difficulty.");
+      if (!block.check?.successNext) issue(block, "Success destination is missing.");
+      if (!block.check?.failureNext) issue(block, "Failure destination is missing.");
       addDestination(edges, invalidDestinations, block.id, block.check?.successNext, ids, sceneId);
       addDestination(edges, invalidDestinations, block.id, block.check?.failureNext, ids, sceneId);
     } else if (block.type === "jump") {
+      if (!block.destination) issue(block, "Jump destination is missing.");
       addDestination(edges, invalidDestinations, block.id, block.destination, ids, sceneId);
-    } else if (block.type !== "end") {
-      if (Object.hasOwn(block, "next")) {
-        addDestination(edges, invalidDestinations, block.id, block.next, ids, sceneId);
-      } else {
-        const next = entries[index + 1];
-        if (next?.id) edges.push({ from: block.id, to: next.id, explicit: false });
-      }
+    } else if (block.type === "end") {
+      // End blocks deliberately have no outgoing edge.
+    } else if (Object.hasOwn(block, "next")) {
+      addDestination(edges, invalidDestinations, block.id, block.next, ids, sceneId);
+    } else {
+      const next = entries[index + 1];
+      if (next?.id) edges.push({ from: block.id, to: next.id, explicit: false });
     }
   });
 
@@ -93,6 +111,7 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     incoming,
     explicitIncoming,
     invalidDestinations,
+    contentIssues,
     invalidByBlock,
     duplicateIds,
     edgeCount: edges.length,
