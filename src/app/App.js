@@ -1047,6 +1047,33 @@ export class App {
               }
               const index = Number(button.dataset.blockRemove ?? button.dataset.blockUp ?? button.dataset.blockDown);
               const cards = [...blockContainer.children];
+              if (button.hasAttribute("data-block-duplicate")) {
+                const source = button.closest("[data-scene-block]");
+                if (!source) return;
+                const clone = source.cloneNode(true);
+                const idInput = clone.querySelector('[data-block-field="id"]');
+                const existingIds = new Set([...blockContainer.querySelectorAll('[data-block-field="id"]')].map((input) => input.value.trim()).filter(Boolean));
+                const baseId = (idInput?.value.trim() || source.dataset.blockType || "block") + "_copy";
+                let candidate = baseId;
+                let suffix = 2;
+                while (existingIds.has(candidate)) candidate = baseId + "_" + suffix++;
+                if (idInput) idInput.value = candidate;
+                const choiceIds = new Set();
+                clone.querySelectorAll("[data-scene-choice-editor]").forEach((choice, choiceIndex) => {
+                  const input = choice.querySelector('[data-choice-field="id"]');
+                  if (!input) return;
+                  const baseChoiceId = (input.value.trim() || "response_" + (choiceIndex + 1)) + "_copy";
+                  let nextId = baseChoiceId;
+                  let choiceSuffix = 2;
+                  while (choiceIds.has(nextId)) nextId = baseChoiceId + "_" + choiceSuffix++;
+                  choiceIds.add(nextId);
+                  input.value = nextId;
+                });
+                source.after(clone);
+                renderBlocks();
+                clone.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                return;
+              }
               if (button.hasAttribute("data-block-remove")) {
                 cards[index]?.remove();
               } else if (button.hasAttribute("data-block-up") && index > 0) {
