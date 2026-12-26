@@ -114,6 +114,7 @@ export class SceneManager {
       visitedSceneIds: [sceneId],
       blockId: entry.blockId,
       choices: [],
+      checks: [],
       variables: structuredClone(initialVariables),
       active: true,
       completed: false,
@@ -327,6 +328,14 @@ export class SceneManager {
     }
     this.updateSceneState({
       ...session,
+      checks: [
+        ...(Array.isArray(session.checks) ? session.checks : []),
+        {
+          sceneId: session.sceneId,
+          blockId: block.id,
+          result: structuredClone(checkResult),
+        },
+      ],
       lastCheckResult: checkResult,
     });
     return {
@@ -374,6 +383,7 @@ export class SceneManager {
       rootSceneId: session.rootSceneId,
       source: session.source,
       choices: structuredClone(session.choices),
+      checks: structuredClone(session.checks ?? []),
     };
     this.events.emit("scene:cancelled", result);
     return { ...result, active: false, view: this.getView() };
@@ -604,6 +614,7 @@ export class SceneManager {
       source: structuredClone(session.source),
       completed,
       choices: structuredClone(session.choices),
+      checks: structuredClone(session.checks ?? []),
       variables: structuredClone(session.variables),
       startedAt: structuredClone(session.startedAt ?? time),
       endedAt: {

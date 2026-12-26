@@ -447,3 +447,57 @@ test("does not persist a check result when its destination becomes invalid", () 
   assert.equal(getState().scene.lastCheckResult, null);
   assert.equal(getState().scene.history.at(-1).choices.length, 0);
 });
+
+test("preserves every resolved D100 check in the scene history", () => {
+  const { manager, getState } = createManager([{
+    id: "checked_scene",
+    blocks: [
+      { id: "first_check", type: "check", check: {
+        attributeId: "strength", difficulty: 10,
+        successNext: { blockId: "second_check" },
+        failureNext: { blockId: "second_check" },
+      } },
+      { id: "second_check", type: "check", check: {
+        attributeId: "agility", difficulty: 20,
+        successNext: { blockId: "finish" },
+        failureNext: { blockId: "finish" },
+      } },
+      { id: "finish", type: "end" },
+    ],
+  }]);
+  const results = [
+    { success: true, roll: 18, target: 60, outcome: "success" },
+    { success: false, roll: 82, target: 45, outcome: "failure" },
+  ];
+  manager.resolveCheck = () => results.shift();
+
+  manager.start("checked_scene");
+  manager.resolveCurrentCheck();
+  manager.resolveCurrentCheck();
+
+  assert.equal(getState().scene.active, false);
+  assert.deepEqual(getState().scene.history.at(-1).checks, [
+    { sceneId: "checked_scene", blockId: "first_check", result: { success: true, roll: 18, target: 60, outcome: "success" } },
+    { sceneId: "checked_scene", blockId: "second_check", result: { success: false, roll: 82, target: 45, outcome: "failure" } },
+  ]);
+});
+
+test("does not add an invalid D100 destination to the scene check history", () => {
+  const scene = { id: "checked_scene", blocks: [
+    { id: "check", type: "check", check: {
+      attributeId: "strength", difficulty: 10,
+      successNext: { blockId: "success" }, failureNext: { blockId: "failure" },
+    } },
+    { id: "success", type: "end" },
+    { id: "failure", type: "end" },
+  ] };
+  const { manager, getState } = createManager([scene]);
+  manager.resolveCheck = () => ({ success: true, roll: 20, target: 60, outcome: "success" });
+  manager.start("checked_scene");
+  scene.blocks[0].check.successNext = { blockId: "deleted" };
+
+  manager.resolveCurrentCheck();
+
+  assert.equal(getState().scene.checks.length, 0);
+  assert.deepEqual(getState().scene.history.at(-1).checks, []);
+});
