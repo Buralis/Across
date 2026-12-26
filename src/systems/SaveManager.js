@@ -115,7 +115,7 @@ export class SaveManager {
         };
       }
 
-      return await this.writeSaveUnlocked(slotId);
+      return await this.#writeSaveUnlocked(slotId);
     } catch (error) {
       return { success: false, message: error.message };
     }
@@ -142,14 +142,14 @@ export class SaveManager {
       }
 
       const existing = this.serializer.deserialize(serialized, slotId);
-      return await this.writeSaveUnlocked(slotId, existing.createdAt);
+      return await this.#writeSaveUnlocked(slotId, existing.createdAt);
     } catch (error) {
       return { success: false, message: error.message };
     }
     });
   }
 
-  async writeSaveUnlocked(slotId, createdAt = null) {
+  async #writeSaveUnlocked(slotId, createdAt = null) {
     if (!isValidSlotId(slotId)) {
       return { success: false, message: "That save slot ID is invalid." };
     }
@@ -236,10 +236,10 @@ export class SaveManager {
           }
         }
 
-        const result = await this.writeSaveUnlocked(slotId, createdAt);
+        const result = await this.#writeSaveUnlocked(slotId, createdAt);
 
         if (result.success) {
-          await this.pruneAutosavesUnlocked();
+          await this.#pruneAutosavesUnlocked();
         }
 
         return result;
@@ -250,10 +250,10 @@ export class SaveManager {
   }
 
   async pruneAutosaves() {
-    return this.withStorageLock(() => this.pruneAutosavesUnlocked());
+    return this.withStorageLock(() => this.#pruneAutosavesUnlocked());
   }
 
-  async pruneAutosavesUnlocked() {
+  async #pruneAutosavesUnlocked() {
     const entries = await this.storage.entries();
 
     const autosaves = entries
