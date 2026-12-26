@@ -87,3 +87,50 @@ test("validates the target scene before navigating into it", () => {
   assert.equal(result.success, false);
   assert.match(result.message, /invalid configured start block/);
 });
+
+
+test("refuses to start scenes with invalid block content or destinations", () => {
+  const { manager, getState } = createManager([{
+    id: "broken",
+    blocks: [
+      { id: "start", type: "text", content: "Hello" },
+      { id: "choice", type: "choice", choices: [{ id: "go", text: "Go", destination: { blockId: "missing" } }] },
+    ],
+  }]);
+
+  const result = manager.start("broken");
+  assert.equal(result.success, false);
+  assert.match(result.message, /cannot be played/);
+  assert.match(result.message, /Unknown block/);
+  assert.equal(getState().scene.active, false);
+});
+
+test("refuses to start scenes containing automatic navigation cycles", () => {
+  const { manager, getState } = createManager([{
+    id: "looping",
+    blocks: [
+      { id: "loop", type: "jump", destination: { blockId: "loop" } },
+    ],
+  }]);
+
+  const result = manager.start("looping");
+  assert.equal(result.success, false);
+  assert.match(result.message, /automatic navigation cycle/i);
+  assert.equal(getState().scene.active, false);
+});
+
+test("allows valid scenes with unreachable but well-formed blocks", () => {
+  const { manager, getState } = createManager([{
+    id: "valid",
+    startBlockId: "entry",
+    blocks: [
+      { id: "entry", type: "text", content: "Hello" },
+      { id: "end", type: "end" },
+      { id: "unused", type: "text", content: "Unused but valid" },
+    ],
+  }]);
+
+  const result = manager.start("valid");
+  assert.equal(result.success, true);
+  assert.equal(getState().scene.blockId, "entry");
+});

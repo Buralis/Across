@@ -1,4 +1,5 @@
 import { ConditionEvaluator } from "./ConditionEvaluator.js";
+import { analyzeSceneFlow } from "./SceneFlowAnalyzer.js";
 
 const MAX_AUTOMATIC_TRANSITIONS = 100;
 const MAX_SCENE_STEPS = 1000;
@@ -348,6 +349,24 @@ export class SceneManager {
         message: `Scene "${scene.id}" has an invalid configured start block "${String(blockId ?? "")}".`,
       };
     }
+    const flow = analyzeSceneFlow(scene.blocks, blockId, scene.id);
+    const validationMessages = [
+      ...flow.contentIssues.map((entry) => entry.message),
+      ...flow.invalidDestinations.map((entry) => entry.reason),
+      ...flow.automaticCycles.map((entry) => entry.message),
+    ];
+    if (validationMessages.length > 0) {
+      const uniqueMessages = [...new Set(validationMessages)];
+      const details = uniqueMessages.slice(0, 3).join(" ");
+      const remaining = uniqueMessages.length > 3
+        ? ` And ${uniqueMessages.length - 3} more issue(s).`
+        : "";
+      return {
+        success: false,
+        message: `Scene "${scene.id}" contains invalid content and cannot be played. ${details}${remaining}`,
+      };
+    }
+
     return { success: true, blockId };
   }
 
