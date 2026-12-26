@@ -76,7 +76,16 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
           if (block.mediaType === "image" && !isImage) issue(block, "Image media must use an assets/scenes/ path with an SVG, PNG, JPG or WEBP extension.");
           else if (block.mediaType === "video" && !isVideo) issue(block, "Video media must use an assets/scenes/ path with an MP4 or WEBM extension.");
           else if (!["image", "video"].includes(block.mediaType)) issue(block, 'Unsupported media type "' + String(block.mediaType ?? "") + '".');
+          if (block.mediaType === "image" && (block.controls !== undefined || block.autoplay !== undefined)) {
+            issue(block, "Image media cannot define video controls or autoplay.");
+          }
         }
+        if (block.alt !== undefined && typeof block.alt !== "string") issue(block, "Media alt text must be a string.");
+        if (block.waitForContinue !== undefined && typeof block.waitForContinue !== "boolean") {
+          issue(block, "Media waitForContinue must be a boolean.");
+        }
+        if (block.controls !== undefined && typeof block.controls !== "boolean") issue(block, "Media controls must be a boolean.");
+        if (block.autoplay !== undefined && typeof block.autoplay !== "boolean") issue(block, "Media autoplay must be a boolean.");
       }
     } else if (block.type === "choice") {
       if (!Array.isArray(block.choices) || !block.choices.length) issue(block, "Choice block has no responses.");
