@@ -1207,6 +1207,9 @@ export class Game {
       throw new Error("Save data has an incomplete pending activity scene.");
     }
 
+    const scenesById = new Map(
+      this.content.getCollection("scenes").map((scene) => [scene.id, scene]),
+    );
     if (
       !isRecord(snapshot.scene) ||
       typeof snapshot.scene.active !== "boolean" ||
@@ -1239,7 +1242,7 @@ export class Game {
             (!snapshot.scene.visitedSceneIds.includes(snapshot.scene.sceneId) ||
               (snapshot.scene.rootSceneId &&
                 !snapshot.scene.visitedSceneIds.includes(snapshot.scene.rootSceneId)))))) ||
-      snapshot.scene.history.some((entry) => !isValidSceneHistoryEntry(entry))
+      snapshot.scene.history.some((entry) => !isValidSceneHistoryEntry(entry, scenesById))
     ) {
       throw new Error("Save data has invalid scene progress.");
     }

@@ -40,3 +40,18 @@ test("rejects malformed scene source and completion metadata", () => {
   assert.equal(isValidSceneHistoryEntry({ ...validEntry, completed: "yes" }), false);
   assert.equal(isValidSceneHistoryEntry({ ...validEntry, npcId: 42 }), false);
 });
+test("rejects history entries that reference scenes removed from content", () => {
+  const scenes = new Map([["intro", { id: "intro", blocks: [] }]]);
+  assert.equal(isValidSceneHistoryEntry(validEntry, scenes), false);
+});
+
+test("validates saved choices and checks against their original scene blocks", () => {
+  const scenes = new Map([
+    ["intro", { id: "intro", blocks: [{ id: "question", type: "choice", choices: [{ id: "yes" }] }, { id: "skill", type: "check" }] }],
+    ["follow_up", { id: "follow_up", blocks: [] }],
+  ]);
+  const entry = { ...validEntry, checks: [{ sceneId: "intro", blockId: "skill", result: { success: true, roll: 20, target: 60, outcome: "success" } }] };
+  assert.equal(isValidSceneHistoryEntry(entry, scenes), true);
+  assert.equal(isValidSceneHistoryEntry({ ...entry, choices: [{ sceneId: "intro", blockId: "skill", choiceId: "yes" }] }, scenes), false);
+  assert.equal(isValidSceneHistoryEntry({ ...entry, checks: [{ sceneId: "intro", blockId: "question", result: { success: true, roll: 20, target: 60, outcome: "success" } }] }, scenes), false);
+});
