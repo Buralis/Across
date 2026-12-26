@@ -151,37 +151,21 @@ export class SceneManager {
     if (!block) {
       return this.complete(false, "Scene navigation reached missing content.");
     }
-    if (block.type === "end") {
-      return this.finishEndNode();
-    }
+    if (block.type === "end") return this.finishEndNode();
 
-    if (block.type === "media" && block.waitForContinue === true) {
-      const scene = this.getCurrentScene();
-      const nextBlock = this.getNextDestination(scene, block);
-      if (!nextBlock) return this.complete(true, "Scene completed.");
-      return this.navigateTo(nextBlock);
-    }
-
-    if (block.type !== "text") {
+    const canContinue = block.type === "text" ||
+      (block.type === "media" && block.waitForContinue === true);
+    if (!canContinue) {
       return {
         success: false,
         message: "This scene block requires a different interaction.",
       };
     }
 
-    const scene = this.getCurrentScene();
-    if (Object.hasOwn(block, "next") && block.next === null) {
-      return this.complete(true, "Scene completed.");
-    }
-
-    const nextBlock = this.getNextDestination(scene, block);
-    if (!nextBlock) {
-      return this.complete(true, "Scene completed.");
-    }
-
+    const nextBlock = this.getNextDestination(this.getCurrentScene(), block);
+    if (!nextBlock) return this.complete(true, "Scene completed.");
     return this.navigateTo(nextBlock);
   }
-
   applySceneEffects(effects = [], defaultSource) {
     if (!Array.isArray(effects) || effects.length === 0) {
       return {
@@ -556,76 +540,37 @@ export class SceneManager {
         return this.complete(true, block.message ?? "Scene completed.");
       }
       if (block.type === "media") {
-        const media =
-          block.action === "hide"
-            ? null
-            : {
-              type: block.mediaType,
-              src: block.src,
-              alt: block.alt ?? "",
-              ...(block.controls !== undefined
-                ? { controls: block.controls }
-                : {}),
-              ...(block.autoplay !== undefined
-                ? { autoplay: block.autoplay }
-                : {}),
-            };
-
-        this.updateSceneState({
-          ...session,
-          media,
-        });
+        const media = block.action === "hide"
+          ? null
+          : {
+            type: block.mediaType,
+            src: block.src,
+            alt: block.alt ?? "",
+            ...(block.controls !== undefined ? { controls: block.controls } : {}),
+            ...(block.autoplay !== undefined ? { autoplay: block.autoplay } : {}),
+          };
+        this.updateSceneState({ ...session, media });
 
         if (block.waitForContinue === true) {
-          return {
-            success: true,
-            active: true,
-            view: this.getView(),
-          };
+          return { success: true, active: true, view: this.getView() };
         }
-
-        const nextBlock = this.getNextDestination(scene, block);
-
-        if (!nextBlock) {
-          return this.complete(true, "Scene completed.");
-        }
-
-        const navigation = this.moveTo(nextBlock);
-
-        if (!navigation.success) {
-          return this.complete(false, navigation.message);
-        }
-
-        continue;
-      }
-      if (block.type === "effect") {
+      } else if (block.type === "effect") {
         const effectResult = this.applySceneEffects(
           block.effects,
-          block.effectSource ?? {
-            type: "scene_effect",
-            id: block.id,
-          },
+          block.effectSource ?? { type: "scene_effect", id: block.id },
         );
-
         if (effectResult.success === false) {
           return this.complete(false, effectResult.message);
         }
-
-        const nextBlock = this.getNextDestination(scene, block);
-
-        if (!nextBlock) {
-          return this.complete(true, "Scene completed.");
-        }
-
-        const navigation = this.moveTo(nextBlock);
-
-        if (!navigation.success) {
-          return this.complete(false, navigation.message);
-        }
-
-        continue;
       }
 
+      if (block.type === "media" || block.type === "effect") {
+        const nextBlock = this.getNextDestination(scene, block);
+        if (!nextBlock) return this.complete(true, "Scene completed.");
+        const navigation = this.moveTo(nextBlock);
+        if (!navigation.success) return this.complete(false, navigation.message);
+        continue;
+      }
       let destination;
       if (block.type === "jump") {
         destination = block.destination;
