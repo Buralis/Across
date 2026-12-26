@@ -2277,7 +2277,8 @@ export class Game {
       const interaction = scene.interaction;
       if (!interaction || (interaction.npcId !== npcId && interaction.npcId !== "*")) return false;
       if (interaction.repeatable === false && history.some((entry) =>
-        entry.sceneId === scene.id && entry.npcId === npcId && entry.completed === true
+        (entry.sceneId === scene.id || entry.visitedSceneIds?.includes(scene.id)) &&
+        entry.npcId === npcId && entry.completed === true
       )) return false;
       return this.sceneManager.conditionEvaluator.evaluateAll(interaction.availableWhen ?? [], state);
     });

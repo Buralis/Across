@@ -111,6 +111,7 @@ export class SceneManager {
     this.updateSceneState({
       sceneId,
       rootSceneId: sceneId,
+      visitedSceneIds: [sceneId],
       blockId: entry.blockId,
       choices: [],
       variables: structuredClone(initialVariables),
@@ -465,8 +466,15 @@ export class SceneManager {
       );
     }
 
+    const visitedSceneIds = [...new Set([
+      ...(Array.isArray(session.visitedSceneIds)
+        ? session.visitedSceneIds
+        : [session.rootSceneId ?? session.sceneId]),
+      targetSceneId,
+    ].filter((id) => typeof id === "string" && id.length > 0))];
     this.updateSceneState({
       ...session,
+      visitedSceneIds,
       // Media belongs to the scene session, not to an individual text block.
       // Keep it explicit during navigation so branch changes cannot drop it.
       media: session.media ?? null,
@@ -589,6 +597,12 @@ export class SceneManager {
     const time = this.getGameState().time;
     const historyEntry = {
       sceneId: session.rootSceneId ?? session.sceneId,
+      visitedSceneIds: [...new Set(
+        (Array.isArray(session.visitedSceneIds)
+          ? session.visitedSceneIds
+          : [session.rootSceneId ?? session.sceneId])
+          .filter((id) => typeof id === "string" && id.length > 0),
+      )],
       npcId: session.source?.type === "npc" ? session.source.npcId : null,
       source: structuredClone(session.source),
       completed,

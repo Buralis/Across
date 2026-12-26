@@ -383,3 +383,33 @@ test("text blocks with an explicit null destination finish instead of falling th
   assert.equal(getState().scene.active, false);
   assert.equal(getState().scene.blockId, "first");
 });
+test("records every scene visited through cross-scene jumps for repeatability history", () => {
+  const { manager, getState } = createManager([
+    { id: "root", blocks: [{ id: "jump", type: "jump", destination: { sceneId: "follow_up" } }] },
+    { id: "follow_up", blocks: [{ id: "finish", type: "end" }] },
+  ]);
+
+  const started = manager.start("root");
+  assert.equal(started.success, true);
+  assert.deepEqual(getState().scene.visitedSceneIds, ["root", "follow_up"]);
+  assert.equal(getState().scene.sceneId, "follow_up");
+
+  const finished = manager.finishEndNode();
+  assert.equal(finished.completed, true);
+  assert.deepEqual(getState().scene.history.at(-1).visitedSceneIds, ["root", "follow_up"]);
+  assert.equal(getState().scene.history.at(-1).sceneId, "root");
+});
+
+test("keeps legacy active sessions compatible when recording visited scenes", () => {
+  const { manager, getState } = createManager([
+    { id: "root", blocks: [{ id: "jump", type: "jump", destination: { sceneId: "follow_up" } }] },
+    { id: "follow_up", blocks: [{ id: "finish", type: "end" }] },
+  ]);
+  manager.start("root");
+  const session = getState().scene;
+  delete session.visitedSceneIds;
+  manager.updateSceneState(session);
+
+  manager.moveTo({ sceneId: "follow_up" });
+  assert.deepEqual(getState().scene.visitedSceneIds, ["root", "follow_up"]);
+});
