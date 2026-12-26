@@ -22,6 +22,32 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function isValidSceneCheck(check) {
+  if (
+    !isRecord(check) ||
+    typeof check.sceneId !== "string" ||
+    !check.sceneId ||
+    typeof check.blockId !== "string" ||
+    !check.blockId ||
+    !isRecord(check.result)
+  ) return false;
+
+  const result = check.result;
+  const validOutcomes = ["success", "failure", "critical_success", "critical_failure"];
+  return (
+    typeof result.success === "boolean" &&
+    Number.isInteger(result.roll) &&
+    result.roll >= 1 &&
+    result.roll <= 100 &&
+    Number.isFinite(result.target) &&
+    result.target >= 1 &&
+    result.target <= 100 &&
+    validOutcomes.includes(result.outcome) &&
+    result.success === (result.roll <= result.target) &&
+    result.success === ["success", "critical_success"].includes(result.outcome)
+  );
+}
+
 function validateNumericRecord(value, label) {
   if (
     !isRecord(value) ||
@@ -1210,6 +1236,7 @@ export class Game {
       typeof snapshot.scene.completed !== "boolean" ||
       !Array.isArray(snapshot.scene.choices) ||
       !Array.isArray(snapshot.scene.history) ||
+      (snapshot.scene.checks !== undefined && !Array.isArray(snapshot.scene.checks)) ||
       !isRecord(snapshot.scene.variables) ||
       !Number.isInteger(snapshot.scene.stepCount) ||
       snapshot.scene.stepCount < 0
@@ -1224,11 +1251,19 @@ export class Game {
           typeof choice.blockId !== "string" ||
           typeof choice.choiceId !== "string",
       ) ||
+      (snapshot.scene.checks ?? []).some((check) => !isValidSceneCheck(check)) ||
+      (snapshot.scene.visitedSceneIds !== undefined &&
+        (!Array.isArray(snapshot.scene.visitedSceneIds) ||
+          snapshot.scene.visitedSceneIds.some((sceneId) => typeof sceneId !== "string" || !sceneId) ||
+          new Set(snapshot.scene.visitedSceneIds).size !== snapshot.scene.visitedSceneIds.length)) ||
       snapshot.scene.history.some((entry) =>
         !isRecord(entry) ||
         (entry.visitedSceneIds !== undefined &&
           (!Array.isArray(entry.visitedSceneIds) ||
-            entry.visitedSceneIds.some((sceneId) => typeof sceneId !== "string" || !sceneId)))
+            entry.visitedSceneIds.some((sceneId) => typeof sceneId !== "string" || !sceneId) ||
+            new Set(entry.visitedSceneIds).size !== entry.visitedSceneIds.length)) ||
+        (entry.checks !== undefined &&
+          (!Array.isArray(entry.checks) || entry.checks.some((check) => !isValidSceneCheck(check))))
       ) ||
       Object.values(snapshot.scene.variables).some(
         (value) =>
