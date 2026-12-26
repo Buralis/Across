@@ -248,6 +248,9 @@ export class SceneManager {
     if (!choice?.destination?.blockId) {
       return { success: false, message: "That choice has no valid destination." };
     }
+    if (!this.validateDestination(choice.destination).success) {
+      return this.navigateTo(choice.destination);
+    }
 
     const currentSession = this.getCurrentSession();
     this.updateSceneState({
@@ -316,13 +319,16 @@ export class SceneManager {
         message: "The scene check returned an invalid result.",
       };
     }
+    const destination = checkResult.success
+      ? block.check.successNext
+      : block.check.failureNext;
+    if (!this.validateDestination(destination).success) {
+      return this.navigateTo(destination);
+    }
     this.updateSceneState({
       ...session,
       lastCheckResult: checkResult,
     });
-    const destination = checkResult.success
-      ? block.check.successNext
-      : block.check.failureNext;
     return {
       ...this.navigateTo(destination),
       checkResult,
@@ -422,8 +428,7 @@ export class SceneManager {
     return this.processAutomaticBlocks();
   }
 
-  moveTo(destination) {
-    const session = this.getCurrentSession();
+  validateDestination(destination) {
     const currentScene = this.getCurrentScene();
     if (!destination || typeof destination !== "object" || Array.isArray(destination)) {
       return { success: false, message: "Scene destination must be an object." };
@@ -442,28 +447,27 @@ export class SceneManager {
 
     const targetScene = this.getScene(targetSceneId);
     if (!targetScene) {
-      return {
-        success: false,
-        message: `Unknown destination scene: ${targetSceneId}`,
-      };
+      return { success: false, message: `Unknown destination scene: ${targetSceneId}` };
     }
 
     const entry = this.getSceneEntry(targetScene);
     if (!entry.success) return entry;
     const targetBlockId = destination.blockId ?? entry.blockId;
     if (typeof targetBlockId !== "string" || !targetScene.blocks.some((block) => block.id === targetBlockId)) {
-      return {
-        success: false,
-        message: `Unknown destination block: ${String(targetBlockId ?? "")}`,
-      };
+      return { success: false, message: `Unknown destination block: ${String(targetBlockId ?? "")}` };
     }
 
+    return { success: true, targetSceneId, targetBlockId };
+  }
+
+  moveTo(destination) {
+    const session = this.getCurrentSession();
+    const validation = this.validateDestination(destination);
+    if (!validation.success) return validation;
+    const { targetSceneId, targetBlockId } = validation;
     const stepCount = session.stepCount + 1;
     if (stepCount > MAX_SCENE_STEPS) {
-      return this.complete(
-        false,
-        "Scene navigation stopped after reaching its safety limit.",
-      );
+      return this.complete(false, "Scene navigation stopped after reaching its safety limit.");
     }
 
     const visitedSceneIds = [...new Set([
@@ -482,17 +486,10 @@ export class SceneManager {
       blockId: targetBlockId,
       stepCount,
     });
-    this.events.emit("scene:block-changed", {
-      sceneId: targetSceneId,
-      blockId: targetBlockId,
-    });
+    this.events.emit("scene:block-changed", { sceneId: targetSceneId, blockId: targetBlockId });
 
-    return {
-      success: true,
-      active: true,
-    };
+    return { success: true, active: true };
   }
-
   processAutomaticBlocks() {
     const seen = new Set();
     let transitionCount = 0;

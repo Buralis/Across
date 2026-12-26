@@ -413,3 +413,37 @@ test("keeps legacy active sessions compatible when recording visited scenes", ()
   manager.moveTo({ sceneId: "follow_up" });
   assert.deepEqual(getState().scene.visitedSceneIds, ["root", "follow_up"]);
 });
+test("does not record a choice when its destination becomes invalid", () => {
+  const scene = { id: "choice_scene", blocks: [
+    { id: "choice", type: "choice", choices: [{ id: "go", text: "Go", destination: { blockId: "target" } }] },
+    { id: "target", type: "end" },
+  ] };
+  const { manager, getState } = createManager([scene]);
+  manager.start("choice_scene");
+  scene.blocks[0].choices[0].destination = { blockId: "deleted" };
+
+  const result = manager.choose("go");
+  assert.equal(result.completed, false);
+  assert.equal(getState().scene.choices.length, 0);
+  assert.equal(getState().scene.history.at(-1).choices.length, 0);
+});
+
+test("does not persist a check result when its destination becomes invalid", () => {
+  const scene = { id: "check_scene", blocks: [
+    { id: "check", type: "check", check: {
+      attributeId: "strength", difficulty: 10,
+      successNext: { blockId: "success" }, failureNext: { blockId: "failure" },
+    } },
+    { id: "success", type: "end" },
+    { id: "failure", type: "end" },
+  ] };
+  const { manager, getState } = createManager([scene]);
+  manager.resolveCheck = () => ({ success: true, roll: 20, target: 60, outcome: "success" });
+  manager.start("check_scene");
+  scene.blocks[0].check.successNext = { blockId: "deleted" };
+
+  const result = manager.resolveCurrentCheck();
+  assert.equal(result.completed, false);
+  assert.equal(getState().scene.lastCheckResult, null);
+  assert.equal(getState().scene.history.at(-1).choices.length, 0);
+});
