@@ -105,7 +105,7 @@ function renderSceneIdentity(npc) {
         </div>
       ` : `
         <div class="scene-screen__portrait scene-screen__portrait--fallback" aria-hidden="true">
-          <span>${escapeHtml(npc.name.split(/\\s+/).map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase())}</span>
+          <span>${escapeHtml(npc.name.split(/\s+/).map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase())}</span>
         </div>
       `}
       <h1>${escapeHtml(npc.name)}</h1>
@@ -162,7 +162,7 @@ export class ScenePlayer {
     // detaching the image/video element from the document.
     const mediaHost = this.root.querySelector("[data-scene-media-host]");
     const nextMediaKey = view.media ? JSON.stringify(view.media) : null;
-    if (nextMediaKey !== this.mediaKey) {
+    if (nextMediaKey !== this.mediaKey || (nextMediaKey !== null && (!this.mediaElement?.isConnected || this.mediaElement.parentElement !== mediaHost))) {
       mediaHost.innerHTML = renderSceneMedia(view.media);
       this.mediaKey = nextMediaKey;
       this.mediaElement = mediaHost.querySelector("video, img");
