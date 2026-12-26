@@ -1037,13 +1037,36 @@ export class App {
                 if (type === "text") {
                   block.content = readField("content");
                 } else if (type === "media") {
-                  block.mediaType = readField("mediaType");
-                  block.src = readField("src");
-                  block.alt = readField("alt");
-                  block.action = readField("action");
-                  block.controls = card.querySelector('[data-block-field="controls"]')?.checked !== false;
-                  block.autoplay = card.querySelector('[data-block-field="autoplay"]')?.checked === true;
-                  block.waitForContinue = card.querySelector('[data-block-field="waitForContinue"]')?.checked === true;
+                  const action = readField("action");
+                  if (action) block.action = action;
+                  if (action !== "hide") {
+                    block.mediaType = readField("mediaType");
+                    block.src = readField("src");
+                    block.alt = readField("alt");
+                    if (block.mediaType === "video") {
+                      block.controls = card.querySelector('[data-block-field="controls"]')?.checked === true;
+                      block.autoplay = card.querySelector('[data-block-field="autoplay"]')?.checked === true;
+                    }
+                    if (card.querySelector('[data-block-field="waitForContinue"]')?.checked) block.waitForContinue = true;
+                  }
+                } else if (type === "effect") {
+                  block.effects = [...card.querySelectorAll("[data-scene-effect]")].map((effectCard) => {
+                    const effectType = effectCard.querySelector("[data-effect-type]")?.value ?? "";
+                    const value = (name) => effectCard.querySelector('[data-effect-field="' + name + '"]')?.value ?? "";
+                    if (effectType === "scene_variable") {
+                      const raw = value("sceneValue");
+                      const valueType = value("valueType") || "string";
+                      return { type: "sceneVariable", key: value("key").trim(), value: valueType === "number" ? Number(raw) : valueType === "boolean" ? raw === "true" : raw };
+                    }
+                    const effect = { type: effectType };
+                    if (effectType === "money") effect.target = "money";
+                    else if (["relationship", "relationship_modifier"].includes(effectType)) effect.target = { characterId: value("characterId"), metric: value("metric") };
+                    else if (effectType !== "unknown") effect.target = value("target");
+                    if (effectType === "story_flag") effect.value = value("booleanValue") === "true";
+                    else if (!["remove_story_flag", "unknown"].includes(effectType)) effect.value = Number(value("value"));
+                    if (["influence", "game_variable"].includes(effectType)) effect.operation = value("operation") || "add";
+                    return effect;
+                  });
                 } else if (type === "choice") {
                   block.choices = [...card.querySelectorAll("[data-scene-choice-editor]")].map((choice) => ({
                     id: choice.querySelector('[data-choice-field="id"]')?.value.trim() ?? "",
