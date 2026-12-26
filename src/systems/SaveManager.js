@@ -367,8 +367,12 @@ export class SaveManager {
       });
 
       saves.sort((left, right) => {
-        if (isAutosaveSlot(left.slotId)) return -1;
-        if (isAutosaveSlot(right.slotId)) return 1;
+        const leftIsAutosave = isAutosaveSlot(left.slotId);
+        const rightIsAutosave = isAutosaveSlot(right.slotId);
+
+        if (leftIsAutosave !== rightIsAutosave) {
+          return leftIsAutosave ? -1 : 1;
+        }
 
         return (right.lastSavedAt ?? "").localeCompare(
           left.lastSavedAt ?? "",

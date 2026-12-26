@@ -89,22 +89,65 @@ function validateEnvelope(record, expectedSlotId) {
   const player = gameState.player;
   const time = gameState.time;
   const date = time?.date;
+  const periods = ["Morning", "Day", "Evening", "Night"];
+  const weekdays = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+  ];
+  const seasons = ["spring", "summer", "autumn", "winter"];
+
   if (
     !player ||
     typeof player !== "object" ||
+    Array.isArray(player) ||
     !time ||
     typeof time !== "object" ||
+    Array.isArray(time) ||
     !date ||
     typeof date !== "object" ||
-    typeof date.year !== "number" ||
-    typeof date.season !== "string" ||
-    typeof date.dayOfSeason !== "number"
+    Array.isArray(date) ||
+    !Number.isInteger(date.year) ||
+    date.year < 1 ||
+    !seasons.includes(date.season) ||
+    !Number.isInteger(date.dayOfSeason) ||
+    date.dayOfSeason < 1 ||
+    date.dayOfSeason > 28 ||
+    !Number.isInteger(time.day) ||
+    time.day < 1 ||
+    !Number.isInteger(time.periodIndex) ||
+    time.periodIndex < 0 ||
+    time.periodIndex >= periods.length ||
+    time.periodName !== periods[time.periodIndex] ||
+    !Number.isInteger(time.periodDurationMinutes) ||
+    time.periodDurationMinutes <= 0 ||
+    !Number.isInteger(time.minutesConsumed) ||
+    time.minutesConsumed < 0 ||
+    time.minutesConsumed > time.periodDurationMinutes ||
+    time.minutesRemaining !== time.periodDurationMinutes - time.minutesConsumed ||
+    !Number.isInteger(time.weekdayIndex) ||
+    time.weekdayIndex < 0 ||
+    time.weekdayIndex >= weekdays.length ||
+    time.weekdayName !== weekdays[time.weekdayIndex] ||
+    !Number.isFinite(gameState.money) ||
+    typeof gameState.location !== "string"
   ) {
-    throw new Error("Save data has an incomplete game state.");
+    throw new Error("Save data has an incomplete or invalid game state.");
   }
 
+  const seasonIndex = seasons.indexOf(date.season);
+  const expectedDay =
+    (date.year - 1) * 112 + seasonIndex * 28 + date.dayOfSeason;
+  const expectedWeekdayIndex = (time.day - 1) % weekdays.length;
   const expectedDate = `Year ${date.year} · ${date.season} ${date.dayOfSeason}`;
+
   if (
+    time.day !== expectedDay ||
+    time.weekdayIndex !== expectedWeekdayIndex ||
     summary.firstName !== player.firstName ||
     summary.lastName !== player.lastName ||
     summary.day !== time.day ||
@@ -113,7 +156,7 @@ function validateEnvelope(record, expectedSlotId) {
     summary.locationId !== gameState.location ||
     summary.money !== gameState.money
   ) {
-    throw new Error("Save summary does not match its game state.");
+    throw new Error("Save summary or calendar data does not match its game state.");
   }
 }
 
