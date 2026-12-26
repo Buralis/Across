@@ -377,29 +377,12 @@ export class SceneManager {
       return { success: false, message: `Scene "${scene?.id ?? "unknown"}" has no blocks.` };
     }
 
-    const ids = new Set();
-    for (const block of scene.blocks) {
-      if (!block || typeof block.id !== "string" || !block.id.trim()) {
-        return { success: false, message: `Scene "${scene.id}" contains a block without a valid ID.` };
-      }
-      if (ids.has(block.id)) {
-        return { success: false, message: `Scene "${scene.id}" contains duplicate block ID "${block.id}".` };
-      }
-      ids.add(block.id);
-    }
-
-    const blockId = scene.startBlockId ?? scene.blocks[0].id;
-    if (typeof blockId !== "string" || !ids.has(blockId)) {
-      return {
-        success: false,
-        message: `Scene "${scene.id}" has an invalid configured start block "${String(blockId ?? "")}".`,
-      };
-    }
-    const flow = analyzeSceneFlow(scene.blocks, blockId, scene.id);
+    const flow = analyzeSceneFlow(scene.blocks, scene.startBlockId ?? "", scene.id);
     const validationMessages = [
       ...flow.contentIssues.map((entry) => entry.message),
       ...flow.invalidDestinations.map((entry) => entry.reason),
       ...flow.automaticCycles.map((entry) => entry.message),
+      ...flow.startBlockIssues.map((entry) => entry.message),
     ];
     if (validationMessages.length > 0) {
       const uniqueMessages = [...new Set(validationMessages)];
@@ -413,9 +396,8 @@ export class SceneManager {
       };
     }
 
-    return { success: true, blockId };
+    return { success: true, blockId: flow.startBlockId };
   }
-
   getSequentialDestination(scene, block) {
     if (!Array.isArray(scene?.blocks) || !block?.id) return null;
     const index = scene.blocks.findIndex((entry) => entry.id === block.id);

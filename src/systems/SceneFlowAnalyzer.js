@@ -54,6 +54,9 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
   const invalidDestinations = [];
   const contentIssues = [];
   const issue = (block, message) => contentIssues.push({ blockId: block?.id ?? "", message });
+  for (const id of duplicateIds) {
+    issue({ id }, 'Duplicate block ID "' + id + '".');
+  }
 
   entries.forEach((block, index) => {
     if (!block || typeof block !== "object") return;
@@ -265,6 +268,7 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     automaticCycles,
     branchFallthroughs,
     startBlockIssues,
+    startBlockId: start,
     invalidByBlock,
     duplicateIds,
     edgeCount: edges.length,
