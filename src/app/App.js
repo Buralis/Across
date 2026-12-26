@@ -1092,6 +1092,15 @@ export class App {
               const button = event.target.closest("button");
               if (!button) return;
               const effectCard = button.closest("[data-scene-block]");
+              if (button.hasAttribute("data-block-toggle") && effectCard) {
+                const body = effectCard.querySelector(".scene-block-editor__body");
+                const collapsed = effectCard.dataset.collapsed !== "true";
+                effectCard.dataset.collapsed = String(collapsed);
+                body.hidden = collapsed;
+                button.textContent = collapsed ? "Expand" : "Collapse";
+                button.setAttribute("aria-expanded", String(!collapsed));
+                return;
+              }
               if (button.hasAttribute("data-effect-add") && effectCard) {
                 const list = effectCard.querySelector("[data-scene-effect-list]");
                 const wrapper = document.createElement("div");
@@ -1210,6 +1219,41 @@ export class App {
               ) renderBlocks();
             });
             this.root.querySelector('select[name="startBlockId"]')?.addEventListener("change", renderBlocks);
+            const filterBlocks = () => {
+              const query = (this.root.querySelector("[data-scene-block-search]")?.value ?? "").trim().toLowerCase();
+              const type = this.root.querySelector("[data-scene-block-filter]")?.value ?? "";
+              const cards = [...blockContainer.querySelectorAll("[data-scene-block]")];
+              let visible = 0;
+              cards.forEach((card) => {
+                const matches = (!type || card.dataset.blockType === type) &&
+                  (!query || card.textContent.toLowerCase().includes(query));
+                card.hidden = !matches;
+                if (matches) visible++;
+              });
+              const count = this.root.querySelector("[data-scene-block-count]");
+              if (count) count.textContent = visible + " / " + cards.length + " blocks";
+            };
+            this.root.querySelector("[data-scene-block-search]")?.addEventListener("input", filterBlocks);
+            this.root.querySelector("[data-scene-block-filter]")?.addEventListener("change", filterBlocks);
+            this.root.querySelector("[data-block-collapse-all]")?.addEventListener("click", () => {
+              blockContainer.querySelectorAll("[data-scene-block]").forEach((card) => {
+                card.dataset.collapsed = "true";
+                const body = card.querySelector(".scene-block-editor__body");
+                if (body) body.hidden = true;
+                const toggle = card.querySelector("[data-block-toggle]");
+                if (toggle) { toggle.textContent = "Expand"; toggle.setAttribute("aria-expanded", "false"); }
+              });
+            });
+            this.root.querySelector("[data-block-expand-all]")?.addEventListener("click", () => {
+              blockContainer.querySelectorAll("[data-scene-block]").forEach((card) => {
+                card.dataset.collapsed = "false";
+                const body = card.querySelector(".scene-block-editor__body");
+                if (body) body.hidden = false;
+                const toggle = card.querySelector("[data-block-toggle]");
+                if (toggle) { toggle.textContent = "Collapse"; toggle.setAttribute("aria-expanded", "true"); }
+              });
+            });
+            filterBlocks();
             renderBlocks();
           }
           if (this.packEditorMode === "edit") {
