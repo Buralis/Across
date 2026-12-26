@@ -118,12 +118,26 @@ export class ScenePlayer {
     this.onSaveLoad = onSaveLoad;
   }
 
+  setActionPending(pending) {
+    this.actionPending = pending;
+    this.root.querySelectorAll("button").forEach((button) => {
+      if (pending) {
+        if (!button.disabled) {
+          button.dataset.scenePendingDisabled = "true";
+          button.disabled = true;
+        }
+      } else if (button.dataset.scenePendingDisabled === "true") {
+        button.disabled = false;
+        delete button.dataset.scenePendingDisabled;
+      }
+    });
+  }
+
   render(view, notice = null, showPassTime = false) {
     if (!view?.active || !view.scene || !view.block) {
       throw new Error("ScenePlayer requires an active scene view.");
     }
 
-    this.actionPending = false;
     const block = view.block;
     const canContinue = block.type === "text" ||
       (block.type === "media" && block.waitForContinue === true) ||
@@ -156,35 +170,20 @@ ${renderSceneBlock(view)}
       </main>
     `, this.mediaElement);
     this.mediaElement = this.root.querySelector(".scene-media > video, .scene-media > img");
+    if (this.actionPending) this.setActionPending(true);
 
-    const releasePendingAction = () => {
-      this.actionPending = false;
-      this.root.querySelectorAll("button").forEach((entry) => {
-        entry.disabled = false;
-      });
-    };
-
-    const handleActionResult = (result) => {
-      if (result?.success === false) {
-        releasePendingAction();
-      }
-    };
+    const releasePendingAction = () => this.setActionPending(false);
 
     const runAction = (button, action) => {
       button?.addEventListener("click", () => {
         if (this.actionPending || button.disabled) return;
-        this.actionPending = true;
-        this.root.querySelectorAll("button").forEach((entry) => {
-          entry.disabled = true;
-        });
+        this.setActionPending(true);
         try {
           const result = action();
           if (result && typeof result.then === "function") {
-            result
-              .then(handleActionResult)
-              .catch(releasePendingAction);
+            result.then(releasePendingAction, releasePendingAction);
           } else {
-            handleActionResult(result);
+            releasePendingAction();
           }
         } catch (error) {
           releasePendingAction();
