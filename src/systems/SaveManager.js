@@ -126,7 +126,7 @@ export class SaveManager {
     if (!isValidSlotId(slotId)) {
       return { success: false, message: "That save slot ID is invalid." };
     }
-    return this.withSlotLock(slotId, async () => {
+    return this.withStorageLock(async () => {
     if (isAutosaveSlot(slotId)) {
       return {
         success: false,
@@ -305,7 +305,7 @@ export class SaveManager {
     if (!isValidSlotId(slotId)) {
       return { success: false, message: "That save slot ID is invalid." };
     }
-    return this.withSlotLock(slotId, async () => {
+    return this.withStorageLock(async () => {
       try {
         const serialized = await this.storage.read(slotId);
 
@@ -327,7 +327,7 @@ export class SaveManager {
     if (!isValidSlotId(slotId)) {
       return { success: false, message: "That save slot ID is invalid." };
     }
-    return this.withSlotLock(slotId, async () => {
+    return this.withStorageLock(async () => {
       try {
         const deleted = await this.storage.delete(slotId);
 
