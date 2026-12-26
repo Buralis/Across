@@ -74,6 +74,23 @@ function formatCheckFeedback(result) {
   return `D100: ${String(result.roll).padStart(2, "0")} · Target ${result.target} · ${outcome}.`;
 }
 
+function updateSceneMarkup(root, markup) {
+  const previousMedia = root.querySelector(".scene-media > video, .scene-media > img");
+  const previousSource = previousMedia?.getAttribute("src");
+  const previousTag = previousMedia?.tagName;
+
+  root.innerHTML = markup;
+
+  if (!previousMedia || !previousSource) return;
+  const replacement = root.querySelector(".scene-media > video, .scene-media > img");
+  if (!replacement || replacement.tagName !== previousTag || replacement.getAttribute("src") !== previousSource) return;
+
+  // Reuse the media node so videos keep playing and images do not reload on each dialogue step.
+  for (const attribute of [...previousMedia.attributes]) previousMedia.removeAttribute(attribute.name);
+  for (const attribute of [...replacement.attributes]) previousMedia.setAttribute(attribute.name, attribute.value);
+  replacement.replaceWith(previousMedia);
+}
+
 export class ScenePlayer {
   constructor({
     root,
@@ -106,7 +123,7 @@ export class ScenePlayer {
     const isCheck = block.type === "check";
     const isChoice = block.type === "choice";
 
-    this.root.innerHTML = `
+    updateSceneMarkup(this.root, `
       <main class="scene-screen">
         ${renderSceneMedia(view.media)}
         ${view.npc ? `
@@ -129,7 +146,7 @@ ${renderSceneBlock(view)}
                 : '<button type="button" class="scene-continue" data-scene-action="end">Finish scene <span aria-hidden="true">→</span></button>'}
         </footer>
       </main>
-    `;
+    `);
 
     this.root.querySelector('[data-scene-action="continue"]')
       ?.addEventListener("click", () => this.onContinue());
