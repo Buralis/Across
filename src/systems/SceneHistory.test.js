@@ -55,3 +55,14 @@ test("validates saved choices and checks against their original scene blocks", (
   assert.equal(isValidSceneHistoryEntry({ ...entry, choices: [{ sceneId: "intro", blockId: "skill", choiceId: "yes" }] }, scenes), false);
   assert.equal(isValidSceneHistoryEntry({ ...entry, checks: [{ sceneId: "intro", blockId: "question", result: { success: true, roll: 20, target: 60, outcome: "success" } }] }, scenes), false);
 });
+test("rejects out-of-range or reversed history timestamps", () => {
+  assert.equal(isValidSceneHistoryEntry({ ...validEntry, endedAt: { day: 1, periodIndex: 4 } }), false);
+  assert.equal(isValidSceneHistoryEntry({ ...validEntry, startedAt: { day: 3, periodIndex: 0 }, endedAt: { day: 2, periodIndex: 3 } }), false);
+});
+
+test("validates source-specific metadata and NPC identity consistency", () => {
+  assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "npc", npcId: "other" } }), false);
+  assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "activity", mainActivityId: "work" } }), false);
+  assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "quest", questId: "quest_a", stageId: "stage_a" }, npcId: "maya" }), false);
+  assert.equal(isValidSceneHistoryEntry({ ...validEntry, source: { type: "quest", questId: "quest_a", stageId: "stage_a" }, npcId: null }), true);
+});

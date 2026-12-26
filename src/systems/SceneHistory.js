@@ -8,7 +8,7 @@ function isRecord(value) {
 function isValidMarker(marker) {
   return isRecord(marker) &&
     Number.isInteger(marker.day) && marker.day >= 1 &&
-    Number.isInteger(marker.periodIndex) && marker.periodIndex >= 0;
+    Number.isInteger(marker.periodIndex) && marker.periodIndex >= 0 && marker.periodIndex < 4;
 }
 
 function isValidSceneChoice(choice) {
@@ -37,6 +37,27 @@ export function isValidSceneHistoryEntry(entry, scenesById = null) {
     (typeof entry.npcId !== "string" || !entry.npcId.trim())) return false;
   if (entry.startedAt !== undefined && !isValidMarker(entry.startedAt)) return false;
   if (entry.endedAt !== undefined && !isValidMarker(entry.endedAt)) return false;
+  if (entry.startedAt && entry.endedAt &&
+    (entry.endedAt.day < entry.startedAt.day ||
+      (entry.endedAt.day === entry.startedAt.day &&
+        entry.endedAt.periodIndex < entry.startedAt.periodIndex))) return false;
+
+  if (entry.source !== undefined && entry.source !== null) {
+    const source = entry.source;
+    if (!["npc", "activity", "quest"].includes(source.type)) return false;
+    if (source.type === "npc" &&
+      (typeof source.npcId !== "string" || !source.npcId.trim())) return false;
+    if (source.type === "activity" &&
+      (typeof source.mainActivityId !== "string" || !source.mainActivityId.trim() ||
+        typeof source.subActivityId !== "string" || !source.subActivityId.trim())) return false;
+    if (source.type === "quest" &&
+      (typeof source.questId !== "string" || !source.questId.trim() ||
+        typeof source.stageId !== "string" || !source.stageId.trim())) return false;
+    if (source.type === "npc" && entry.npcId !== undefined && entry.npcId !== source.npcId) return false;
+    if (source.type !== "npc" && entry.npcId != null) return false;
+  } else if (entry.npcId != null) {
+    return false;
+  }
 
   if (scenesById instanceof Map) {
     const referencedSceneIds = [
