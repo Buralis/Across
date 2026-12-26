@@ -157,6 +157,19 @@ ${renderSceneBlock(view)}
     `, this.mediaElement);
     this.mediaElement = this.root.querySelector(".scene-media > video, .scene-media > img");
 
+    const releasePendingAction = () => {
+      this.actionPending = false;
+      this.root.querySelectorAll("button").forEach((entry) => {
+        entry.disabled = false;
+      });
+    };
+
+    const handleActionResult = (result) => {
+      if (result?.success === false) {
+        releasePendingAction();
+      }
+    };
+
     const runAction = (button, action) => {
       button?.addEventListener("click", () => {
         if (this.actionPending || button.disabled) return;
@@ -167,18 +180,14 @@ ${renderSceneBlock(view)}
         try {
           const result = action();
           if (result && typeof result.then === "function") {
-            result.catch(() => {
-              this.actionPending = false;
-              this.root.querySelectorAll("button").forEach((entry) => {
-                entry.disabled = false;
-              });
-            });
+            result
+              .then(handleActionResult)
+              .catch(releasePendingAction);
+          } else {
+            handleActionResult(result);
           }
         } catch (error) {
-          this.actionPending = false;
-          this.root.querySelectorAll("button").forEach((entry) => {
-            entry.disabled = false;
-          });
+          releasePendingAction();
           throw error;
         }
       });
