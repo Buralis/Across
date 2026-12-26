@@ -870,6 +870,9 @@ export class App {
             });
 
             const blockContainer = this.root.querySelector("[data-scene-blocks]");
+            blockContainer?.querySelectorAll('[data-block-field="id"]').forEach((input) => {
+              input.dataset.previousValue = input.value;
+            });
             const blockTemplates = {
               text: { id: "text_new", type: "text", speaker: "narrator", content: "" },
               media: { id: "media_new", type: "media", mediaType: "image", src: "" },
@@ -974,6 +977,8 @@ export class App {
                 const card = wrapper.firstElementChild;
                 if (!card) throw new Error("The block editor could not be created.");
                 blockContainer.append(card);
+                const newIdInput = card.querySelector('[data-block-field="id"]');
+                if (newIdInput) newIdInput.dataset.previousValue = newIdInput.value;
                 renderBlocks();
                 card.scrollIntoView({ behavior: "smooth", block: "nearest" });
               } catch (error) {
@@ -983,6 +988,23 @@ export class App {
             });
             blockContainer.addEventListener("change", (event) => {
               if (event.target.matches('[data-block-field="id"]')) {
+                const input = event.target;
+                const previousId = input.dataset.previousValue ?? "";
+                const nextId = input.value.trim();
+                if (previousId && nextId && previousId !== nextId) {
+                  const startSelect = this.root.querySelector('select[name="startBlockId"]');
+                  if (startSelect?.value === previousId) startSelect.value = nextId;
+                  blockContainer.querySelectorAll("[data-block-destination], [data-choice-destination]").forEach((select) => {
+                    try {
+                      const destination = JSON.parse(select.value || "{}");
+                      if (destination.blockId === previousId && !destination.sceneId) {
+                        destination.blockId = nextId;
+                        select.value = JSON.stringify(destination);
+                      }
+                    } catch {}
+                  });
+                }
+                input.dataset.previousValue = nextId;
                 renderBlocks();
                 return;
               }
@@ -1057,7 +1079,10 @@ export class App {
                 let candidate = baseId;
                 let suffix = 2;
                 while (existingIds.has(candidate)) candidate = baseId + "_" + suffix++;
-                if (idInput) idInput.value = candidate;
+                if (idInput) {
+                  idInput.value = candidate;
+                  idInput.dataset.previousValue = candidate;
+                }
                 const choiceIds = new Set();
                 clone.querySelectorAll("[data-scene-choice-editor]").forEach((choice, choiceIndex) => {
                   const input = choice.querySelector('[data-choice-field="id"]');
