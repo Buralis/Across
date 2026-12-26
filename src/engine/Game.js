@@ -1224,6 +1224,12 @@ export class Game {
           typeof choice.blockId !== "string" ||
           typeof choice.choiceId !== "string",
       ) ||
+      snapshot.scene.history.some((entry) =>
+        !isRecord(entry) ||
+        (entry.visitedSceneIds !== undefined &&
+          (!Array.isArray(entry.visitedSceneIds) ||
+            entry.visitedSceneIds.some((sceneId) => typeof sceneId !== "string" || !sceneId)))
+      ) ||
       Object.values(snapshot.scene.variables).some(
         (value) =>
           !["boolean", "string", "number"].includes(typeof value) ||
