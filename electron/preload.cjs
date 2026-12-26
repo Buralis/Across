@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld(
       saveContent: (packDirectory, contentType, definition) =>
         ipcRenderer.invoke("packs:save-content", packDirectory, contentType, definition),
       selectContentImage: () => ipcRenderer.invoke("packs:select-content-image"),
-      selectNpcPortrait: () => ipcRenderer.invoke("packs:select-npc-portrait"),
+      selectNpcPortrait: () => ipcRenderer.invoke("packs:select-content-image"),
       deleteContent: (packDirectory, contentType, contentId) =>
         ipcRenderer.invoke("packs:delete-content", packDirectory, contentType, contentId),
       delete: (packDirectory) => ipcRenderer.invoke("packs:delete", packDirectory),
