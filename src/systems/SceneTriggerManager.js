@@ -141,6 +141,28 @@ export class SceneTriggerManager {
     );
   }
 
+  isCandidateValid(candidate, evaluationTime = this.getGameState()?.time) {
+    if (!isRecord(candidate) || typeof candidate.sceneId !== "string" ||
+        typeof candidate.triggerId !== "string") return false;
+
+    const scene = this.getScenes().find((entry) => entry.id === candidate.sceneId);
+    const trigger = scene?.autoTriggers?.find((entry) => entry.id === candidate.triggerId);
+    if (!trigger) return false;
+
+    const state = this.getGameState();
+    if (!trigger.repeatable && (state.sceneVisits?.[scene.id] ?? 0) > 0) {
+      return false;
+    }
+    const history = Array.isArray(state.domainEvents) ? state.domainEvents : [];
+    if (Number.isInteger(trigger.cooldownPeriods) &&
+        this.hasRecentActivation(scene.id, trigger.id, history,
+          { time: evaluationTime }, trigger.cooldownPeriods)) {
+      return false;
+    }
+    return !trigger.conditions?.length ||
+      this.conditionEvaluator.evaluateAll(trigger.conditions, state);
+  }
+
   hasRecentActivation(sceneId, triggerId, history, currentEvent, cooldownPeriods) {
     const currentPeriod = absolutePeriod(currentEvent.time);
     if (currentPeriod === null) return true;

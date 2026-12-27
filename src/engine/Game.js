@@ -1114,17 +1114,13 @@ export class Game {
           ),
         );
         this.events.emit("game:state-changed", this.getSnapshot());
-        const matchedEventId = next.matchedEventIds?.at(-1);
-        const matchedEvent = this.getSnapshot().domainEvents?.find(
-          (entry) => entry.eventId === matchedEventId,
-        );
-        const currentMatch = matchedEvent
-          ? this.sceneTriggerManager?.evaluate(matchedEvent, {
-              evaluationTime: this.time.getSnapshot(),
-            }).find(
-              (candidate) => candidate.sceneId === next.sceneId && candidate.triggerId === next.triggerId,
-            )
-          : null;
+        // The sequence was already matched when this entry was queued.
+        // Revalidate only its live eligibility here; re-running the full
+        // history matcher can discard a valid queued sequence unnecessarily.
+        const currentMatch = this.sceneTriggerManager?.isCandidateValid(
+          next,
+          this.time.getSnapshot(),
+        ) ? next : null;
         if (!currentMatch) continue;
         const result = this.launchScene(currentMatch.sceneId, {
           source: {
