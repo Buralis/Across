@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { areSceneProgressReferencesValid, areSceneVisitsConsistent, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
+import { areSceneProgressReferencesValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
 
 const validEntry = {
   sceneId: "intro",
@@ -14,6 +14,29 @@ const validEntry = {
   startedAt: { day: 1, periodIndex: 0 },
   endedAt: { day: 1, periodIndex: 1 },
 };
+
+test("builds scene source context from the registry activity collections", () => {
+  const context = createSceneSourceContext({
+    scenes: [{ id: "intro" }],
+    npcs: [{ id: "maya" }],
+    activities: {
+      mainActivities: [{ id: "work", subActivityIds: ["paperwork"] }],
+      subActivities: [{ id: "paperwork" }],
+    },
+    quests: [{ id: "quest", stages: [{ id: "start" }] }],
+  });
+
+  assert.equal(context.scenesById.has("intro"), true);
+  assert.equal(context.npcsById.has("maya"), true);
+  assert.equal(context.mainActivitiesById.has("work"), true);
+  assert.equal(context.subActivitiesById.has("paperwork"), true);
+  assert.equal(context.questsById.has("quest"), true);
+  assert.equal(isValidSceneSource({
+    type: "activity",
+    mainActivityId: "work",
+    subActivityId: "paperwork",
+  }, context), true);
+});
 
 test("accepts complete scene history entries", () => {
   assert.equal(isValidSceneHistoryEntry(validEntry), true);

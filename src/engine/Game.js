@@ -19,7 +19,7 @@ import { PackManager } from "../systems/PackManager.js";
 import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
 import { isValidSceneCheckResult, isValidSceneCheck } from "../systems/SceneCheckResult.js";
 import { isValidSceneVariables } from "../systems/SceneVariables.js";
-import { areSceneProgressReferencesValid, areSceneVisitsConsistent, isValidSceneHistoryEntry, isValidSceneSource } from "../systems/SceneHistory.js";
+import { areSceneProgressReferencesValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "../systems/SceneHistory.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -1207,17 +1207,13 @@ export class Game {
       throw new Error("Save data has an incomplete pending activity scene.");
     }
 
-    const scenesById = new Map(
-      this.content.getCollection("scenes").map((scene) => [scene.id, scene]),
-    );
-    const activities = this.content.getCollection("activities");
-    const sceneHistoryContext = {
-      scenesById,
-      npcsById: new Map(this.content.getCollection("npcs").map((npc) => [npc.id, npc])),
-      mainActivitiesById: new Map(activities.filter((activity) => activity.type !== "sub").map((activity) => [activity.id, activity])),
-      subActivitiesById: new Map(activities.filter((activity) => activity.type === "sub").map((activity) => [activity.id, activity])),
-      questsById: new Map(this.content.getCollection("quests").map((quest) => [quest.id, quest])),
-    };
+    const sceneHistoryContext = createSceneSourceContext({
+      scenes: this.content.getCollection("scenes"),
+      npcs: this.content.getCollection("npcs"),
+      activities: this.content.getCollection("activities"),
+      quests: this.content.getCollection("quests"),
+    });
+    const scenesById = sceneHistoryContext.scenesById;
     if (
       !isRecord(snapshot.scene) ||
       typeof snapshot.scene.active !== "boolean" ||

@@ -2,7 +2,7 @@ import { ConditionEvaluator } from "./ConditionEvaluator.js";
 import { analyzeSceneFlow } from "./SceneFlowAnalyzer.js";
 import { isValidSceneCheckResult } from "./SceneCheckResult.js";
 import { isValidSceneVariableEntry, isValidSceneVariables } from "./SceneVariables.js";
-import { isValidSceneSource } from "./SceneHistory.js";
+import { createSceneSourceContext, isValidSceneSource } from "./SceneHistory.js";
 
 const MAX_AUTOMATIC_TRANSITIONS = 100;
 const MAX_SCENE_STEPS = 1000;
@@ -34,20 +34,11 @@ export class SceneManager {
   }
 
   getSceneSourceContext() {
-    const activities = this.contentRegistry.getCollection("activities") ?? {};
-    const mainActivities = Array.isArray(activities)
-      ? activities.filter((activity) => activity.type !== "sub")
-      : activities.mainActivities ?? [];
-    const subActivities = Array.isArray(activities)
-      ? activities.filter((activity) => activity.type === "sub")
-      : activities.subActivities ?? [];
-
-    return {
-      npcsById: new Map((this.contentRegistry.getCollection("npcs") ?? []).map((npc) => [npc.id, npc])),
-      mainActivitiesById: new Map(mainActivities.map((activity) => [activity.id, activity])),
-      subActivitiesById: new Map(subActivities.map((activity) => [activity.id, activity])),
-      questsById: new Map((this.contentRegistry.getCollection("quests") ?? []).map((quest) => [quest.id, quest])),
-    };
+    return createSceneSourceContext({
+      npcs: this.contentRegistry.getCollection("npcs"),
+      activities: this.contentRegistry.getCollection("activities"),
+      quests: this.contentRegistry.getCollection("quests"),
+    });
   }
   getCurrentSession() {
     return this.getGameState().scene;

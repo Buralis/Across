@@ -55,6 +55,28 @@ export function areSceneVisitsConsistent({
   if (checks.some((check) => !visited.has(check.sceneId))) return false;
   return true;
 }
+export function createSceneSourceContext({
+  scenes = [],
+  npcs = [],
+  activities = {},
+  quests = [],
+} = {}) {
+  const mainActivities = Array.isArray(activities)
+    ? activities.filter((activity) => activity.type !== "sub")
+    : activities.mainActivities ?? [];
+  const subActivities = Array.isArray(activities)
+    ? activities.filter((activity) => activity.type === "sub")
+    : activities.subActivities ?? [];
+
+  return {
+    scenesById: new Map(scenes.map((scene) => [scene.id, scene])),
+    npcsById: new Map(npcs.map((npc) => [npc.id, npc])),
+    mainActivitiesById: new Map(mainActivities.map((activity) => [activity.id, activity])),
+    subActivitiesById: new Map(subActivities.map((activity) => [activity.id, activity])),
+    questsById: new Map(quests.map((quest) => [quest.id, quest])),
+  };
+}
+
 export function isValidSceneSource(source, context = null) {
   if (source == null) return true;
   if (!isRecord(source) || !["npc", "activity", "quest"].includes(source.type)) return false;
