@@ -382,9 +382,11 @@ export function isValidSceneHistoryEntry(entry, context = null) {
   if (entry.completed !== undefined && typeof entry.completed !== "boolean") return false;
   if (entry.choices !== undefined && !Array.isArray(entry.choices)) return false;
   if (entry.checks !== undefined && !Array.isArray(entry.checks)) return false;
+  // Validate visit shape here; the transition validator below checks scene,
+  // block and type references using its per-scene lookup cache.
   if (entry.blockHistory !== undefined &&
     (!Array.isArray(entry.blockHistory) ||
-      !entry.blockHistory.every((visit) => isValidSceneBlockVisit(visit, scenesById)))) return false;
+      !entry.blockHistory.every((visit) => isValidSceneBlockVisit(visit)))) return false;
   if (!areSceneProgressReferencesValid(entry.choices ?? [], entry.checks ?? [], scenesById)) return false;
   if (entry.variables !== undefined && !isValidSceneVariables(entry.variables)) return false;
   if (entry.visitedSceneIds !== undefined &&
