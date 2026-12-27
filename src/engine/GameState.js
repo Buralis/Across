@@ -424,8 +424,12 @@ export class GameState {
     }
 
     const events = this.state.domainEvents ?? [];
-    if (!Array.isArray(events)) {
-      throw new Error("The stored domain event timeline is invalid.");
+    if (
+      !Array.isArray(events) ||
+      !Number.isSafeInteger(this.state.nextDomainEventSequence) ||
+      this.state.nextDomainEventSequence < 1
+    ) {
+      throw new Error("The stored domain event timeline or sequence is invalid.");
     }
 
     const matches = [];
@@ -440,6 +444,7 @@ export class GameState {
       const sequence = match ? Number(match[1]) : NaN;
       if (
         !Number.isSafeInteger(sequence) ||
+        sequence >= this.state.nextDomainEventSequence ||
         (previousSequence === null ? sequence < 1 : sequence !== previousSequence + 1) ||
         typeof event.type !== "string" ||
         !event.type.trim() ||

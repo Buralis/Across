@@ -508,3 +508,24 @@ test("rejecting a reserved event invalidates later reservations without leaving 
 
 
 
+
+
+test("rejects event timelines whose IDs exceed the stored next sequence", () => {
+  const state = new GameState();
+  state.state.domainEvents = [{
+    eventId: "domain_event_12",
+    type: "scene.started",
+    payload: {},
+    time: { day: 1, periodIndex: 0 },
+  }];
+  state.state.nextDomainEventSequence = 12;
+
+  assert.throws(() => state.getDomainEvents(), /invalid event/i);
+});
+
+test("rejects invalid stored event sequence counters when querying", () => {
+  const state = new GameState();
+  state.state.nextDomainEventSequence = Number.MAX_SAFE_INTEGER + 1;
+
+  assert.throws(() => state.getDomainEvents(), /timeline or sequence is invalid/i);
+});
