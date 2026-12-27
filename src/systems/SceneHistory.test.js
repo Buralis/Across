@@ -311,3 +311,62 @@ test("requires cross-scene block transitions to originate from jumps and enter a
     { sceneId: "intro", blockId: "start", blockType: "text" },
   ], scenes), false);
 });
+
+
+test("validates every same-scene transition against the previous block's possible destinations", () => {
+  const scenes = new Map([
+    ["branching", {
+      id: "branching",
+      blocks: [
+        { id: "start", type: "text" },
+        { id: "choice", type: "choice", choices: [
+          { id: "left", destination: { blockId: "left_path" } },
+          { id: "right", destination: { blockId: "right_path" } },
+        ] },
+        { id: "left_path", type: "text", next: { blockId: "finish" } },
+        { id: "right_path", type: "text", next: { blockId: "finish" } },
+        { id: "finish", type: "end" },
+      ],
+    }],
+  ]);
+  const visit = (blockId, blockType) => ({ sceneId: "branching", blockId, blockType });
+  assert.equal(areSceneBlockPathTransitionsValid([
+    visit("start", "text"),
+    visit("choice", "choice"),
+    visit("right_path", "text"),
+    visit("finish", "end"),
+  ], scenes), true);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    visit("start", "text"),
+    visit("choice", "choice"),
+    visit("finish", "end"),
+  ], scenes), false);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    visit("left_path", "text"),
+    visit("right_path", "text"),
+  ], scenes), false);
+});
+
+test("validates that cross-scene history follows the jump's exact target", () => {
+  const scenes = new Map([
+    ["intro", {
+      id: "intro",
+      blocks: [
+        { id: "start", type: "text" },
+        { id: "jump", type: "jump", destination: { sceneId: "follow_up" } },
+      ],
+    }],
+    ["follow_up", { id: "follow_up", blocks: [{ id: "entry", type: "text" }] }],
+    ["other", { id: "other", blocks: [{ id: "entry", type: "text" }] }],
+  ]);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    { sceneId: "intro", blockId: "start", blockType: "text" },
+    { sceneId: "intro", blockId: "jump", blockType: "jump" },
+    { sceneId: "follow_up", blockId: "entry", blockType: "text" },
+  ], scenes), true);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    { sceneId: "intro", blockId: "start", blockType: "text" },
+    { sceneId: "intro", blockId: "jump", blockType: "jump" },
+    { sceneId: "other", blockId: "entry", blockType: "text" },
+  ], scenes), false);
+});

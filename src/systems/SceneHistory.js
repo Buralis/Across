@@ -84,6 +84,46 @@ export function areSceneProgressReferencesValid(choices, checks, scenesById = nu
   return true;
 }
 
+function getLocalDestinationIds(destination, sceneId) {
+  if (!destination || typeof destination !== "object" || Array.isArray(destination)) return [];
+  if (destination.sceneId && destination.sceneId !== sceneId) return [];
+  return typeof destination.blockId === "string" && destination.blockId
+    ? [destination.blockId]
+    : [];
+}
+
+function getPossibleNextBlockIds(scene, block) {
+  if (!scene || !block) return [];
+  if (block.type === "choice") {
+    return (block.choices ?? []).flatMap((choice) =>
+      getLocalDestinationIds(choice?.destination, scene.id)
+    );
+  }
+  if (block.type === "condition") {
+    return [
+      ...getLocalDestinationIds(block.trueNext, scene.id),
+      ...getLocalDestinationIds(block.falseNext, scene.id),
+    ];
+  }
+  if (block.type === "check") {
+    return [
+      ...getLocalDestinationIds(block.check?.successNext, scene.id),
+      ...getLocalDestinationIds(block.check?.failureNext, scene.id),
+    ];
+  }
+  if (block.type === "jump") {
+    return getLocalDestinationIds(block.destination, scene.id);
+  }
+  if (block.type === "end") return [];
+  if (["text", "media", "effect"].includes(block.type)) {
+    if (Object.hasOwn(block, "next")) return getLocalDestinationIds(block.next, scene.id);
+    const index = scene.blocks.findIndex((entry) => entry.id === block.id);
+    const next = scene.blocks[index + 1];
+    return next?.id ? [next.id] : [];
+  }
+  return [];
+}
+
 export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = null) {
   if (!Array.isArray(blockHistory)) return false;
   if (!(scenesById instanceof Map)) return true;
@@ -91,15 +131,24 @@ export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = nul
   for (let index = 1; index < blockHistory.length; index += 1) {
     const previous = blockHistory[index - 1];
     const current = blockHistory[index];
-    if (previous.sceneId === current.sceneId) continue;
-
     const previousScene = scenesById.get(previous.sceneId);
     const previousBlock = previousScene?.blocks?.find((block) =>
       block.id === previous.blockId && block.type === previous.blockType
     );
-    const targetScene = scenesById.get(current.sceneId);
-    const targetEntryId = targetScene?.startBlockId ?? targetScene?.blocks?.[0]?.id;
-    if (previousBlock?.type !== "jump" || current.blockId !== targetEntryId) return false;
+    if (!previousBlock) return false;
+
+    if (previous.sceneId !== current.sceneId) {
+      const targetScene = scenesById.get(current.sceneId);
+      const targetEntryId = targetScene?.startBlockId ?? targetScene?.blocks?.[0]?.id;
+      if (previousBlock.type !== "jump" ||
+        previousBlock.destination?.sceneId !== current.sceneId ||
+        current.blockId !== targetEntryId) return false;
+      continue;
+    }
+
+    if (!getPossibleNextBlockIds(previousScene, previousBlock).includes(current.blockId)) {
+      return false;
+    }
   }
   return true;
 }
