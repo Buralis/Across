@@ -433,3 +433,22 @@ export function analyzeSceneChoiceReferences(blocks, scenes, currentSceneId = ""
   }
   return issues;
 }
+
+
+export function analyzeSceneVisitReferences(blocks, scenes, currentSceneId = "") {
+  const knownSceneIds = new Set((Array.isArray(scenes) ? scenes : [])
+    .map((scene) => scene?.id).filter((id) => typeof id === "string" && id));
+  if (currentSceneId) knownSceneIds.add(currentSceneId);
+  const issues = [];
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (block?.type !== "condition" || typeof block.condition?.path !== "string") continue;
+    const segments = block.condition.path.split(".");
+    if (segments[0] !== "sceneVisits") continue;
+    if (segments.length !== 2 || !segments[1]) {
+      issues.push({ blockId: block.id ?? "", message: "Scene-visit conditions must reference exactly one scene." });
+    } else if (!knownSceneIds.has(segments[1])) {
+      issues.push({ blockId: block.id ?? "", message: 'Scene-visit condition references unknown scene "' + segments[1] + '".' });
+    }
+  }
+  return issues;
+}

@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
-import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences } from "../systems/SceneFlowAnalyzer.js";
+import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences, analyzeSceneVisitReferences } from "../systems/SceneFlowAnalyzer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
 import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields } from "../ui/screens/ContentPacksScreen.js";
 
@@ -66,6 +66,11 @@ function withSceneChoiceConditionOptions(pack) {
       });
     }
   }
+  const visitProperties = [...scenesById.values()].map((scene) => ({
+    path: scene.id,
+    label: scene.editorLabel || scene.title || scene.id,
+    valueType: "number",
+  }));
   const editorOptions = pack.editorOptions ?? {};
   return {
     ...pack,
@@ -74,6 +79,7 @@ function withSceneChoiceConditionOptions(pack) {
       conditionCategories: [
         ...(editorOptions.conditionCategories ?? []).filter((category) => category.id !== "sceneChoices"),
         { id: "sceneChoices", label: "Past scene choices", properties },
+        { id: "sceneVisits", label: "Past scene visits", properties: visitProperties },
       ],
     },
   };
@@ -1153,11 +1159,12 @@ export class App {
               const sceneDefinitions = (pack.categories?.scenes ?? []).map((item) => item.definition ?? item);
               const jumpIssues = analyzeSceneJumpTargets(draftBlocks, sceneDefinitions, currentSceneId, startId);
               const choiceReferenceIssues = analyzeSceneChoiceReferences(draftBlocks, sceneDefinitions, currentSceneId, draftBlocks);
+              const visitReferenceIssues = analyzeSceneVisitReferences(draftBlocks, sceneDefinitions, currentSceneId);
               const summary = this.root.querySelector("[data-scene-flow-summary]");
               if (summary) {
                 const reachableCount = flow.reachable.size;
                 const total = draftBlocks.filter((block) => block.id).length;
-                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size + flow.contentIssues.length + flow.startBlockIssues.length + flow.automaticCycles.length + flow.branchFallthroughs.length + jumpIssues.length + choiceReferenceIssues.length;
+                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size + flow.contentIssues.length + flow.startBlockIssues.length + flow.automaticCycles.length + flow.branchFallthroughs.length + jumpIssues.length + choiceReferenceIssues.length + visitReferenceIssues.length;
                 const parts = [reachableCount + " of " + total + " blocks reachable"];
                 if (flow.unreachable.length) parts.push(flow.unreachable.length + " unreachable");
                 if (flow.invalidDestinations.length) parts.push(flow.invalidDestinations.length + " invalid destinations");
@@ -1168,6 +1175,7 @@ export class App {
                 if (flow.branchFallthroughs.length) parts.push(flow.branchFallthroughs.length + " possible branch fallthroughs");
                 if (jumpIssues.length) parts.push(jumpIssues.length + " invalid scene jumps");
                 if (choiceReferenceIssues.length) parts.push(choiceReferenceIssues.length + " invalid past-choice references");
+                if (visitReferenceIssues.length) parts.push(visitReferenceIssues.length + " invalid past-scene references");
                 parts.push(flow.edgeCount + " links");
                 summary.textContent = parts.join(" · ");
                 summary.dataset.hasWarnings = String(warningCount > 0);
@@ -1181,6 +1189,7 @@ export class App {
                   ...flow.branchFallthroughs.map((entry) => entry.message),
                   ...jumpIssues.map((entry) => entry.blockId + ": " + entry.message),
                   ...choiceReferenceIssues.map((entry) => entry.blockId + ": " + entry.message),
+                  ...visitReferenceIssues.map((entry) => entry.blockId + ": " + entry.message),
                 ].join("\n");
               }
               const diagnosticList = this.root.querySelector("[data-scene-flow-diagnostics]");
@@ -1195,6 +1204,7 @@ export class App {
                   ...flow.branchFallthroughs.map((entry) => ({ blockId: entry.from, message: entry.message })),
                   ...jumpIssues.map((entry) => ({ blockId: entry.blockId, message: entry.message })),
                   ...choiceReferenceIssues.map((entry) => ({ blockId: entry.blockId, message: entry.message })),
+                  ...visitReferenceIssues.map((entry) => ({ blockId: entry.blockId, message: entry.message })),
                 ];
                 diagnosticList.replaceChildren();
                 diagnostics.forEach((entry) => {
@@ -1225,11 +1235,13 @@ export class App {
                   .filter((entry) => entry.from === id)
                   .map((entry) => ({ message: entry.message }));
                 const choiceIssues = choiceReferenceIssues.filter((entry) => entry.blockId === id);
-                const allIssues = [...issues, ...cycleIssues, ...branchIssues, ...choiceIssues];
+                const visitIssues = visitReferenceIssues.filter((entry) => entry.blockId === id);
+                const allIssues = [...issues, ...cycleIssues, ...branchIssues, ...choiceIssues, ...visitIssues];
                 if (issues.length) problems.push(issues.length + " content issue" + (issues.length === 1 ? "" : "s"));
                 if (cycleIssues.length) problems.push("Automatic loop");
                 if (branchIssues.length) problems.push("Possible branch fallthrough");
                 if (choiceIssues.length) problems.push(choiceIssues.length + " invalid past-choice reference" + (choiceIssues.length === 1 ? "" : "s"));
+                if (visitIssues.length) problems.push(visitIssues.length + " invalid past-scene reference" + (visitIssues.length === 1 ? "" : "s"));
                 const issueList = card.querySelector("[data-block-issues]");
                 if (issueList) {
                   issueList.replaceChildren();
@@ -1244,7 +1256,7 @@ export class App {
                   ? problems.join(" · ")
                   : "Reachable · " + incoming + " incoming";
                 status.dataset.unreachable = String(!flow.reachable.has(id));
-                status.dataset.invalid = String(flow.duplicateIds.has(id) || flow.invalidByBlock.has(id) || choiceIssues.length > 0);
+                status.dataset.invalid = String(flow.duplicateIds.has(id) || flow.invalidByBlock.has(id) || choiceIssues.length > 0 || visitIssues.length > 0);
                 card.dataset.hasIssues = String(problems.length > 0);
                 card.dataset.reachable = String(flow.reachable.has(id));
               });

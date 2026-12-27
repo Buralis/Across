@@ -57,6 +57,7 @@ export class GameState {
       storyFlags: {},
       gameVariables: {},
       sceneChoices: {},
+      sceneVisits: {},
       activeEffects: [],
       nextEffectSequence: 1,
     };
@@ -196,6 +197,16 @@ export class GameState {
 
   updateScene(sceneState) {
     this.state.scene = structuredClone(sceneState);
+  }
+
+  updateSceneVisits(sceneIds) {
+    if (!Array.isArray(sceneIds) || sceneIds.some((id) => typeof id !== "string" || !id.trim())) {
+      throw new Error("Scene visit records require valid scene IDs.");
+    }
+    this.state.sceneVisits ??= {};
+    for (const sceneId of new Set(sceneIds)) {
+      this.state.sceneVisits[sceneId] = (this.state.sceneVisits[sceneId] ?? 0) + 1;
+    }
   }
 
   updateSceneChoice(sceneId, blockId, choiceId) {

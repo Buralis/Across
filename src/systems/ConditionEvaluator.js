@@ -11,6 +11,7 @@ const ALLOWED_ROOTS = new Set([
   "time",
   "scene",
   "sceneChoices",
+  "sceneVisits",
 ]);
 
 const FORBIDDEN_SEGMENTS = new Set(["__proto__", "prototype", "constructor"]);
@@ -44,6 +45,15 @@ export class ConditionEvaluator {
       )
     ) {
       throw new Error(`Scene condition path is not allowed: ${condition.path}`);
+    }
+
+    if (segments[0] === "sceneVisits") {
+      if (segments.length !== 2 || !["eq", "ne", "gt", "gte", "lt", "lte"].includes(condition.operator)) {
+        throw new Error("Scene-visit conditions must compare the visit count of one specific scene.");
+      }
+      if (!Number.isInteger(condition.value) || condition.value < 0) {
+        throw new Error("Scene-visit conditions need a non-negative whole-number value.");
+      }
     }
 
     if (segments[0] === "sceneChoices") {
@@ -115,6 +125,9 @@ export class ConditionEvaluator {
   }
 
   readPath(state, path) {
+    if (path[0] === "sceneVisits" && path.length === 2) {
+      return state?.sceneVisits?.[path[1]] ?? 0;
+    }
     return path.reduce((value, segment) => {
       if (
         value === null ||

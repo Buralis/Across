@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences } from "./SceneFlowAnalyzer.js";
+import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences, analyzeSceneVisitReferences } from "./SceneFlowAnalyzer.js";
 
 test("follows sequential blocks and explicit branches from the configured start", () => {
   const result = analyzeSceneFlow([
@@ -416,4 +416,15 @@ test("rejects malformed past-choice condition operators and values", () => {
   assert.equal(result.contentIssues.length, 2);
   assert.match(result.contentIssues[0].message, /equals or does not equal/);
   assert.match(result.contentIssues[1].message, /valid choice ID/);
+});
+
+
+test("validates references to scenes used by visit-count conditions", () => {
+  const issues = analyzeSceneVisitReferences([
+    { id: "valid", type: "condition", condition: { path: "sceneVisits.intro", operator: "gte", value: 1 } },
+    { id: "missing", type: "condition", condition: { path: "sceneVisits.unknown", operator: "gte", value: 1 } },
+    { id: "bad_path", type: "condition", condition: { path: "sceneVisits.intro.extra", operator: "eq", value: 1 } },
+  ], [{ id: "intro" }]);
+  assert.equal(issues.length, 2);
+  assert.deepEqual(issues.map((entry) => entry.blockId), ["missing", "bad_path"]);
 });

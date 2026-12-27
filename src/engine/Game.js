@@ -128,6 +128,10 @@ export class Game {
         this.state.updateSceneChoice(sceneId, blockId, choiceId);
         this.events.emit("game:state-changed", this.getSnapshot());
       },
+      recordSceneVisits: (sceneIds) => {
+        this.state.updateSceneVisits(sceneIds);
+        this.events.emit("game:state-changed", this.getSnapshot());
+      },
       events: this.events,
     });
     this.state.updateTime(this.time.getSnapshot());
@@ -1065,6 +1069,7 @@ export class Game {
     // Older saves predate the durable scene-choice index.
     const normalizedSnapshot = structuredClone(snapshot);
     normalizedSnapshot.sceneChoices ??= {};
+    normalizedSnapshot.sceneVisits ??= {};
     this.validateSnapshot(normalizedSnapshot);
 
     const restoredSnapshot = this.npcManager
@@ -1121,6 +1126,12 @@ export class Game {
       !Array.isArray(snapshot.relationshipHistory)
     ) {
       throw new Error("Save data does not contain a player game state.");
+    }
+    const sceneVisits = snapshot.sceneVisits ?? {};
+    if (!isRecord(sceneVisits) || Object.entries(sceneVisits).some(([sceneId, count]) =>
+      !sceneId.trim() || !Number.isInteger(count) || count < 0
+    )) {
+      throw new Error("Save data contains invalid scene-visit history.");
     }
     const sceneChoices = snapshot.sceneChoices ?? {};
     if (!isRecord(sceneChoices) || Object.entries(sceneChoices).some(([sceneId, decisions]) =>

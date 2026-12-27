@@ -15,6 +15,7 @@ export class SceneManager {
     applyEffects,
     resolveCheck,
     recordSceneChoice = () => {},
+    recordSceneVisits = () => {},
     events,
     conditionEvaluator = new ConditionEvaluator(),
   }) {
@@ -24,6 +25,7 @@ export class SceneManager {
     this.applyEffects = applyEffects;
     this.resolveCheck = resolveCheck;
     this.recordSceneChoice = recordSceneChoice;
+    this.recordSceneVisits = recordSceneVisits;
     this.events = events;
     this.conditionEvaluator = conditionEvaluator;
     this.completionCallback = null;
@@ -696,6 +698,7 @@ export class SceneManager {
       error: completed ? null : message,
     };
     this.updateSceneState(completedSession);
+    if (completed) this.recordSceneVisits(historyEntry.visitedSceneIds);
 
     const result = {
       success: completed,
@@ -709,6 +712,7 @@ export class SceneManager {
         ? completedSession.source.npcId
         : null,
       choices: structuredClone(completedSession.choices),
+      visitedSceneIds: structuredClone(historyEntry.visitedSceneIds),
     };
     this.events.emit("scene:completed", result);
 

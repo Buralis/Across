@@ -6,6 +6,7 @@ function createManager(scenes, collections = {}) {
   let state = {
     time: { day: 1, periodIndex: 0 },
     scene: { active: false, history: [], choices: [] },
+    sceneVisits: {},
   };
   const emittedEvents = [];
   const events = { emit(type, payload) { emittedEvents.push({ type, payload }); } };
@@ -15,6 +16,9 @@ function createManager(scenes, collections = {}) {
     updateSceneState: (scene) => { state = { ...state, scene }; },
     applyEffects: () => ({ success: true, notifications: [] }),
     resolveCheck: () => ({ success: true }),
+    recordSceneVisits: (sceneIds) => {
+      for (const id of new Set(sceneIds)) state.sceneVisits[id] = (state.sceneVisits[id] ?? 0) + 1;
+    },
     events,
   });
   return {
@@ -804,4 +808,26 @@ test("rejects scene variable batches outside an active scene before applying gam
   assert.match(result.message, /active scene/i);
   assert.equal(appliedEffects, 0);
   assert.deepEqual(getState().scene.variables, undefined);
+});
+
+test("records each scene visited once per successfully completed session", () => {
+  const { manager, getState } = createManager([
+    { id: "root", blocks: [{ id: "jump", type: "jump", destination: { sceneId: "follow_up" } }] },
+    { id: "follow_up", blocks: [{ id: "finish", type: "end" }] },
+  ]);
+  manager.start("root");
+  manager.continue();
+  assert.deepEqual(getState().sceneVisits, { root: 1, follow_up: 1 });
+  assert.deepEqual(getState().scene.history.at(-1).visitedSceneIds, ["root", "follow_up"]);
+});
+
+test("does not count scenes from cancelled or failed sessions", () => {
+  const { manager, getState } = createManager([
+    { id: "cancelled", blocks: [{ id: "start", type: "text", content: "Stop" }] },
+    { id: "broken", blocks: [{ id: "start", type: "jump", destination: { sceneId: "missing" } }] },
+  ]);
+  manager.start("cancelled");
+  manager.cancel();
+  manager.start("broken");
+  assert.deepEqual(getState().sceneVisits, {});
 });
