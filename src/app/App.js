@@ -1961,7 +1961,7 @@ export class App {
                     for (const [filterIndex, filterEntry] of [...stepEntry.querySelectorAll("[data-auto-trigger-match-entry]")].entries()) {
                       const path = filterEntry.querySelector("[data-auto-trigger-match-path]")?.value.trim() ?? "";
                       const rawValue = filterEntry.querySelector("[data-auto-trigger-match-value]")?.value.trim() ?? "";
-                      if (!/^[a-zA-Z_$][a-zA-Z0-9_$]*(\\.[a-zA-Z_$][a-zA-Z0-9_$]*)*$/.test(path)) throw new Error("Trigger " + triggerId + ", event " + (stepIndex + 1) + ", filter " + (filterIndex + 1) + " needs a valid property path.");
+                      if (!/^[a-zA-Z_$][a-zA-Z0-9_$]*(\.[a-zA-Z_$][a-zA-Z0-9_$]*)*$/.test(path)) throw new Error("Trigger " + triggerId + ", event " + (stepIndex + 1) + ", filter " + (filterIndex + 1) + " needs a valid property path.");
                       if (Object.hasOwn(match, path)) throw new Error('Duplicate payload filter "' + path + '".');
                       if (!rawValue) throw new Error("Payload filter " + path + " needs a JSON value.");
                       try { match[path] = JSON.parse(rawValue); } catch { throw new Error("Payload filter " + path + " has an invalid JSON value."); }
