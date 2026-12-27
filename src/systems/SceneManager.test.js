@@ -920,3 +920,24 @@ test("emits timestamped scene check events before navigating away from the check
   });
   assert.equal(manager.getView().block.id, "success");
 });
+
+test("keeps a completed scene successful when its completion callback throws", () => {
+  const { manager, getState, emittedEvents } = createManager([{
+    id: "callback_failure",
+    blocks: [{ id: "text", type: "text", content: "Hello" }],
+  }]);
+  manager.start("callback_failure", {
+    onComplete: () => { throw new Error("downstream callback failed"); },
+  });
+
+  const result = manager.end("Finished.");
+
+  assert.equal(result.success, true);
+  assert.equal(result.completed, true);
+  assert.equal(result.active, false);
+  assert.equal(result.callbackError, "downstream callback failed");
+  assert.equal(getState().scene.active, false);
+  assert.equal(getState().scene.history.length, 1);
+  assert.equal(emittedEvents.filter((event) => event.type === "scene:completed").length, 1);
+  assert.equal(manager.end().success, false);
+});

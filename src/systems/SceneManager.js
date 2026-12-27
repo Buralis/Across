@@ -728,12 +728,18 @@ export class SceneManager {
 
     const callback = this.completionCallback;
     this.completionCallback = null;
+    let callbackError = null;
     if (callback) {
-      callback(result);
+      try {
+        callback(result);
+      } catch (error) {
+        callbackError = error instanceof Error ? error.message : String(error);
+      }
     }
 
     return {
       ...result,
+      ...(callbackError ? { callbackError } : {}),
       active: false,
       view: this.getView(),
     };
