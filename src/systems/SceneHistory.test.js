@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { areSceneProgressReferencesValid, areActiveSceneProgressConsistent, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
+import { areSceneProgressReferencesValid, areActiveSceneProgressConsistent, areSceneBlockPathTransitionsValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
 
 const validEntry = {
   sceneId: "intro",
@@ -265,4 +265,49 @@ test("validates active scene block paths against their current pointer and visit
   assert.equal(areActiveSceneProgressConsistent({ ...valid, visitedSceneIds: ["follow_up", "intro"] }), false);
   assert.equal(areActiveSceneProgressConsistent({ ...valid, blockHistory: [] }), false);
   assert.equal(areActiveSceneProgressConsistent({ sceneId: "intro", blockId: "start" }), true);
+});
+
+
+test("requires cross-scene block transitions to originate from jumps and enter at the target entry block", () => {
+  const scenes = new Map([
+    ["intro", {
+      id: "intro",
+      blocks: [
+        { id: "start", type: "text" },
+        { id: "jump", type: "jump" },
+        { id: "other", type: "text" },
+      ],
+    }],
+    ["follow_up", {
+      id: "follow_up",
+      startBlockId: "entry",
+      blocks: [
+        { id: "entry", type: "text" },
+        { id: "later", type: "text" },
+      ],
+    }],
+  ]);
+  const valid = [
+    { sceneId: "intro", blockId: "start", blockType: "text" },
+    { sceneId: "intro", blockId: "jump", blockType: "jump" },
+    { sceneId: "follow_up", blockId: "entry", blockType: "text" },
+    { sceneId: "follow_up", blockId: "later", blockType: "text" },
+  ];
+  assert.equal(areSceneBlockPathTransitionsValid(valid, scenes), true);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    valid[0],
+    { sceneId: "intro", blockId: "other", blockType: "text" },
+    valid[2],
+  ], scenes), false);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    valid[0],
+    valid[1],
+    { sceneId: "follow_up", blockId: "later", blockType: "text" },
+  ], scenes), false);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    valid[0],
+    valid[1],
+    { sceneId: "follow_up", blockId: "entry", blockType: "text" },
+    { sceneId: "intro", blockId: "start", blockType: "text" },
+  ], scenes), false);
 });

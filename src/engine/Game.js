@@ -19,7 +19,7 @@ import { PackManager } from "../systems/PackManager.js";
 import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
 import { isValidSceneCheckResult, isValidSceneCheck } from "../systems/SceneCheckResult.js";
 import { isValidSceneVariables } from "../systems/SceneVariables.js";
-import { areActiveSceneProgressConsistent, areSceneProgressReferencesValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "../systems/SceneHistory.js";
+import { areActiveSceneProgressConsistent, areSceneBlockPathTransitionsValid, areSceneProgressReferencesValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "../systems/SceneHistory.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -1430,6 +1430,7 @@ export class Game {
       if (
         snapshot.scene.blockHistory !== undefined &&
         (!Array.isArray(snapshot.scene.blockHistory) ||
+          !areSceneBlockPathTransitionsValid(snapshot.scene.blockHistory, scenesById) ||
           snapshot.scene.blockHistory.length === 0 ||
           snapshot.scene.blockHistory.some((visit) => {
             const visitedScene = sceneHistoryContext.scenesById.get(visit?.sceneId);

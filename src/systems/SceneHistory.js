@@ -84,6 +84,26 @@ export function areSceneProgressReferencesValid(choices, checks, scenesById = nu
   return true;
 }
 
+export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = null) {
+  if (!Array.isArray(blockHistory)) return false;
+  if (!(scenesById instanceof Map)) return true;
+
+  for (let index = 1; index < blockHistory.length; index += 1) {
+    const previous = blockHistory[index - 1];
+    const current = blockHistory[index];
+    if (previous.sceneId === current.sceneId) continue;
+
+    const previousScene = scenesById.get(previous.sceneId);
+    const previousBlock = previousScene?.blocks?.find((block) =>
+      block.id === previous.blockId && block.type === previous.blockType
+    );
+    const targetScene = scenesById.get(current.sceneId);
+    const targetEntryId = targetScene?.startBlockId ?? targetScene?.blocks?.[0]?.id;
+    if (previousBlock?.type !== "jump" || current.blockId !== targetEntryId) return false;
+  }
+  return true;
+}
+
 export function areActiveSceneProgressConsistent({
   sceneId,
   rootSceneId = sceneId,
@@ -92,7 +112,9 @@ export function areActiveSceneProgressConsistent({
   blockHistory,
 } = {}) {
   if (blockHistory === undefined) return true;
-  if (!Array.isArray(blockHistory) || blockHistory.length === 0) return false;
+  if (!Array.isArray(blockHistory) || blockHistory.length === 0 ||
+    !blockHistory.every((visit) => isValidSceneBlockVisit(visit, null)) ||
+    !areSceneBlockPathTransitionsValid(blockHistory)) return false;
   const firstVisit = blockHistory[0];
   const lastVisit = blockHistory.at(-1);
   if (rootSceneId && firstVisit.sceneId !== rootSceneId) return false;
@@ -195,6 +217,7 @@ export function isValidSceneHistoryEntry(entry, context = null) {
     checks: entry.checks ?? [],
   })) return false;
   if (entry.blockHistory?.length) {
+    if (!areSceneBlockPathTransitionsValid(entry.blockHistory, scenesById)) return false;
     const firstVisit = entry.blockHistory[0];
     const lastVisit = entry.blockHistory.at(-1);
     if (entry.sceneId && firstVisit.sceneId !== entry.sceneId) return false;
