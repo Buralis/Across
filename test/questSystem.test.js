@@ -311,6 +311,83 @@ test("a quest outcome is not published when its effects fail", async () => {
   assert.equal(completedEvents.length, 1);
 });
 
+test("quest rewards cannot recursively re-enter the same quest while publishing completion", async () => {
+  const game = await createStartedGame();
+  const baseScene = structuredClone(
+    game.content.getCollection("scenes").find((scene) => scene.id === "scene_text_only"),
+  );
+  baseScene.id = "scene_after_quest_reward";
+  baseScene.title = "After the reward";
+  baseScene.autoTriggers = [{
+    id: "after_test_quest",
+    priority: 1,
+    repeatable: false,
+    steps: [{ eventType: "quest.completed", match: { questId: "quest_reentrant_reward_test" } }],
+    conditions: [{
+      path: "gameVariables.test_finish",
+      operator: "eq",
+      value: 1,
+    }],
+  }];
+  game.content.registerCollection("scenes", [
+    ...game.content.getCollection("scenes"),
+    baseScene,
+  ]);
+
+  const quest = {
+    id: "quest_reentrant_reward_test",
+    title: "A reward that emits an event",
+    description: "Its reward publishes a domain event before completion.",
+    category: "miscellaneous",
+    priority: 10,
+    startingConditions: [],
+    allowAbandon: true,
+    objectives: [{
+      id: "ready",
+      title: "Ready",
+      description: "The player is ready.",
+      stageId: "final",
+      type: "condition",
+      condition: { path: "player.firstName", operator: "eq", value: "Alex" },
+    }],
+    stages: [{
+      id: "final",
+      title: "Final",
+      objectiveIds: ["ready"],
+      objectiveMode: "independent",
+      effects: [],
+    }],
+    completionConditions: [],
+    failureConditions: [],
+    rewards: [{
+      type: "game_variable",
+      target: "test_finish",
+      value: 1,
+      operation: "set",
+    }],
+    consequences: [],
+    abandonConsequences: [],
+  };
+  game.content.registerCollection("quests", [
+    ...game.content.getCollection("quests"),
+    quest,
+  ]);
+
+  const completedEvents = [];
+  game.events.subscribe("game:domain-event", (event) => {
+    if (event.type === "quest.completed" && event.payload.questId === quest.id) {
+      completedEvents.push(event);
+    }
+  });
+
+  assert.equal(game.startQuest(quest.id).success, true);
+  assert.equal(game.getSnapshot().questProgress.quests[quest.id].status, "completed");
+  assert.equal(game.getSnapshot().gameVariables.test_finish, 1);
+  assert.equal(completedEvents.length, 1);
+  assert.equal(game.getSnapshot().scene.active, true);
+  assert.equal(game.getSnapshot().scene.sceneId, baseScene.id);
+});
+
 test("eligible quests auto-start and objectives grant rewards exactly once", async () => {
   const storage = new MemorySaveStorage();
   const game = await createStartedGame(storage);

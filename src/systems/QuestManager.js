@@ -102,6 +102,9 @@ export class QuestManager {
     this.emitDomainEvent = emitDomainEvent;
     this.scheduleTrigger = scheduleTrigger;
     this.conditionEvaluator = conditionEvaluator;
+    // Outcome effects can emit domain events synchronously. Keep the quest from
+    // being advanced again until its current settlement has committed.
+    this.settlingQuestIds = new Set();
     this.events.subscribe("game:domain-event", (event) =>
       this.processEvent(event),
     );
@@ -484,6 +487,7 @@ export class QuestManager {
   }
 
   advanceQuest(questId, event) {
+    if (this.settlingQuestIds.has(questId)) return;
     const definition = this.getDefinition(questId);
     let progress = structuredClone(this.getProgress());
     let record = progress.quests[questId];
@@ -779,6 +783,11 @@ export class QuestManager {
   }
 
   settleQuest(questId, status) {
+    if (this.settlingQuestIds.has(questId)) {
+      return { success: false, message: "This quest outcome is already being applied." };
+    }
+    this.settlingQuestIds.add(questId);
+    try {
     const progress = structuredClone(this.getProgress());
     const record = progress.quests[questId];
     if (!record || TERMINAL_STATUSES.has(record.status)) {
@@ -820,6 +829,9 @@ export class QuestManager {
     this.events.emit(`quest:${status}`, { questId });
     this.emitDomainEvent(`quest.${status}`, { questId });
     return { success: true, message: `Quest ${status}.` };
+    } finally {
+      this.settlingQuestIds.delete(questId);
+    }
   }
 
   applyOutcome(questId, status) {
