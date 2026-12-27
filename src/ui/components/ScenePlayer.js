@@ -154,83 +154,30 @@ export class ScenePlayer {
     this.onResolveCheck = onResolveCheck;
     this.onEnd = onEnd;
     this.onSaveLoad = onSaveLoad;
-  }
+    this.eventRoot = root;
+    this.eventRoot.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const button = target?.closest(
+        '[data-scene-action], [data-scene-choice]',
+      );
+      if (!button || !this.eventRoot.contains(button)) return;
+      if (this.actionPending || button.disabled) return;
 
-  setActionPending(pending) {
-    this.actionPending = pending;
-    this.root.querySelectorAll("button").forEach((button) => {
-      if (pending) {
-        if (!button.disabled) {
-          button.dataset.scenePendingDisabled = "true";
-          button.disabled = true;
-        }
-      } else if (button.dataset.scenePendingDisabled === "true") {
-        button.disabled = false;
-        delete button.dataset.scenePendingDisabled;
+      let action = null;
+      if (button.matches('[data-scene-action="continue"]')) {
+        action = this.onContinue;
+      } else if (button.matches('[data-scene-action="check"]')) {
+        action = this.onResolveCheck;
+      } else if (button.matches('[data-scene-action="end"]')) {
+        action = this.onEnd;
+      } else if (button.matches('[data-scene-action="save-load"]')) {
+        action = this.onSaveLoad;
+      } else if (button.matches("[data-scene-choice]")) {
+        action = () => this.onChoose(button.dataset.sceneChoice);
       }
-    });
-  }
 
-  render(view, notice = null) {
-    if (!view?.active || !view.scene || !view.block) {
-      throw new Error("ScenePlayer requires an active scene view.");
+      if (typeof action !== "function") return;
+      event.preventDefault();
+      this.setActionPending(true);
     }
-
-    ensureSceneLayout(this.root);
-
-    // The media host is deliberately independent from the dialogue markup.
-    // Text, choices, checks and feedback can be replaced without ever
-    // detaching the image/video element from the document.
-    const mediaHost = this.root.querySelector("[data-scene-media-host]");
-    const nextMediaKey = view.media ? JSON.stringify(view.media) : null;
-    if (nextMediaKey !== this.mediaKey || (nextMediaKey !== null && (!this.mediaElement?.isConnected || this.mediaElement.parentElement !== mediaHost))) {
-      mediaHost.innerHTML = renderSceneMedia(view.media);
-      this.mediaKey = nextMediaKey;
-      this.mediaElement = mediaHost.querySelector("video, img");
-    }
-
-    this.root.querySelector("[data-scene-identity-host]").innerHTML =
-      renderSceneIdentity(view.npc);
-
-    const block = view.block;
-
-    this.root.querySelector(".scene-stage").innerHTML = renderSceneBlock(view);
-
-    const feedback = this.root.querySelector("[data-scene-feedback-host]");
-    feedback.innerHTML = `
-      ${view.lastCheckResult ? `<p class="scene-check-feedback" role="status">${escapeHtml(formatCheckFeedback(view.lastCheckResult))}</p>` : ""}
-      ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
-    `;
-
-    this.root.querySelector(".scene-screen__footer").innerHTML = renderSceneFooter(block);
-
-    if (this.actionPending) this.setActionPending(true);
-
-    const releasePendingAction = () => this.setActionPending(false);
-    const runAction = (button, action) => {
-      button?.addEventListener("click", () => {
-        if (this.actionPending || button.disabled) return;
-        this.setActionPending(true);
-        try {
-          const result = action();
-          if (result && typeof result.then === "function") {
-            result.then(releasePendingAction, releasePendingAction);
-          } else {
-            releasePendingAction();
-          }
-        } catch (error) {
-          releasePendingAction();
-          throw error;
-        }
-      });
-    };
-
-    runAction(this.root.querySelector('[data-scene-action="continue"]'), () => this.onContinue());
-    runAction(this.root.querySelector('[data-scene-action="check"]'), () => this.onResolveCheck?.());
-    runAction(this.root.querySelector('[data-scene-action="end"]'), () => this.onEnd?.());
-    runAction(this.root.querySelector('[data-scene-action="save-load"]'), () => this.onSaveLoad?.());
-    this.root.querySelectorAll("[data-scene-choice]").forEach((button) => {
-      runAction(button, () => this.onChoose(button.dataset.sceneChoice));
-    });
-  }
 }
