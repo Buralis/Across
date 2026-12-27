@@ -42,6 +42,21 @@ test("text-only scenes advance in order and notify completion", async () => {
   assert.equal(completion.rootSceneId, "scene_text_only");
 });
 
+test("scene history records the exact block path through a cross-scene jump", async () => {
+  const game = await createStartedGame();
+  game.launchScene("scene_jump_test");
+  game.continueScene();
+  const active = game.getSnapshot().scene;
+  assert.ok(active.blockHistory.length >= 2);
+  assert.equal(active.blockHistory.at(-1).sceneId, active.sceneId);
+  assert.equal(active.blockHistory.at(-1).blockId, active.blockId);
+
+  game.continueScene();
+  const completed = game.getSnapshot().scene.history.at(-1);
+  assert.ok(completed.blockHistory.length >= 3);
+  assert.equal(completed.blockHistory[0].sceneId, "scene_jump_test");
+});
+
 test("loading an active scene preserves its current block and media", async () => {
   const game = await createStartedGame();
   game.launchScene("scene_image_sequence");

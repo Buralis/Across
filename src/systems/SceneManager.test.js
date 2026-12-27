@@ -45,6 +45,42 @@ test("emits scene:started before an automatic entry block can complete the scene
   );
 });
 
+test("records every visited block across scene jumps and completion", () => {
+  const { manager, getState } = createManager([
+    {
+      id: "root",
+      blocks: [
+        { id: "start", type: "text", content: "Start" },
+        { id: "jump", type: "jump", destination: { sceneId: "destination" } },
+      ],
+    },
+    {
+      id: "destination",
+      blocks: [
+        { id: "target", type: "text", content: "Target" },
+        { id: "end", type: "end" },
+      ],
+    },
+  ]);
+
+  manager.start("root");
+  manager.continue();
+
+  assert.deepEqual(getState().scene.blockHistory, [
+    { sceneId: "root", blockId: "start", blockType: "text" },
+    { sceneId: "root", blockId: "jump", blockType: "jump" },
+    { sceneId: "destination", blockId: "target", blockType: "text" },
+  ]);
+
+  manager.continue();
+  assert.deepEqual(getState().scene.history.at(-1).blockHistory, [
+    { sceneId: "root", blockId: "start", blockType: "text" },
+    { sceneId: "root", blockId: "jump", blockType: "jump" },
+    { sceneId: "destination", blockId: "target", blockType: "text" },
+    { sceneId: "destination", blockId: "end", blockType: "end" },
+  ]);
+});
+
 test("resumes an active scene by processing pending automatic blocks", () => {
   let applied = 0;
   const { manager, getState, setSceneState, emittedEvents } = createManager([{

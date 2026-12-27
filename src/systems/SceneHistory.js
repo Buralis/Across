@@ -5,6 +5,18 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function isValidSceneBlockVisit(visit, scenesById = null) {
+  if (!isRecord(visit) ||
+    typeof visit.sceneId !== "string" || !visit.sceneId.trim() ||
+    typeof visit.blockId !== "string" || !visit.blockId.trim() ||
+    typeof visit.blockType !== "string" || !visit.blockType.trim()) return false;
+  if (!(scenesById instanceof Map)) return true;
+  const scene = scenesById.get(visit.sceneId);
+  return scene?.blocks?.some((block) =>
+    block.id === visit.blockId && block.type === visit.blockType
+  ) === true;
+}
+
 function isValidMarker(marker) {
   return isRecord(marker) &&
     Number.isInteger(marker.day) && marker.day >= 1 &&
@@ -109,6 +121,9 @@ export function isValidSceneHistoryEntry(entry, context = null) {
   if (entry.completed !== undefined && typeof entry.completed !== "boolean") return false;
   if (entry.choices !== undefined && !Array.isArray(entry.choices)) return false;
   if (entry.checks !== undefined && !Array.isArray(entry.checks)) return false;
+  if (entry.blockHistory !== undefined &&
+    (!Array.isArray(entry.blockHistory) ||
+      !entry.blockHistory.every((visit) => isValidSceneBlockVisit(visit, scenesById)))) return false;
   if (!areSceneProgressReferencesValid(entry.choices ?? [], entry.checks ?? [], scenesById)) return false;
   if (entry.variables !== undefined && !isValidSceneVariables(entry.variables)) return false;
   if (entry.visitedSceneIds !== undefined &&
@@ -121,6 +136,15 @@ export function isValidSceneHistoryEntry(entry, context = null) {
     choices: entry.choices ?? [],
     checks: entry.checks ?? [],
   })) return false;
+  if (entry.blockHistory?.length) {
+    const firstVisit = entry.blockHistory[0];
+    const lastVisit = entry.blockHistory.at(-1);
+    if (entry.sceneId && firstVisit.sceneId !== entry.sceneId) return false;
+    if (entry.visitedSceneIds &&
+      entry.blockHistory.some((visit) => !entry.visitedSceneIds.includes(visit.sceneId))) return false;
+    if (entry.currentSceneId !== undefined &&
+      (lastVisit.sceneId !== entry.currentSceneId || lastVisit.blockId !== entry.currentBlockId)) return false;
+  }
   if (entry.source !== undefined && entry.source !== null && !isRecord(entry.source)) return false;
   if (entry.npcId !== undefined && entry.npcId !== null &&
     (typeof entry.npcId !== "string" || !entry.npcId.trim())) return false;

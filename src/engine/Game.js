@@ -1322,6 +1322,23 @@ export class Game {
       if (!isValidSceneSource(snapshot.scene.source, sceneHistoryContext)) {
         throw new Error("Save data has an invalid active scene source.");
       }
+      if (
+        snapshot.scene.blockHistory !== undefined &&
+        (!Array.isArray(snapshot.scene.blockHistory) ||
+          snapshot.scene.blockHistory.length === 0 ||
+          snapshot.scene.blockHistory.some((visit) => {
+            const visitedScene = sceneHistoryContext.scenesById.get(visit?.sceneId);
+            return !visitedScene ||
+              typeof visit.blockId !== "string" ||
+              !visitedScene.blocks.some((block) =>
+                block.id === visit.blockId && block.type === visit.blockType
+              );
+          }) ||
+          snapshot.scene.blockHistory.at(-1)?.sceneId !== snapshot.scene.sceneId ||
+          snapshot.scene.blockHistory.at(-1)?.blockId !== snapshot.scene.blockId)
+      ) {
+        throw new Error("Save data has invalid active scene block history.");
+      }
     }
 
     if (

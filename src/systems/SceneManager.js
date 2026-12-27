@@ -136,6 +136,11 @@ export class SceneManager {
       rootSceneId: sceneId,
       visitedSceneIds: [sceneId],
       blockId: entry.blockId,
+      blockHistory: [{
+        sceneId,
+        blockId: entry.blockId,
+        blockType: scene.blocks.find((block) => block.id === entry.blockId)?.type,
+      }],
       choices: [],
       checks: [],
       variables: structuredClone(initialVariables),
@@ -528,9 +533,15 @@ export class SceneManager {
         : [session.rootSceneId ?? session.sceneId]),
       targetSceneId,
     ].filter((id) => typeof id === "string" && id.length > 0))];
+    const targetScene = this.getScene(targetSceneId);
+    const targetBlock = targetScene?.blocks.find((block) => block.id === targetBlockId);
     this.updateSceneState({
       ...session,
       visitedSceneIds,
+      blockHistory: [
+        ...(Array.isArray(session.blockHistory) ? session.blockHistory : []),
+        { sceneId: targetSceneId, blockId: targetBlockId, blockType: targetBlock?.type },
+      ],
       // Media belongs to the scene session, not to an individual text block.
       // Keep it explicit during navigation so branch changes cannot drop it.
       media: session.media ?? null,
@@ -661,6 +672,7 @@ export class SceneManager {
           : [session.rootSceneId ?? session.sceneId])
           .filter((id) => typeof id === "string" && id.length > 0),
       )],
+      blockHistory: structuredClone(session.blockHistory ?? []),
       npcId: session.source?.type === "npc" ? session.source.npcId : null,
       source: structuredClone(session.source),
       completed,
