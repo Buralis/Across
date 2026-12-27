@@ -194,7 +194,7 @@ export class ScenePlayer {
         releasePendingAction();
         throw error;
       }
-    });
+    }, true);
   }
 
   setActionPending(pending) {
