@@ -114,17 +114,13 @@ test("rejects domain events without a valid calendar marker", () => {
   assert.deepEqual(state.getSnapshot().domainEvents, []);
 });
 
-test("save validation requires a gap-free domain event sequence", () => {
+test("legacy saves can retain an event sequence without a persisted event history", () => {
   const state = new GameState();
-  const firstId = state.nextDomainEventId();
-  state.recordDomainEvent({
-    eventId: firstId,
-    type: "scene.started",
-    payload: {},
-    time: { day: 1, periodIndex: 0 },
-  });
   const snapshot = state.getSnapshot();
-  snapshot.nextDomainEventSequence = 4;
-  assert.equal(snapshot.domainEvents.length + 1, 2);
-  assert.notEqual(snapshot.nextDomainEventSequence, snapshot.domainEvents.length + 1);
+  snapshot.nextDomainEventSequence = 12;
+  snapshot.domainEvents = [];
+  const restored = new GameState();
+  restored.restoreSnapshot(snapshot);
+  assert.equal(restored.getSnapshot().nextDomainEventSequence, 12);
+  assert.deepEqual(restored.getDomainEvents(), []);
 });
