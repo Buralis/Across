@@ -161,9 +161,13 @@ export class ScenePlayer {
     // Capture at document level so scene actions still work if another
     // component stops bubbling or the application shell is rebuilt.
     document.addEventListener("click", (event) => {
-      const target = event.target instanceof Element ? event.target : null;
-      const button = target?.closest('[data-scene-action], [data-scene-choice]');
-      if (!button || !this.root?.contains(button)) return;
+      // Resolve the actionable element from the actual event target. Do not
+      // depend on ScenePlayer.root here: the scene host is replaced when the
+      // game shell changes, and a stale root must never swallow the action.
+      const target = event.target;
+      const button = target?.closest?.('[data-scene-action], [data-scene-choice]')
+        ?? target?.parentElement?.closest?.('[data-scene-action], [data-scene-choice]');
+      if (!button?.isConnected) return;
       if (this.actionPending || button.disabled) return;
 
       let action = null;
