@@ -1235,9 +1235,14 @@ export class Game {
       !areSceneProgressReferencesValid(snapshot.scene.choices, snapshot.scene.checks ?? [], scenesById) ||
       (snapshot.scene.lastCheckResult != null &&
         !isValidSceneCheckResult(snapshot.scene.lastCheckResult)) ||
+      (snapshot.scene.rootSceneId !== undefined &&
+        (typeof snapshot.scene.rootSceneId !== "string" ||
+          !scenesById.has(snapshot.scene.rootSceneId))) ||
       (snapshot.scene.visitedSceneIds !== undefined &&
         (!Array.isArray(snapshot.scene.visitedSceneIds) ||
-          snapshot.scene.visitedSceneIds.some((sceneId) => typeof sceneId !== "string" || !sceneId) ||
+          snapshot.scene.visitedSceneIds.some((sceneId) =>
+            typeof sceneId !== "string" || !sceneId || !scenesById.has(sceneId)
+          ) ||
           new Set(snapshot.scene.visitedSceneIds).size !== snapshot.scene.visitedSceneIds.length ||
           (snapshot.scene.active &&
             (!snapshot.scene.visitedSceneIds.includes(snapshot.scene.sceneId) ||

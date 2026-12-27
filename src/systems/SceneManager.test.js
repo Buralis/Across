@@ -17,7 +17,12 @@ function createManager(scenes) {
     resolveCheck: () => ({ success: true }),
     events,
   });
-  return { manager, getState: () => state, emittedEvents };
+  return {
+    manager,
+    getState: () => state,
+    setSceneState: (scene) => { state = { ...state, scene }; },
+    emittedEvents,
+  };
 }
 
 test("refuses to start a scene without blocks", () => {
@@ -138,13 +143,13 @@ test("allows valid scenes with unreachable but well-formed blocks", () => {
 
 
 test("handles a stale active block when continuing instead of throwing", () => {
-  const { manager, getState } = createManager([
+  const { manager, getState, setSceneState } = createManager([
     { id: "valid", blocks: [{ id: "start", type: "text", content: "Hello" }] },
   ]);
   manager.start("valid");
   const session = getState().scene;
   // Simulate an old save whose active block no longer exists in its content pack.
-  manager.updateSceneState({ ...session, blockId: "deleted_block" });
+  setSceneState({ ...session, blockId: "deleted_block" });
 
   const result = manager.continue();
   assert.equal(result.completed, false);
@@ -402,14 +407,14 @@ test("records every scene visited through cross-scene jumps for repeatability hi
 });
 
 test("keeps legacy active sessions compatible when recording visited scenes", () => {
-  const { manager, getState } = createManager([
+  const { manager, getState, setSceneState } = createManager([
     { id: "root", blocks: [{ id: "jump", type: "jump", destination: { sceneId: "follow_up" } }] },
     { id: "follow_up", blocks: [{ id: "finish", type: "end" }] },
   ]);
   manager.start("root");
   const session = getState().scene;
   delete session.visitedSceneIds;
-  manager.updateSceneState(session);
+  setSceneState(session);
 
   manager.moveTo({ sceneId: "follow_up" });
   assert.deepEqual(getState().scene.visitedSceneIds, ["root", "follow_up"]);
@@ -568,7 +573,7 @@ test("rejects initial scene variables with empty keys", () => {
   assert.equal(getState().scene.active, false);
 });
 test("records a scene only once when navigation reaches its cumulative step limit", () => {
-  const { manager, getState, emittedEvents } = createManager([{
+  const { manager, getState, setSceneState, emittedEvents } = createManager([{
     id: "limited_scene",
     blocks: [
       { id: "first", type: "text", content: "First" },
@@ -577,7 +582,7 @@ test("records a scene only once when navigation reaches its cumulative step limi
   }]);
 
   manager.start("limited_scene");
-  manager.updateSceneState({ ...getState().scene, stepCount: 1000 });
+  setSceneState({ ...getState().scene, stepCount: 1000 });
 
   const result = manager.continue();
 
