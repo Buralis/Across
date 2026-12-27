@@ -46,6 +46,15 @@ export class ConditionEvaluator {
       throw new Error(`Scene condition path is not allowed: ${condition.path}`);
     }
 
+    if (segments[0] === "sceneChoices") {
+      if (segments.length !== 3 || !["eq", "ne"].includes(condition.operator)) {
+        throw new Error("Past-choice conditions must compare one specific scene choice using equals or does not equal.");
+      }
+      if (typeof condition.value !== "string" || !condition.value.trim()) {
+        throw new Error("Past-choice conditions need a valid choice ID.");
+      }
+    }
+
     if (
       condition.operator === "hasFlag" ||
       condition.operator === "notHasFlag"

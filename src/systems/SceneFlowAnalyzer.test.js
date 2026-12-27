@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeSceneFlow, analyzeSceneJumpTargets } from "./SceneFlowAnalyzer.js";
+import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences } from "./SceneFlowAnalyzer.js";
 
 test("follows sequential blocks and explicit branches from the configured start", () => {
   const result = analyzeSceneFlow([
@@ -376,4 +376,32 @@ test("does not classify cross-scene routes separated by player input as automati
   ];
   const issues = analyzeSceneJumpTargets(scenes[0].blocks, scenes, "scene_a");
   assert.equal(issues.length, 0);
+});
+
+
+test("validates references to previously selected scene choices", () => {
+  const scenes = [
+    { id: "origin", blocks: [{ id: "ask", type: "choice", choices: [{ id: "yes", text: "Yes" }, { id: "no", text: "No" }] }] },
+    { id: "other", blocks: [{ id: "plain", type: "text", content: "Hello" }] },
+  ];
+  const blocks = [
+    { id: "valid", type: "condition", condition: { path: "sceneChoices.origin.ask", operator: "eq", value: "yes" } },
+    { id: "missing_scene", type: "condition", condition: { path: "sceneChoices.unknown.ask", operator: "eq", value: "yes" } },
+    { id: "missing_block", type: "condition", condition: { path: "sceneChoices.origin.missing", operator: "eq", value: "yes" } },
+    { id: "wrong_type", type: "condition", condition: { path: "sceneChoices.other.plain", operator: "eq", value: "yes" } },
+    { id: "missing_choice", type: "condition", condition: { path: "sceneChoices.origin.ask", operator: "eq", value: "maybe" } },
+    { id: "bad_path", type: "condition", condition: { path: "sceneChoices.origin", operator: "eq", value: "yes" } },
+  ];
+  const issues = analyzeSceneChoiceReferences(blocks, scenes);
+  assert.equal(issues.length, 5);
+  assert.deepEqual(issues.map((entry) => entry.blockId), ["missing_scene", "missing_block", "wrong_type", "missing_choice", "bad_path"]);
+});
+
+test("uses the current draft when validating references to its own choices", () => {
+  const issues = analyzeSceneChoiceReferences([
+    { id: "gate", type: "condition", condition: { path: "sceneChoices.current.ask", operator: "eq", value: "continue" } },
+  ], [], "current", [
+    { id: "ask", type: "choice", choices: [{ id: "continue", text: "Continue" }] },
+  ]);
+  assert.deepEqual(issues, []);
 });

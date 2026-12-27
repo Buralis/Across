@@ -389,3 +389,47 @@ export function analyzeSceneJumpTargets(blocks, scenes, currentSceneId = "", cur
 
   return issues;
 }
+
+
+export function analyzeSceneChoiceReferences(blocks, scenes, currentSceneId = "", currentBlocks = blocks) {
+  const sceneById = new Map(
+    (Array.isArray(scenes) ? scenes : [])
+      .filter((scene) => typeof scene?.id === "string" && scene.id)
+      .map((scene) => [scene.id, scene]),
+  );
+  if (currentSceneId) sceneById.set(currentSceneId, { id: currentSceneId, blocks: currentBlocks });
+
+  const issues = [];
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (block?.type !== "condition" || typeof block.condition?.path !== "string") continue;
+    const segments = block.condition.path.split(".");
+    if (segments[0] !== "sceneChoices") continue;
+    if (segments.length !== 3 || segments.some((segment) => !segment)) {
+      issues.push({ blockId: block.id ?? "", message: "Past-choice conditions must reference a specific scene and choice block." });
+      continue;
+    }
+
+    const [, sceneId, choiceBlockId] = segments;
+    const scene = sceneById.get(sceneId);
+    if (!scene) {
+      issues.push({ blockId: block.id ?? "", message: 'Past-choice condition references unknown scene "' + sceneId + '".' });
+      continue;
+    }
+    const matches = (Array.isArray(scene.blocks) ? scene.blocks : []).filter((entry) => entry?.id === choiceBlockId);
+    if (matches.length !== 1) {
+      issues.push({ blockId: block.id ?? "", message: matches.length ? 'Past-choice condition references ambiguous block "' + choiceBlockId + '".' : 'Past-choice condition references missing block "' + choiceBlockId + '".' });
+      continue;
+    }
+    const choiceBlock = matches[0];
+    if (choiceBlock.type !== "choice") {
+      issues.push({ blockId: block.id ?? "", message: 'Past-choice reference "' + sceneId + "." + choiceBlockId + '" is not a choice block.' });
+      continue;
+    }
+    const choiceId = block.condition.value;
+    const matchingChoices = (Array.isArray(choiceBlock.choices) ? choiceBlock.choices : []).filter((choice) => choice?.id === choiceId);
+    if (matchingChoices.length !== 1) {
+      issues.push({ blockId: block.id ?? "", message: matchingChoices.length ? 'Past-choice condition references ambiguous response "' + choiceId + '".' : 'Past-choice condition references missing response "' + String(choiceId ?? "") + '".' });
+    }
+  }
+  return issues;
+}
