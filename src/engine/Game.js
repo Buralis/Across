@@ -1129,16 +1129,33 @@ export class Game {
       !Number.isInteger(snapshot.nextDomainEventSequence) ||
       snapshot.nextDomainEventSequence < 1 ||
       !Array.isArray(snapshot.domainEvents) ||
-      snapshot.domainEvents.some((event, index) =>
-        !isRecord(event) ||
-        event.eventId !== `domain_event_${index + 1}` ||
-        typeof event.type !== "string" || !event.type.trim() ||
-        !isRecord(event.payload) ||
-        !isRecord(event.time) ||
-        !Number.isInteger(event.time.day) || event.time.day < 1 ||
-        !Number.isInteger(event.time.periodIndex) ||
-        event.time.periodIndex < 0 || event.time.periodIndex >= 4
-      ) ||
+      snapshot.domainEvents.some((event, index) => {
+        if (
+          !isRecord(event) ||
+          event.eventId !== `domain_event_${index + 1}` ||
+          typeof event.type !== "string" || !event.type.trim() ||
+          !isRecord(event.payload) ||
+          !isRecord(event.time) ||
+          !Number.isInteger(event.time.day) || event.time.day < 1 ||
+          !Number.isInteger(event.time.periodIndex) ||
+          event.time.periodIndex < 0 || event.time.periodIndex >= 4 ||
+          (event.time.minutesConsumed !== undefined &&
+            (!Number.isInteger(event.time.minutesConsumed) || event.time.minutesConsumed < 0))
+        ) {
+          return true;
+        }
+        if (index === 0) return false;
+        const previous = snapshot.domainEvents[index - 1]?.time;
+        if (!isRecord(previous)) return true;
+        const previousTime = [previous.day, previous.periodIndex, previous.minutesConsumed ?? 0];
+        const currentTime = [event.time.day, event.time.periodIndex, event.time.minutesConsumed ?? 0];
+        for (let part = 0; part < previousTime.length; part += 1) {
+          if (currentTime[part] !== previousTime[part]) {
+            return currentTime[part] < previousTime[part];
+          }
+        }
+        return false;
+      }) ||
       snapshot.domainEvents.length >= snapshot.nextDomainEventSequence ||
       !Array.isArray(snapshot.activeEffects) ||
       !isRecord(snapshot.npcStates) ||

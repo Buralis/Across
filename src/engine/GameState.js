@@ -261,6 +261,27 @@ export class GameState {
       throw new Error("A valid, newly sequenced domain event is required.");
     }
     this.state.domainEvents ??= [];
+    const previousEvent = this.state.domainEvents.at(-1);
+    if (previousEvent) {
+      const previousTime = [
+        previousEvent.time.day,
+        previousEvent.time.periodIndex,
+        previousEvent.time.minutesConsumed ?? 0,
+      ];
+      const nextTime = [
+        event.time.day,
+        event.time.periodIndex,
+        event.time.minutesConsumed ?? 0,
+      ];
+      for (let index = 0; index < previousTime.length; index += 1) {
+        if (nextTime[index] !== previousTime[index]) {
+          if (nextTime[index] < previousTime[index]) {
+            throw new Error("Domain events must be recorded in chronological order.");
+          }
+          break;
+        }
+      }
+    }
     this.state.domainEvents.push(structuredClone(event));
     return event;
   }

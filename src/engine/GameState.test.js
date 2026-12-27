@@ -165,3 +165,37 @@ test("rejects invalid or reversed domain event time windows", () => {
     toTime: { day: 2, periodIndex: 3 },
   }), /valid type, sequence, and time filters/i);
 });
+
+
+test("records domain events only in chronological order", () => {
+  const state = new GameState();
+  state.recordDomainEvent({
+    eventId: state.nextDomainEventId(),
+    type: "scene.started",
+    payload: {},
+    time: { day: 2, periodIndex: 1, minutesConsumed: 15 },
+  });
+  const nextId = state.nextDomainEventId();
+  assert.throws(() => state.recordDomainEvent({
+    eventId: nextId,
+    type: "time.advanced",
+    payload: {},
+    time: { day: 2, periodIndex: 1, minutesConsumed: 10 },
+  }), /chronological order/i);
+  assert.equal(state.getSnapshot().domainEvents.length, 1);
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 3);
+});
+
+test("allows multiple domain events at the same in-game timestamp", () => {
+  const state = new GameState();
+  const time = { day: 1, periodIndex: 0, minutesConsumed: 0 };
+  for (const type of ["scene.started", "scene.choice-selected", "scene.completed"]) {
+    state.recordDomainEvent({
+      eventId: state.nextDomainEventId(),
+      type,
+      payload: {},
+      time,
+    });
+  }
+  assert.equal(state.getSnapshot().domainEvents.length, 3);
+});
