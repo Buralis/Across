@@ -362,3 +362,32 @@ test("reports corrupted persisted domain event records clearly when queried", ()
     /stored domain event timeline contains an invalid event/i,
   );
 });
+
+
+test("rejects corrupted event timelines during snapshot restoration without replacing current state", () => {
+  const state = new GameState();
+  state.updateSceneVisits(["preserved"]);
+  const snapshot = state.getSnapshot();
+  snapshot.domainEvents = [{
+    eventId: "domain_event_2",
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: { day: 1, periodIndex: 0 },
+  }];
+  snapshot.nextDomainEventSequence = 3;
+
+  assert.throws(() => state.restoreSnapshot(snapshot), /invalid event/i);
+  assert.deepEqual(state.getSnapshot().sceneVisits, { preserved: 1 });
+  assert.deepEqual(state.getSnapshot().domainEvents, []);
+});
+
+test("normalizes legacy snapshots without a domain event timeline", () => {
+  const state = new GameState();
+  const snapshot = state.getSnapshot();
+  delete snapshot.domainEvents;
+  delete snapshot.nextDomainEventSequence;
+
+  state.restoreSnapshot(snapshot);
+  assert.deepEqual(state.getSnapshot().domainEvents, []);
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
+});

@@ -96,7 +96,21 @@ export class GameState {
   }
 
   restoreSnapshot(snapshot) {
-    this.state = structuredClone(snapshot);
+    const restoredState = structuredClone(snapshot);
+    restoredState.domainEvents ??= [];
+    restoredState.nextDomainEventSequence ??= 1;
+    const previousState = this.state;
+    this.state = restoredState;
+    try {
+      this.getDomainEvents();
+      if (!Number.isSafeInteger(this.state.nextDomainEventSequence) ||
+          this.state.nextDomainEventSequence < this.state.domainEvents.length + 1) {
+        throw new Error("The stored domain event sequence is invalid.");
+      }
+    } catch (error) {
+      this.state = previousState;
+      throw error;
+    }
   }
 
   createPlayer(player) {
