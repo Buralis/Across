@@ -101,3 +101,31 @@ test("uses the most recent matching sequence that fits the time window", () => {
     "domain_event_3",
   ]);
 });
+
+
+test("backtracks when the newest later-step match has no valid predecessor", () => {
+  const events = [
+    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "a" }, time: at(1, 0) },
+    { eventId: "domain_event_2", type: "scene.choice-selected", payload: { choiceId: "middle" }, time: at(1, 1) },
+    { eventId: "domain_event_3", type: "quest.completed", payload: { questId: "a" }, time: at(1, 2) },
+    { eventId: "domain_event_4", type: "scene.choice-selected", payload: { choiceId: "middle" }, time: at(1, 3) },
+    { eventId: "domain_event_5", type: "location.visited", payload: { locationId: "home" }, time: at(2, 0) },
+  ];
+  const manager = createManager([{
+    id: "backtracking",
+    autoTriggers: [{
+      id: "three_steps",
+      steps: [
+        { eventType: "quest.completed", match: { questId: "a" } },
+        { eventType: "scene.choice-selected", match: { choiceId: "middle" } },
+        { eventType: "location.visited", match: { locationId: "home" } },
+      ],
+    }],
+  }], events);
+
+  assert.deepEqual(manager.evaluate(events[4])[0]?.matchedEventIds, [
+    "domain_event_3",
+    "domain_event_4",
+    "domain_event_5",
+  ]);
+});
