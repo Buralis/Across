@@ -1824,6 +1824,7 @@ export class Game {
       !Array.isArray(snapshot.scene.history) ||
       !areSceneHistoryEntriesChronological(snapshot.scene.history) ||
       (snapshot.scene.checks !== undefined && !Array.isArray(snapshot.scene.checks)) ||
+      (snapshot.scene.mediaHidden !== undefined && typeof snapshot.scene.mediaHidden !== "boolean") ||
       !isValidSceneVariables(snapshot.scene.variables) ||
       !Number.isInteger(snapshot.scene.stepCount) ||
       snapshot.scene.stepCount < 0

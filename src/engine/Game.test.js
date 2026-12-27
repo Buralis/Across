@@ -116,6 +116,29 @@ test("rejects domain events timestamped after the saved game clock", () => {
   assert.throws(() => game.validateSnapshot(snapshot), /player game state/);
 });
 
+test("rejects malformed saved scene media visibility state", () => {
+  const game = createGameForDomainEvents();
+  const snapshot = game.getSnapshot();
+  snapshot.scene.mediaHidden = "hidden";
+
+  assert.throws(() => game.validateSnapshot(snapshot), /invalid scene state/);
+});
+
+test("accepts boolean and legacy-missing scene media visibility state", () => {
+  const game = createGameForDomainEvents();
+  const visibleSnapshot = game.getSnapshot();
+  visibleSnapshot.scene.mediaHidden = false;
+  assert.doesNotThrow(() => game.validateSnapshot(visibleSnapshot));
+
+  const hiddenSnapshot = game.getSnapshot();
+  hiddenSnapshot.scene.mediaHidden = true;
+  assert.doesNotThrow(() => game.validateSnapshot(hiddenSnapshot));
+
+  const legacySnapshot = game.getSnapshot();
+  delete legacySnapshot.scene.mediaHidden;
+  assert.doesNotThrow(() => game.validateSnapshot(legacySnapshot));
+});
+
 test("accepts domain events at the exact saved game timestamp", () => {
   const game = createGameForDomainEvents();
   const snapshot = game.getSnapshot();
