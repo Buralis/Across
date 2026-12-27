@@ -56,6 +56,33 @@ test("rejects duplicate IDs, invalid conditions, and empty schedules", () => {
   assert.equal(result.errors.length, 3);
 });
 
+test("accepts nested scalar payload filters", () => {
+  const result = validateAutoSceneTriggers([{
+    ...validTrigger,
+    steps: [{
+      eventType: "npc.talked",
+      match: { npc: { id: "maya", known: true }, interactionCount: 2, optional: null },
+    }],
+  }]);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.triggers.length, 1);
+});
+
+test("rejects payload filter arrays and empty path segments", () => {
+  for (const match of [
+    { tags: ["friend", "colleague"] },
+    { "npc..id": "maya" },
+    { npc: { tags: ["friend"] } },
+  ]) {
+    const result = validateAutoSceneTriggers([{
+      ...validTrigger,
+      steps: [{ eventType: "npc.talked", match }],
+    }]);
+    assert.equal(result.triggers.length, 0);
+    assert.match(result.errors[0], /payload filters/);
+  }
+});
+
 test("accepts scenes without automatic triggers", () => {
   assert.deepEqual(validateAutoSceneTriggers(undefined), { triggers: [], errors: [] });
 });

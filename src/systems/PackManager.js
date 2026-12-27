@@ -7,6 +7,18 @@ const AUTO_TRIGGER_EVENT_PATTERN = /^[a-z][a-z0-9_.-]*$/;
 const autoTriggerConditionEvaluator = new ConditionEvaluator();
 
 /** Validate trigger definitions before they enter the runtime scene registry. */
+function isValidAutoTriggerPayloadFilters(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.entries(value).every(([path, expected]) => {
+    if (!path || path.split(".").some((segment) => !segment)) return false;
+    if (expected !== null && typeof expected === "object") {
+      return !Array.isArray(expected) && isValidAutoTriggerPayloadFilters(expected);
+    }
+    return ["string", "number", "boolean"].includes(typeof expected) ||
+      expected === null;
+  });
+}
+
 export function validateAutoSceneTriggers(value) {
   if (value === undefined) return { triggers: [], errors: [] };
   if (!Array.isArray(value)) {
@@ -57,7 +69,7 @@ export function validateAutoSceneTriggers(value) {
           triggerErrors.push("has an invalid event step " + (stepIndex + 1));
           return;
         }
-        if (step.match !== undefined && (!step.match || typeof step.match !== "object" || Array.isArray(step.match))) {
+        if (step.match !== undefined && !isValidAutoTriggerPayloadFilters(step.match)) {
           triggerErrors.push("has invalid payload filters in event step " + (stepIndex + 1));
         }
       });
