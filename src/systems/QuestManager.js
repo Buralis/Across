@@ -788,47 +788,47 @@ export class QuestManager {
     }
     this.settlingQuestIds.add(questId);
     try {
-    const progress = structuredClone(this.getProgress());
-    const record = progress.quests[questId];
-    if (!record || TERMINAL_STATUSES.has(record.status)) {
-      return { success: false, message: "This quest has already ended." };
-    }
-    record.status = status;
-    record.outcome = status;
-    record.suspendedAt = null;
-    const definition = this.getDefinition(questId);
-    const effects =
-      status === "completed"
-        ? definition.rewards
-        : status === "failed"
-          ? definition.consequences
-          : definition.abandonConsequences ?? [];
-    if (effects.length > 0) {
-      const result = this.applyEffects(effects, {
-        type: "quest_outcome",
-        questId,
-        outcome: status,
-      });
-      if (!result.success) {
-        this.events.emit("quest:outcome-failed", {
+      const progress = structuredClone(this.getProgress());
+      const record = progress.quests[questId];
+      if (!record || TERMINAL_STATUSES.has(record.status)) {
+        return { success: false, message: "This quest has already ended." };
+      }
+      record.status = status;
+      record.outcome = status;
+      record.suspendedAt = null;
+      const definition = this.getDefinition(questId);
+      const effects =
+        status === "completed"
+          ? definition.rewards
+          : status === "failed"
+            ? definition.consequences
+            : definition.abandonConsequences ?? [];
+      if (effects.length > 0) {
+        const result = this.applyEffects(effects, {
+          type: "quest_outcome",
           questId,
           outcome: status,
-          message: result.message,
         });
-        return {
-          success: false,
-          message: result.message || "Quest outcome effects could not be applied.",
-        };
+        if (!result.success) {
+          this.events.emit("quest:outcome-failed", {
+            questId,
+            outcome: status,
+            message: result.message,
+          });
+          return {
+            success: false,
+            message: result.message || "Quest outcome effects could not be applied.",
+          };
+        }
       }
-    }
-    record.outcomeEffectsApplied = true;
-    this.commit(progress);
-    if (effects.length > 0) {
-      this.events.emit("quest:outcome-applied", { questId, outcome: status });
-    }
-    this.events.emit(`quest:${status}`, { questId });
-    this.emitDomainEvent(`quest.${status}`, { questId });
-    return { success: true, message: `Quest ${status}.` };
+      record.outcomeEffectsApplied = true;
+      this.commit(progress);
+      if (effects.length > 0) {
+        this.events.emit("quest:outcome-applied", { questId, outcome: status });
+      }
+      this.events.emit(`quest:${status}`, { questId });
+      this.emitDomainEvent(`quest.${status}`, { questId });
+      return { success: true, message: `Quest ${status}.` };
     } finally {
       this.settlingQuestIds.delete(questId);
     }
