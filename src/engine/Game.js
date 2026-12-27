@@ -1061,6 +1061,9 @@ export class Game {
           key,
           queuedAt: event.eventId,
           ...(dueAtPeriod !== null ? { dueAtPeriod } : {}),
+          ...(dueAtPeriod !== null && Number.isInteger(candidate.validForPeriods)
+            ? { expiresAtPeriod: dueAtPeriod + candidate.validForPeriods }
+            : {}),
         });
         changed = true;
       }
@@ -1083,23 +1086,32 @@ export class Game {
     try {
       while (!this.getSnapshot().scene.active) {
         const pending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
+        const currentPeriod = getAbsoluteGamePeriod(this.time.getSnapshot());
+        const unexpiredPending = pending.filter((entry) =>
+          !Number.isInteger(entry.expiresAtPeriod) ||
+          currentPeriod === null ||
+          currentPeriod <= entry.expiresAtPeriod,
+        );
+        if (unexpiredPending.length !== pending.length) {
+          this.state.updatePendingAutoSceneTriggers(unexpiredPending);
+          this.events.emit("game:state-changed", this.getSnapshot());
+        }
         // Each trigger may run at most once in a single queue drain. This
         // breaks cross-scene cycles (A starts B, B starts A) without losing
         // unrelated queued scenes.
-        const repeatedEntries = pending.filter((entry) =>
+        const repeatedEntries = unexpiredPending.filter((entry) =>
           processedTriggerKeys.has(entry.key),
         );
         if (repeatedEntries.length > 0) {
           this.state.updatePendingAutoSceneTriggers(
-            pending.filter((entry) => !processedTriggerKeys.has(entry.key)),
+            unexpiredPending.filter((entry) => !processedTriggerKeys.has(entry.key)),
           );
         }
-        const availablePending = pending.filter(
+        const availablePending = unexpiredPending.filter(
           (entry) => !processedTriggerKeys.has(entry.key),
         );
         if (availablePending.length === 0) break;
         if (pending.length === 0) break;
-        const currentPeriod = getAbsoluteGamePeriod(this.time.getSnapshot());
         const duePending = availablePending.filter(
           (entry) =>
             !Number.isInteger(entry.dueAtPeriod) ||
@@ -1482,6 +1494,8 @@ export class Game {
           typeof entry.triggerId !== "string" ||
           !Number.isInteger(entry.priority) ||
           entry.priority < 0 ||
+          (entry.expiresAtPeriod !== undefined &&
+            (!Number.isSafeInteger(entry.expiresAtPeriod) || entry.expiresAtPeriod < 0)) ||
           !Array.isArray(entry.matchedEventIds) ||
           entry.matchedEventIds.length === 0 ||
           entry.matchedEventIds.some((id) => typeof id !== "string" || !id.trim())

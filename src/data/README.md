@@ -223,8 +223,16 @@ effects are applied.
 
 A scene may define an `autoTriggers` array. Each trigger matches an ordered
 sequence of domain events and may also define `withinPeriods`,
-`cooldownPeriods`, `delayDays`, `priority`, `repeatable`, and state
-`conditions`.
+`cooldownPeriods`, `delayDays`, `validForPeriods`, `priority`,
+`repeatable`, and state `conditions`.
+
+`validForPeriods` is an optional positive integer that defines how long a
+matched trigger remains eligible after its delay has elapsed. The validity
+window starts at `dueAtPeriod` (the matching event's period plus
+`delayDays`) and expires after that many in-game periods. For example,
+`validForPeriods: 4` gives the trigger one full in-game day to find an
+allowed schedule window. Expired entries are removed from the persistent queue;
+saves created before this option existed remain compatible.
 
 An optional `availability` object restricts when a matched trigger may launch:
 `days` accepts weekday names and `periods` accepts `Morning`, `Day`,

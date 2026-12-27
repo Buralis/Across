@@ -116,6 +116,8 @@ export class ContentRegistry {
                 trigger.cooldownPeriods < 1)) ||
             (trigger.delayDays !== undefined &&
               (!Number.isInteger(trigger.delayDays) || trigger.delayDays < 1)) ||
+            (trigger.validForPeriods !== undefined &&
+              (!Number.isInteger(trigger.validForPeriods) || trigger.validForPeriods < 1)) ||
             (trigger.availability !== undefined &&
               !isValidTriggerAvailability(trigger.availability))
           ) {

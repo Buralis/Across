@@ -150,6 +150,9 @@ export class SceneTriggerManager {
           ...(Number.isInteger(trigger.delayDays) && trigger.delayDays > 0
             ? { delayDays: trigger.delayDays }
             : {}),
+          ...(Number.isInteger(trigger.validForPeriods) && trigger.validForPeriods > 0
+            ? { validForPeriods: trigger.validForPeriods }
+            : {}),
           matchedEventIds: matched,
         });
       }
@@ -204,6 +207,13 @@ export class SceneTriggerManager {
       return false;
     }
     if (!usesFreshEvents(candidate.matchedEventIds ?? [], activation)) {
+      return false;
+    }
+    const currentPeriod = absolutePeriod(evaluationTime);
+    if (
+      Number.isInteger(candidate.expiresAtPeriod) &&
+      (currentPeriod === null || currentPeriod > candidate.expiresAtPeriod)
+    ) {
       return false;
     }
     if (!this.isAvailableBySchedule(trigger.availability, evaluationTime)) {
