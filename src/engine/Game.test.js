@@ -128,3 +128,40 @@ test("accepts domain events at the exact saved game timestamp", () => {
 
   assert.doesNotThrow(() => game.validateSnapshot(snapshot));
 });
+
+
+test("accepts a legacy event sequence offset when validating a restored game snapshot", () => {
+  const game = createGameForDomainEvents();
+  const snapshot = game.getSnapshot();
+  snapshot.nextDomainEventSequence = 13;
+  snapshot.domainEvents = [{
+    eventId: "domain_event_12",
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: structuredClone(snapshot.time),
+  }];
+
+  assert.doesNotThrow(() => game.validateSnapshot(snapshot));
+});
+
+test("rejects gaps in event IDs after a legacy sequence offset", () => {
+  const game = createGameForDomainEvents();
+  const snapshot = game.getSnapshot();
+  snapshot.nextDomainEventSequence = 15;
+  snapshot.domainEvents = [
+    {
+      eventId: "domain_event_12",
+      type: "scene.started",
+      payload: { sceneId: "intro" },
+      time: structuredClone(snapshot.time),
+    },
+    {
+      eventId: "domain_event_14",
+      type: "scene.completed",
+      payload: { sceneId: "intro" },
+      time: structuredClone(snapshot.time),
+    },
+  ];
+
+  assert.throws(() => game.validateSnapshot(snapshot), /player game state/);
+});
