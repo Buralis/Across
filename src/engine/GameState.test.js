@@ -683,6 +683,50 @@ test("rejects activation counter overflow instead of corrupting trigger history"
   }), /activation history is invalid/i);
 });
 
+test("rejects malformed persisted automatic scene trigger history during restore", () => {
+  const state = new GameState();
+  state.updateSceneVisits(["preserved"]);
+  const snapshot = state.getSnapshot();
+  snapshot.domainEvents = [
+    { eventId: "domain_event_1", type: "quest.completed", payload: {}, time: { day: 1, periodIndex: 0 } },
+    { eventId: "domain_event_2", type: "scene.started", payload: {}, time: { day: 1, periodIndex: 1 } },
+  ];
+  snapshot.nextDomainEventSequence = 3;
+  snapshot.autoSceneTriggerHistory = {
+    "follow_up:after_intro": {
+      activationCount: 1,
+      lastActivatedEventSequence: 2,
+      lastMatchedEventIds: ["domain_event_2"],
+      lastActivatedAt: { day: 1, periodIndex: 1 },
+    },
+  };
+
+  assert.throws(() => state.restoreSnapshot(snapshot), /automatic scene trigger history is invalid/i);
+  assert.deepEqual(state.getSnapshot().sceneVisits, { preserved: 1 });
+  assert.deepEqual(state.getSnapshot().autoSceneTriggerHistory, {});
+});
+
+test("accepts valid persisted automatic scene trigger history during restore", () => {
+  const state = new GameState();
+  const snapshot = state.getSnapshot();
+  snapshot.domainEvents = [
+    { eventId: "domain_event_1", type: "quest.completed", payload: {}, time: { day: 1, periodIndex: 0 } },
+    { eventId: "domain_event_2", type: "scene.started", payload: {}, time: { day: 1, periodIndex: 1 } },
+  ];
+  snapshot.nextDomainEventSequence = 3;
+  snapshot.autoSceneTriggerHistory = {
+    "follow_up:after_intro": {
+      activationCount: 1,
+      lastActivatedEventSequence: 2,
+      lastMatchedEventIds: ["domain_event_1"],
+      lastActivatedAt: { day: 1, periodIndex: 1 },
+    },
+  };
+
+  state.restoreSnapshot(snapshot);
+  assert.deepEqual(state.getSnapshot().autoSceneTriggerHistory, snapshot.autoSceneTriggerHistory);
+});
+
 test("rebuilds automatic trigger activation history when restoring an older save", () => {
   const legacyState = new GameState();
   const firstId = legacyState.nextDomainEventId();

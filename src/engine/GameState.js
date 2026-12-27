@@ -25,6 +25,49 @@ function isJsonSafeValue(value, ancestors = new Set()) {
   ancestors.delete(value);
   return valid;
 }
+function isValidAutomaticSceneTriggerHistory(history, lastEventSequence) {
+  if (!history || typeof history !== "object" || Array.isArray(history) ||
+      !isJsonSafeValue(history)) {
+    return false;
+  }
+
+  return Object.entries(history).every(([key, activation]) => {
+    const separator = key.lastIndexOf(":");
+    if (separator <= 0 || separator === key.length - 1 ||
+        !activation || typeof activation !== "object" || Array.isArray(activation)) {
+      return false;
+    }
+    const activationSequence = activation.lastActivatedEventSequence;
+    const time = activation.lastActivatedAt;
+    if (
+      !Number.isSafeInteger(activation.activationCount) || activation.activationCount < 1 ||
+      !Number.isSafeInteger(activationSequence) || activationSequence < 1 ||
+      activationSequence > lastEventSequence ||
+      !Array.isArray(activation.lastMatchedEventIds) ||
+      activation.lastMatchedEventIds.length === 0 ||
+      !time || typeof time !== "object" || Array.isArray(time) ||
+      !Number.isSafeInteger(time.day) || time.day < 1 ||
+      !Number.isInteger(time.periodIndex) || time.periodIndex < 0 || time.periodIndex >= 4
+    ) {
+      return false;
+    }
+
+    let previousSequence = 0;
+    for (const eventId of activation.lastMatchedEventIds) {
+      const match = typeof eventId === "string"
+        ? /^domain_event_([1-9][0-9]*)$/.exec(eventId)
+        : null;
+      const sequence = match ? Number(match[1]) : null;
+      if (!Number.isSafeInteger(sequence) || sequence <= previousSequence ||
+          sequence >= activationSequence) {
+        return false;
+      }
+      previousSequence = sequence;
+    }
+    return true;
+  });
+}
+
 export class GameState {
   constructor() {
     this.domainEventReservations = [];
@@ -114,6 +157,9 @@ export class GameState {
       if (!Number.isSafeInteger(this.state.nextDomainEventSequence) ||
           this.state.nextDomainEventSequence <= lastSequence) {
         throw new Error("The stored domain event sequence is invalid.");
+      }
+      if (!isValidAutomaticSceneTriggerHistory(this.state.autoSceneTriggerHistory, lastSequence)) {
+        throw new Error("The stored automatic scene trigger history is invalid.");
       }
 
       // Older saves predate the dedicated trigger-activation index. Rebuild
