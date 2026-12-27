@@ -104,7 +104,7 @@ export class SceneManager {
       scene,
       block,
       choices,
-      media: session.media ?? session.source?.media ?? null,
+      media: session.mediaHidden === true ? null : session.media ?? session.source?.media ?? null,
     };
   }
 
@@ -167,6 +167,7 @@ export class SceneManager {
       lastCheckResult: null,
       error: null,
       media: null,
+      mediaHidden: false,
       history: structuredClone(currentSession.history ?? []),
       startedAt: structuredClone(this.getGameState().time),
     });
@@ -650,7 +651,7 @@ export class SceneManager {
             ...(block.controls !== undefined ? { controls: block.controls } : {}),
             ...(block.autoplay !== undefined ? { autoplay: block.autoplay } : {}),
           };
-        this.updateSceneState({ ...session, media });
+        this.updateSceneState({ ...session, media, mediaHidden: block.action === "hide" });
 
         if (block.waitForContinue === true) {
           return { success: true, active: true, view: this.getView() };

@@ -461,6 +461,27 @@ test("keeps scene media visible through choices, jumps and the rejoined ending t
     alt: "Station",
   });
 });
+test("a hide media block also hides media inherited from the scene source", () => {
+  const { manager, getState } = createManager([{
+    id: "hide_source_media",
+    blocks: [
+      { id: "hide", type: "media", action: "hide", next: { blockId: "text" } },
+      { id: "text", type: "text", content: "No image should remain." },
+    ],
+  }]);
+  const source = {
+    type: "activity",
+    mainActivityId: "work",
+    subActivityId: "paperwork",
+    media: { type: "image", src: "assets/scenes/inherited.png", alt: "Inherited" },
+  };
+
+  assert.equal(manager.start("hide_source_media", { source }).success, true);
+  assert.equal(getState().scene.media, null);
+  assert.equal(getState().scene.mediaHidden, true);
+  assert.equal(manager.getView().media, null);
+});
+
 test("wait-for-continue media blocks pause automatic routing and continue normally", () => {
   const { manager, getState } = createManager([{
     id: "media_scene",
