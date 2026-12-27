@@ -479,6 +479,38 @@ test("keeps scene media visible through choices, jumps and the rejoined ending t
     alt: "Station",
   });
 });
+test("a keep media block preserves the current media without requiring a new asset", () => {
+  const { manager, getState } = createManager([{
+    id: "keep_scene_media",
+    startBlockId: "show",
+    blocks: [
+      { id: "show", type: "media", mediaType: "image", src: "assets/scenes/first.png", alt: "First image", next: { blockId: "text" } },
+      { id: "text", type: "text", content: "The first image remains.", next: { blockId: "keep" } },
+      { id: "keep", type: "media", action: "keep", next: { blockId: "after_keep" } },
+      { id: "after_keep", type: "text", content: "Still the same image." },
+    ],
+  }]);
+
+  const started = manager.start("keep_scene_media");
+  assert.equal(started.success, true);
+  assert.deepEqual(getState().scene.media, {
+    type: "image",
+    src: "assets/scenes/first.png",
+    alt: "First image",
+  });
+
+  manager.continue();
+  manager.continue();
+
+  assert.equal(manager.getView().block.id, "after_keep");
+  assert.deepEqual(manager.getView().media, {
+    type: "image",
+    src: "assets/scenes/first.png",
+    alt: "First image",
+  });
+  assert.equal(getState().scene.mediaHidden, false);
+});
+
 test("a hide media block also hides media inherited from the scene source", () => {
   const { manager, getState } = createManager([{
     id: "hide_source_media",

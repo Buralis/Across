@@ -645,16 +645,18 @@ export class SceneManager {
         return this.complete(true, block.message ?? "Scene completed.");
       }
       if (block.type === "media") {
-        const media = block.action === "hide"
-          ? null
-          : {
-            type: block.mediaType,
-            src: block.src,
-            alt: block.alt ?? "",
-            ...(block.controls !== undefined ? { controls: block.controls } : {}),
-            ...(block.autoplay !== undefined ? { autoplay: block.autoplay } : {}),
-          };
-        this.updateSceneState({ ...session, media, mediaHidden: block.action === "hide" });
+        if (block.action !== "keep") {
+          const media = block.action === "hide"
+            ? null
+            : {
+              type: block.mediaType,
+              src: block.src,
+              alt: block.alt ?? "",
+              ...(block.controls !== undefined ? { controls: block.controls } : {}),
+              ...(block.autoplay !== undefined ? { autoplay: block.autoplay } : {}),
+            };
+          this.updateSceneState({ ...session, media, mediaHidden: block.action === "hide" });
+        }
 
         if (block.waitForContinue === true) {
           return { success: true, active: true, view: this.getView() };

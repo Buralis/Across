@@ -67,10 +67,10 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     if (block.type === "text") {
       if (typeof block.content !== "string" || !block.content.trim()) issue(block, "Text block has no content.");
     } else if (block.type === "media") {
-      if (block.action !== undefined && !["show", "hide"].includes(block.action)) {
+      if (block.action !== undefined && !["show", "hide", "keep"].includes(block.action)) {
         issue(block, 'Unsupported media action "' + String(block.action) + '".');
       }
-      if (block.action !== "hide") {
+      if (block.action !== "hide" && block.action !== "keep") {
         if (typeof block.src !== "string" || !block.src.trim()) {
           issue(block, "Media block has no asset path.");
         } else {

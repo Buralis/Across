@@ -2,6 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences, analyzeSceneVisitReferences } from "./SceneFlowAnalyzer.js";
 
+test("accepts keep media blocks without requiring a replacement asset", () => {
+  const valid = analyzeSceneFlow([
+    { id: "keep", type: "media", action: "keep" },
+    { id: "end", type: "end" },
+  ]);
+  assert.equal(valid.contentIssues.length, 0);
+});
+
 test("validates optional media presentation properties on hide blocks", () => {
   const valid = analyzeSceneFlow([
     { id: "hide", type: "media", action: "hide", alt: "", controls: false, autoplay: false },
