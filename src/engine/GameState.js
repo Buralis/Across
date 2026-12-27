@@ -101,6 +101,7 @@ export class GameState {
     restoredState.domainEvents ??= [];
     restoredState.nextDomainEventSequence ??= 1;
     const previousState = this.state;
+    const previousReservations = this.domainEventReservations;
     this.state = restoredState;
     this.domainEventReservations = [];
     try {
@@ -113,6 +114,7 @@ export class GameState {
       }
     } catch (error) {
       this.state = previousState;
+      this.domainEventReservations = previousReservations;
       throw error;
     }
   }

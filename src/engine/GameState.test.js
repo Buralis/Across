@@ -505,56 +505,6 @@ test("rejecting a reserved event invalidates later reservations without leaving 
 });
 
 
-test("records multiple reserved event IDs in order", () => {
-  const state = new GameState();
-  const firstId = state.nextDomainEventId();
-  const secondId = state.nextDomainEventId();
 
-  state.recordDomainEvent({
-    eventId: firstId,
-    type: "scene.started",
-    payload: {},
-    time: { day: 1, periodIndex: 0 },
-  });
-  state.recordDomainEvent({
-    eventId: secondId,
-    type: "scene.completed",
-    payload: {},
-    time: { day: 1, periodIndex: 1 },
-  });
 
-  assert.deepEqual(state.getDomainEvents().map((event) => event.eventId), [
-    "domain_event_1",
-    "domain_event_2",
-  ]);
-});
 
-test("rejecting a reserved event invalidates later reservations without leaving a sequence gap", () => {
-  const state = new GameState();
-  const rejectedId = state.nextDomainEventId();
-  const staleId = state.nextDomainEventId();
-
-  assert.throws(() => state.recordDomainEvent({
-    eventId: rejectedId,
-    type: "",
-    payload: {},
-    time: { day: 1, periodIndex: 0 },
-  }), /valid, newly sequenced domain event/i);
-  assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
-  assert.throws(() => state.recordDomainEvent({
-    eventId: staleId,
-    type: "scene.started",
-    payload: {},
-    time: { day: 1, periodIndex: 0 },
-  }), /valid, newly sequenced domain event/i);
-
-  const replacementId = state.nextDomainEventId();
-  assert.equal(replacementId, rejectedId);
-  state.recordDomainEvent({
-    eventId: replacementId,
-    type: "scene.started",
-    payload: {},
-    time: { day: 1, periodIndex: 0 },
-  });
-  assert.deepEqual(state.getDomainEvents().map((event) => event.eventId), ["domain_event_1"]);
-});
