@@ -701,3 +701,24 @@ test("does not emit cancellation after a scene has already completed", () => {
   assert.equal(getState().scene.history.length, 1);
   assert.equal(emittedEvents.filter((event) => event.type === "scene:cancelled").length, 0);
 });
+test("rejects scene variable batches outside an active scene before applying game effects", () => {
+  let appliedEffects = 0;
+  const { manager, getState } = createManager([{
+    id: "scene",
+    blocks: [{ id: "start", type: "text", content: "Hello" }],
+  }]);
+  manager.applyEffects = () => {
+    appliedEffects += 1;
+    return { success: true, notifications: [] };
+  };
+
+  const result = manager.applySceneEffects([
+    { type: "money", target: "money", value: 5 },
+    { type: "sceneVariable", key: "outside", value: true },
+  ]);
+
+  assert.equal(result.success, false);
+  assert.match(result.message, /active scene/i);
+  assert.equal(appliedEffects, 0);
+  assert.deepEqual(getState().scene.variables, undefined);
+});

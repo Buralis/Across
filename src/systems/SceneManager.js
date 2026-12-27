@@ -229,6 +229,16 @@ export class SceneManager {
       }
     }
 
+    // Scene variables belong to an active session. Reject the entire batch
+    // before applying ordinary game effects if that session no longer exists.
+    if (sceneVariableEffects.length > 0 && !this.getCurrentSession().active) {
+      return {
+        success: false,
+        message: "Scene variables can only be changed during an active scene.",
+        notifications: [],
+      };
+    }
+
     const effectResult =
       gameEffects.length > 0
         ? this.applyEffects(gameEffects, defaultSource)
