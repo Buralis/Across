@@ -314,7 +314,10 @@ export class Game {
     });
     this.sceneTriggerManager = new SceneTriggerManager({
       getScenes: () => this.content.getCollection("scenes"),
-      getGameState: () => this.getSnapshot(),
+      // Trigger evaluation is read-only. Expose the live state internally so
+      // checking event history does not structuredClone the entire save state
+      // for every domain event.
+      getGameState: () => this.state.state,
     });
     this.events.subscribe("game:domain-event", (event) => {
       this.handleAutomaticSceneEvent(event);

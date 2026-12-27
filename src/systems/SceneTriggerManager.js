@@ -72,9 +72,10 @@ export class SceneTriggerManager {
     const history = Array.isArray(state.domainEvents)
       ? state.domainEvents
       : [];
-    const currentIndex = history.findIndex(
-      (entry) => entry.eventId === event.eventId,
-    );
+    const lastIndex = history.length - 1;
+    const currentIndex = history[lastIndex]?.eventId === event.eventId
+      ? lastIndex
+      : history.findIndex((entry) => entry.eventId === event.eventId);
     if (currentIndex < 0) return [];
 
     const candidates = [];
@@ -115,7 +116,7 @@ export class SceneTriggerManager {
         }
         const matched = this.matchSequence(
           trigger,
-          history.slice(0, currentIndex + 1),
+          history,
           event,
         );
         if (!matched) continue;
@@ -143,12 +144,19 @@ export class SceneTriggerManager {
   hasRecentActivation(sceneId, triggerId, history, currentEvent, cooldownPeriods) {
     const currentPeriod = absolutePeriod(currentEvent.time);
     if (currentPeriod === null) return true;
-    const previousActivation = [...history].reverse().find((entry) =>
-      entry.type === "scene.started" &&
-      entry.payload?.sceneId === sceneId &&
-      entry.payload?.source?.type === "automatic" &&
-      entry.payload?.source?.triggerId === triggerId
-    );
+    let previousActivation = null;
+    for (let index = history.length - 1; index >= 0; index -= 1) {
+      const entry = history[index];
+      if (
+        entry.type === "scene.started" &&
+        entry.payload?.sceneId === sceneId &&
+        entry.payload?.source?.type === "automatic" &&
+        entry.payload?.source?.triggerId === triggerId
+      ) {
+        previousActivation = entry;
+        break;
+      }
+    }
     if (!previousActivation) return false;
     const previousPeriod = absolutePeriod(previousActivation.time);
     return previousPeriod === null ||

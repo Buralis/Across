@@ -359,12 +359,10 @@ export class GameState {
       reject("Domain events must contain JSON-serializable data.");
     }
 
-    try {
-      // Never append to a timeline that was corrupted after restoration.
-      this.getDomainEvents();
-    } catch {
-      reject("The stored domain event timeline is invalid.");
-    }
+    // The timeline is validated when a save is restored. Revalidating every
+    // previous event here made appending N events quadratic; the checks above,
+    // the sequence reservation and the chronological tail check below protect
+    // each new append without rescanning the entire history.
 
     this.state.domainEvents ??= [];
     const previousEvent = this.state.domainEvents.at(-1);
