@@ -143,6 +143,26 @@ test("rejects queued future-dated event sequences without a configured time wind
   }), false);
 });
 
+test("requires nested payload filter objects to exist in the event payload", () => {
+  const missingNestedObject = event("domain_event_1", "quest.completed", {});
+  const presentNestedObject = event("domain_event_2", "quest.completed", {
+    metadata: {},
+  });
+  const { manager } = createManager([{
+    id: "follow_up",
+    autoTriggers: [{
+      id: "nested_filter",
+      steps: [{
+        eventType: "quest.completed",
+        match: { metadata: {} },
+      }],
+    }],
+  }], [missingNestedObject, presentNestedObject]);
+
+  assert.deepEqual(manager.evaluate(missingNestedObject), []);
+  assert.equal(manager.evaluate(presentNestedObject).length, 1);
+});
+
 test("matches automatic trigger steps in chronological order", () => {
   const history = [
     event("domain_event_1", "quest.completed", { questId: "intro" }),

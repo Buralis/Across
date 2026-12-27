@@ -17,7 +17,9 @@ function getPath(value, path) {
 function matchesPayload(payload, filters) {
   return Object.entries(filters ?? {}).every(([path, expected]) => {
     const actual = getPath(payload, path);
-    if (isRecord(expected)) return matchesPayload(actual, expected);
+    if (isRecord(expected)) {
+      return isRecord(actual) && matchesPayload(actual, expected);
+    }
     return actual === expected;
   });
 }
