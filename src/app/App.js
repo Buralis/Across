@@ -1954,6 +1954,12 @@ export class App {
                     if (!Number.isInteger(withinPeriods) || withinPeriods < 1) throw new Error("Trigger " + triggerId + " has an invalid time window.");
                     trigger.withinPeriods = withinPeriods;
                   }
+                  const cooldownRaw = entry.querySelector("[data-auto-trigger-cooldown]")?.value.trim() ?? "";
+                  if (cooldownRaw) {
+                    const cooldownPeriods = Number(cooldownRaw);
+                    if (!Number.isInteger(cooldownPeriods) || cooldownPeriods < 1) throw new Error("Trigger " + triggerId + " has an invalid reactivation cooldown.");
+                    trigger.cooldownPeriods = cooldownPeriods;
+                  }
                   for (const [stepIndex, stepEntry] of [...entry.querySelectorAll("[data-auto-trigger-step]")].entries()) {
                     const eventType = stepEntry.querySelector("[data-auto-trigger-event]")?.value ?? "";
                     if (!/^[a-z][a-z0-9_.-]*$/.test(eventType)) throw new Error("Trigger " + triggerId + ", event " + (stepIndex + 1) + " needs a valid event type.");

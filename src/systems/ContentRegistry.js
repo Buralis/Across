@@ -92,7 +92,10 @@ export class ContentRegistry {
               typeof trigger.repeatable !== "boolean") ||
             (trigger.withinPeriods !== undefined &&
               (!Number.isInteger(trigger.withinPeriods) ||
-                trigger.withinPeriods < 1))
+                trigger.withinPeriods < 1)) ||
+            (trigger.cooldownPeriods !== undefined &&
+              (!Number.isInteger(trigger.cooldownPeriods) ||
+                trigger.cooldownPeriods < 1))
           ) {
             throw new Error(`Scene "${scene.id}" has an invalid automatic trigger.`);
           }

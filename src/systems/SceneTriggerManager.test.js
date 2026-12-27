@@ -129,3 +129,40 @@ test("backtracks when the newest later-step match has no valid predecessor", () 
     "domain_event_5",
   ]);
 });
+test("enforces automatic trigger cooldown using its previous activation time", () => {
+  const events = [
+    {
+      eventId: "domain_event_1",
+      type: "scene.started",
+      payload: {
+        sceneId: "repeat_scene",
+        source: { type: "automatic", triggerId: "repeat_after_quest" },
+      },
+      time: at(2, 1),
+    },
+    {
+      eventId: "domain_event_2",
+      type: "quest.completed",
+      payload: { questId: "chapter_two" },
+      time: at(2, 3),
+    },
+    {
+      eventId: "domain_event_3",
+      type: "quest.completed",
+      payload: { questId: "chapter_three" },
+      time: at(3, 1),
+    },
+  ];
+  const scenes = [{
+    id: "repeat_scene",
+    autoTriggers: [{
+      id: "repeat_after_quest",
+      repeatable: true,
+      cooldownPeriods: 3,
+      steps: [{ eventType: "quest.completed" }],
+    }],
+  }];
+  const manager = createManager(scenes, events);
+  assert.equal(manager.evaluate(events[1]).length, 0);
+  assert.equal(manager.evaluate(events[2]).length, 1);
+});
