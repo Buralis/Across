@@ -2997,7 +2997,24 @@ export class App {
   }
 
   handleSceneAction(action) {
-    const result = action();
+    let result;
+    try {
+      result = action();
+    } catch (error) {
+      result = {
+        success: false,
+        message: error instanceof Error
+          ? error.message
+          : String(error),
+      };
+    }
+
+    if (!result || typeof result !== "object") {
+      result = {
+        success: false,
+        message: "The scene action did not return a valid result.",
+      };
+    }
 
     if (result.checkResult) {
       // The check:resolved event handles this notification.
