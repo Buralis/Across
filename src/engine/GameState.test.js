@@ -529,3 +529,35 @@ test("rejects invalid stored event sequence counters when querying", () => {
 
   assert.throws(() => state.getDomainEvents(), /timeline or sequence is invalid/i);
 });
+
+test("rejects non--JSON metadata when querying persisted domain events", () => {
+  const state = new GameState();
+  state.state.domainEvents = [{
+    eventId: "domain_event_1",
+    type: "scene.started",
+    payload: {},
+    time: { day: 1, periodIndex: 0 },
+    metadata: new Date("2026-01-01T00:00:00.000Z"),
+  }];
+  state.state.nextDomainEventSequence = 2;
+
+  assert.throws(() => state.getDomainEvents(), /stored domain event timeline contains an invalid event/i);
+});
+
+test("rejects non-JSON event metadata during snapshot restoration without replacing current state", () => {
+  const state = new GameState();
+  state.updateSceneVisits(["preserved"]);
+  const snapshot = state.getSnapshot();
+  snapshot.domainEvents = [{
+    eventId: "domain_event_1",
+    type: "scene.started",
+    payload: {},
+    time: { day: 1, periodIndex: 0 },
+    metadata: new Date("2026-01-01T00:00:00.000Z"),
+  }];
+  snapshot.nextDomainEventSequence = 2;
+
+  assert.throws(() => state.restoreSnapshot(snapshot), /stored domain event timeline contains an invalid event/i);
+  assert.deepEqual(state.getSnapshot().sceneVisits, { preserved: 1 });
+  assert.deepEqual(state.getSnapshot().domainEvents, []);
+});

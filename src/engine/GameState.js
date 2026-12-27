@@ -451,7 +451,7 @@ export class GameState {
         !event.payload ||
         typeof event.payload !== "object" ||
         Array.isArray(event.payload) ||
-        !isJsonSafeValue(event.payload) ||
+        !isJsonSafeValue(event) ||
         !event.time ||
         typeof event.time !== "object" ||
         Array.isArray(event.time) ||
