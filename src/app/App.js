@@ -6,7 +6,7 @@ import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences, analyzeSceneVisitReferences } from "../systems/SceneFlowAnalyzer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields, renderAutoTriggerEntry, renderAutoTriggerStep } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields, renderAutoTriggerEntry, renderAutoTriggerStep, renderAutoTriggerMatchEntry, renderAutoTriggerCondition } from "../ui/screens/ContentPacksScreen.js";
 
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
 
@@ -1008,6 +1008,22 @@ export class App {
                 const wrapper = document.createElement("div");
                 wrapper.innerHTML = renderAutoTriggerStep({ eventType: "quest.completed", match: {} }, list.querySelectorAll("[data-auto-trigger-step]").length);
                 if (wrapper.firstElementChild) list.append(wrapper.firstElementChild);
+              } else if (event.target.closest("[data-auto-trigger-match-add]")) {
+                const step = event.target.closest("[data-auto-trigger-step]");
+                const list = step.querySelector("[data-auto-trigger-match-list]");
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderAutoTriggerMatchEntry("", "");
+                if (wrapper.firstElementChild) list.append(wrapper.firstElementChild);
+              } else if (event.target.closest("[data-auto-trigger-match-remove]")) {
+                event.target.closest("[data-auto-trigger-match-entry]")?.remove();
+              } else if (event.target.closest("[data-auto-trigger-condition-add]")) {
+                const trigger = event.target.closest("[data-auto-trigger]");
+                const list = trigger.querySelector("[data-auto-trigger-condition-list]");
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderAutoTriggerCondition({}, list.querySelectorAll("[data-auto-trigger-condition]").length, pack.editorOptions);
+                if (wrapper.firstElementChild) list.append(wrapper.firstElementChild);
+              } else if (event.target.closest("[data-auto-trigger-condition-remove]")) {
+                event.target.closest("[data-auto-trigger-condition]")?.remove();
               } else if (event.target.closest("[data-auto-trigger-step-remove]")) {
                 const step = event.target.closest("[data-auto-trigger-step]");
                 const list = step.parentElement;
@@ -1941,20 +1957,24 @@ export class App {
                   for (const [stepIndex, stepEntry] of [...entry.querySelectorAll("[data-auto-trigger-step]")].entries()) {
                     const eventType = stepEntry.querySelector("[data-auto-trigger-event]")?.value ?? "";
                     if (!/^[a-z][a-z0-9_.-]*$/.test(eventType)) throw new Error("Trigger " + triggerId + ", event " + (stepIndex + 1) + " needs a valid event type.");
-                    let match = {};
-                    const rawMatch = stepEntry.querySelector("[data-auto-trigger-match]")?.value.trim() ?? "";
-                    if (rawMatch) {
-                      try { match = JSON.parse(rawMatch); } catch { throw new Error("Trigger " + triggerId + ", event " + (stepIndex + 1) + " has invalid payload-filter JSON."); }
-                      if (!match || typeof match !== "object" || Array.isArray(match)) throw new Error("Payload filters must be a JSON object.");
+                    const match = {};
+                    for (const [filterIndex, filterEntry] of [...stepEntry.querySelectorAll("[data-auto-trigger-match-entry]")].entries()) {
+                      const path = filterEntry.querySelector("[data-auto-trigger-match-path]")?.value.trim() ?? "";
+                      const rawValue = filterEntry.querySelector("[data-auto-trigger-match-value]")?.value.trim() ?? "";
+                      if (!/^[a-zA-Z_$][a-zA-Z0-9_$]*(\\.[a-zA-Z_$][a-zA-Z0-9_$]*)*$/.test(path)) throw new Error("Trigger " + triggerId + ", event " + (stepIndex + 1) + ", filter " + (filterIndex + 1) + " needs a valid property path.");
+                      if (Object.hasOwn(match, path)) throw new Error('Duplicate payload filter "' + path + '".');
+                      if (!rawValue) throw new Error("Payload filter " + path + " needs a JSON value.");
+                      try { match[path] = JSON.parse(rawValue); } catch { throw new Error("Payload filter " + path + " has an invalid JSON value."); }
                     }
                     trigger.steps.push({ eventType, ...(Object.keys(match).length ? { match } : {}) });
                   }
                   if (!trigger.steps.length) throw new Error("Trigger " + triggerId + " must contain at least one event.");
-                  const rawConditions = entry.querySelector("[data-auto-trigger-conditions]")?.value.trim() ?? "";
-                  if (rawConditions) {
-                    try { trigger.conditions = JSON.parse(rawConditions); } catch { throw new Error("Trigger " + triggerId + " has invalid condition JSON."); }
-                    if (!Array.isArray(trigger.conditions)) throw new Error("Trigger conditions must be a JSON array.");
-                  }
+                  trigger.conditions = [...entry.querySelectorAll("[data-auto-trigger-condition]")].map((conditionEntry, conditionIndex) => {
+                    const editor = conditionEntry.querySelector("[data-condition-editor]");
+                    if (!editor) throw new Error("Trigger " + triggerId + ", condition " + (conditionIndex + 1) + " is incomplete.");
+                    return parseQuestConditionCard(editor, conditionIndex);
+                  });
+                  if (!trigger.conditions.length) delete trigger.conditions;
                   autoTriggers.push(trigger);
                 }
                 if (autoTriggers.length) definition.autoTriggers = autoTriggers;
