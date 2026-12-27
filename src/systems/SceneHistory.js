@@ -36,6 +36,25 @@ export function areSceneProgressReferencesValid(choices, checks, scenesById = nu
   return true;
 }
 
+export function areSceneVisitsConsistent({
+  sceneId,
+  rootSceneId = sceneId,
+  active = false,
+  visitedSceneIds,
+  choices = [],
+  checks = [],
+} = {}) {
+  if (visitedSceneIds === undefined) return true;
+  if (!Array.isArray(visitedSceneIds)) return false;
+
+  const visited = new Set(visitedSceneIds);
+  if (visited.size !== visitedSceneIds.length) return false;
+  if (rootSceneId && !visited.has(rootSceneId)) return false;
+  if (active && sceneId && !visited.has(sceneId)) return false;
+  if (choices.some((choice) => !visited.has(choice.sceneId))) return false;
+  if (checks.some((check) => !visited.has(check.sceneId))) return false;
+  return true;
+}
 export function isValidSceneSource(source, context = null) {
   if (source == null) return true;
   if (!isRecord(source) || !["npc", "activity", "quest"].includes(source.type)) return false;
@@ -74,6 +93,12 @@ export function isValidSceneHistoryEntry(entry, context = null) {
     (!Array.isArray(entry.visitedSceneIds) ||
       entry.visitedSceneIds.some((id) => typeof id !== "string" || !id.trim()) ||
       new Set(entry.visitedSceneIds).size !== entry.visitedSceneIds.length)) return false;
+  if (!areSceneVisitsConsistent({
+    sceneId: entry.sceneId,
+    visitedSceneIds: entry.visitedSceneIds,
+    choices: entry.choices ?? [],
+    checks: entry.checks ?? [],
+  })) return false;
   if (entry.source !== undefined && entry.source !== null && !isRecord(entry.source)) return false;
   if (entry.npcId !== undefined && entry.npcId !== null &&
     (typeof entry.npcId !== "string" || !entry.npcId.trim())) return false;

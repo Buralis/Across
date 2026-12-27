@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { areSceneProgressReferencesValid, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
+import { areSceneProgressReferencesValid, areSceneVisitsConsistent, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
 
 const validEntry = {
   sceneId: "intro",
@@ -106,4 +106,22 @@ test("shares scene source validation between active sessions and history", () =>
   assert.equal(isValidSceneSource({ type: "quest", questId: "intro_quest", stageId: "first" }, context), true);
   assert.equal(isValidSceneSource({ type: "quest", questId: "intro_quest", stageId: "missing" }, context), false);
   assert.equal(isValidSceneSource({ type: "unsupported" }, context), false);
+});
+
+test("requires recorded decisions to belong to a scene that was actually visited", () => {
+  const choices = [{ sceneId: "follow_up", blockId: "question", choiceId: "yes" }];
+  const checks = [{ sceneId: "follow_up", blockId: "skill", result: { success: true, roll: 20, target: 60, outcome: "success" } }];
+  assert.equal(areSceneVisitsConsistent({ sceneId: "intro", visitedSceneIds: ["intro", "follow_up"], choices, checks }), true);
+  assert.equal(areSceneVisitsConsistent({ sceneId: "intro", visitedSceneIds: ["intro"], choices, checks }), false);
+  assert.equal(areSceneVisitsConsistent({ sceneId: "intro", visitedSceneIds: ["follow_up"], choices: [], checks: [] }), false);
+});
+
+test("requires the root and current scene to be present in active visit tracking", () => {
+  assert.equal(areSceneVisitsConsistent({ sceneId: "follow_up", rootSceneId: "intro", active: true, visitedSceneIds: ["intro", "follow_up"] }), true);
+  assert.equal(areSceneVisitsConsistent({ sceneId: "follow_up", rootSceneId: "intro", active: true, visitedSceneIds: ["follow_up"] }), false);
+  assert.equal(areSceneVisitsConsistent({ sceneId: "follow_up", rootSceneId: "intro", active: true, visitedSceneIds: ["intro"] }), false);
+});
+
+test("keeps legacy scene progress without visit tracking compatible", () => {
+  assert.equal(areSceneVisitsConsistent({ sceneId: "intro", choices: [{ sceneId: "older_scene", blockId: "choice", choiceId: "yes" }] }), true);
 });

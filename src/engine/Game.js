@@ -19,7 +19,7 @@ import { PackManager } from "../systems/PackManager.js";
 import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
 import { isValidSceneCheckResult, isValidSceneCheck } from "../systems/SceneCheckResult.js";
 import { isValidSceneVariables } from "../systems/SceneVariables.js";
-import { areSceneProgressReferencesValid, isValidSceneHistoryEntry, isValidSceneSource } from "../systems/SceneHistory.js";
+import { areSceneProgressReferencesValid, areSceneVisitsConsistent, isValidSceneHistoryEntry, isValidSceneSource } from "../systems/SceneHistory.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -1233,6 +1233,14 @@ export class Game {
     }
     if (
       !areSceneProgressReferencesValid(snapshot.scene.choices, snapshot.scene.checks ?? [], scenesById) ||
+      !areSceneVisitsConsistent({
+        sceneId: snapshot.scene.sceneId,
+        rootSceneId: snapshot.scene.rootSceneId,
+        active: snapshot.scene.active,
+        visitedSceneIds: snapshot.scene.visitedSceneIds,
+        choices: snapshot.scene.choices,
+        checks: snapshot.scene.checks ?? [],
+      }) ||
       (snapshot.scene.lastCheckResult != null &&
         !isValidSceneCheckResult(snapshot.scene.lastCheckResult)) ||
       (snapshot.scene.rootSceneId !== undefined &&
