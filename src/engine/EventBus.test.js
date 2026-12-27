@@ -21,3 +21,35 @@ test("emit preserves its existing fail-fast behavior", () => {
   assert.throws(() => events.emit("sample"), /listener failed/);
   assert.equal(laterListenerCalled, false);
 });
+
+test("emitSafely can isolate mutable payloads between listeners", () => {
+  const events = new EventBus();
+  const received = [];
+  const payload = { nested: { value: 1 } };
+  events.subscribe("sample", (entry) => {
+    entry.nested.value = 99;
+  });
+  events.subscribe("sample", (entry) => {
+    received.push(entry.nested.value);
+  });
+
+  events.emitSafely("sample", payload, { clonePayload: true });
+
+  assert.deepEqual(received, [1]);
+  assert.deepEqual(payload, { nested: { value: 1 } });
+});
+
+test("emitSafely preserves shared payload behavior unless isolation is requested", () => {
+  const events = new EventBus();
+  let received;
+  events.subscribe("sample", (entry) => {
+    entry.value = 2;
+  });
+  events.subscribe("sample", (entry) => {
+    received = entry.value;
+  });
+
+  events.emitSafely("sample", { value: 1 });
+
+  assert.equal(received, 2);
+});

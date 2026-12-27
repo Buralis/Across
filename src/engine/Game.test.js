@@ -77,3 +77,24 @@ test("releases cancelled sub-activities without applying completion effects", ()
     message: "release failed",
   }]);
 });
+
+
+test("domain event listeners cannot mutate events seen by later listeners or callers", () => {
+  const game = createGameForDomainEvents();
+  let laterPayload;
+  game.events.subscribe("game:domain-event", (event) => {
+    event.payload.sceneId = "corrupted";
+    event.time.day = 99;
+  });
+  game.events.subscribe("game:domain-event", (event) => {
+    laterPayload = event;
+  });
+
+  const event = game.emitDomainEvent("scene.started", { sceneId: "intro" });
+
+  assert.equal(event.payload.sceneId, "intro");
+  assert.equal(event.time.day, 1);
+  assert.equal(laterPayload.payload.sceneId, "intro");
+  assert.equal(laterPayload.time.day, 1);
+  assert.deepEqual(game.getDomainEvents(), [event]);
+});

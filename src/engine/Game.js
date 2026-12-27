@@ -952,7 +952,7 @@ export class Game {
     this.state.recordDomainEvent(event);
 
     const errors = typeof this.events.emitSafely === "function"
-      ? this.events.emitSafely("game:domain-event", event)
+      ? this.events.emitSafely("game:domain-event", event, { clonePayload: true })
       : this.emitDomainEventSafelyFallback(event);
     if (errors.length > 0) {
       this.domainEventDeliveryErrors.push({

@@ -39,14 +39,14 @@ export class EventBus {
     }
   }
 
-  emitSafely(eventName, payload = undefined) {
+  emitSafely(eventName, payload = undefined, { clonePayload = false } = {}) {
     const eventListeners = this.listeners.get(eventName);
     if (!eventListeners) return [];
 
     const errors = [];
     for (const listener of [...eventListeners]) {
       try {
-        listener(payload);
+        listener(clonePayload ? structuredClone(payload) : payload);
       } catch (error) {
         errors.push(error);
       }
