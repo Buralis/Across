@@ -6,7 +6,7 @@ import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences, analyzeSceneVisitReferences } from "../systems/SceneFlowAnalyzer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields, renderAutoTriggerEntry, renderAutoTriggerStep } from "../ui/screens/ContentPacksScreen.js";
 
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
 
@@ -988,6 +988,37 @@ export class App {
               refreshSceneVariableLabels();
             });
 
+            const autoTriggerEntries = this.root.querySelector("[data-auto-trigger-entries]");
+            const refreshAutoTriggerLabels = () => autoTriggerEntries?.querySelectorAll("[data-auto-trigger]").forEach((entry,index) => {
+              const title = entry.querySelector(".scene-block-editor__heading strong");
+              if (title) title.textContent = "Automatic trigger " + (index + 1);
+            });
+            this.root.querySelector("[data-auto-trigger-add]")?.addEventListener("click", () => {
+              const wrapper = document.createElement("div");
+              wrapper.innerHTML = renderAutoTriggerEntry({ steps: [{ eventType: "quest.completed", match: {} }] }, autoTriggerEntries.querySelectorAll("[data-auto-trigger]").length);
+              if (wrapper.firstElementChild) autoTriggerEntries.append(wrapper.firstElementChild);
+            });
+            autoTriggerEntries?.addEventListener("click", (event) => {
+              if (event.target.closest("[data-auto-trigger-remove]")) {
+                event.target.closest("[data-auto-trigger]")?.remove();
+                refreshAutoTriggerLabels();
+              } else if (event.target.closest("[data-auto-trigger-step-add]")) {
+                const trigger = event.target.closest("[data-auto-trigger]");
+                const list = trigger.querySelector("[data-auto-trigger-steps]");
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = renderAutoTriggerStep({ eventType: "quest.completed", match: {} }, list.querySelectorAll("[data-auto-trigger-step]").length);
+                if (wrapper.firstElementChild) list.append(wrapper.firstElementChild);
+              } else if (event.target.closest("[data-auto-trigger-step-remove]")) {
+                const step = event.target.closest("[data-auto-trigger-step]");
+                const list = step.parentElement;
+                step.remove();
+                list.querySelectorAll("[data-auto-trigger-step]").forEach((entry,index) => {
+                  const title = entry.querySelector(".scene-block-editor__heading strong");
+                  if (title) title.textContent = "Event " + (index + 1);
+                });
+              }
+            });
+
             const blockContainer = this.root.querySelector("[data-scene-blocks]");
             blockContainer?.querySelectorAll('[data-block-field="id"]').forEach((input) => {
               input.dataset.previousValue = input.value;
@@ -1892,6 +1923,43 @@ export class App {
                 definition = { ...advanced, id, title: String(data.get("title") || "").trim() };
                 if (!definition.title) throw new Error("Title is required.");
                 if (!Array.isArray(definition.blocks) || definition.blocks.length === 0) throw new Error("A scene must contain at least one block.");
+                const autoTriggers = [];
+                for (const [triggerIndex, entry] of [...form.querySelectorAll("[data-auto-trigger]")].entries()) {
+                  const triggerId = entry.querySelector("[data-auto-trigger-id]")?.value.trim() ?? "";
+                  if (!/^[a-z][a-z0-9_]*$/.test(triggerId)) throw new Error("Automatic trigger " + (triggerIndex + 1) + " needs a valid ID.");
+                  if (autoTriggers.some((item) => item.id === triggerId)) throw new Error('Duplicate automatic trigger ID "' + triggerId + '".');
+                  const priorityRaw = entry.querySelector("[data-auto-trigger-priority]")?.value ?? "0";
+                  const priority = Number(priorityRaw);
+                  if (priorityRaw.trim() === "" || !Number.isInteger(priority) || priority < 0) throw new Error("Trigger " + triggerId + " needs a non-negative whole-number priority.");
+                  const windowRaw = entry.querySelector("[data-auto-trigger-window]")?.value.trim() ?? "";
+                  const trigger = { id: triggerId, priority, repeatable: Boolean(entry.querySelector("[data-auto-trigger-repeatable]")?.checked), steps: [] };
+                  if (windowRaw) {
+                    const withinPeriods = Number(windowRaw);
+                    if (!Number.isInteger(withinPeriods) || withinPeriods < 1) throw new Error("Trigger " + triggerId + " has an invalid time window.");
+                    trigger.withinPeriods = withinPeriods;
+                  }
+                  for (const [stepIndex, stepEntry] of [...entry.querySelectorAll("[data-auto-trigger-step]")].entries()) {
+                    const eventType = stepEntry.querySelector("[data-auto-trigger-event]")?.value ?? "";
+                    if (!/^[a-z][a-z0-9_.-]*$/.test(eventType)) throw new Error("Trigger " + triggerId + ", event " + (stepIndex + 1) + " needs a valid event type.");
+                    let match = {};
+                    const rawMatch = stepEntry.querySelector("[data-auto-trigger-match]")?.value.trim() ?? "";
+                    if (rawMatch) {
+                      try { match = JSON.parse(rawMatch); } catch { throw new Error("Trigger " + triggerId + ", event " + (stepIndex + 1) + " has invalid payload-filter JSON."); }
+                      if (!match || typeof match !== "object" || Array.isArray(match)) throw new Error("Payload filters must be a JSON object.");
+                    }
+                    trigger.steps.push({ eventType, ...(Object.keys(match).length ? { match } : {}) });
+                  }
+                  if (!trigger.steps.length) throw new Error("Trigger " + triggerId + " must contain at least one event.");
+                  const rawConditions = entry.querySelector("[data-auto-trigger-conditions]")?.value.trim() ?? "";
+                  if (rawConditions) {
+                    try { trigger.conditions = JSON.parse(rawConditions); } catch { throw new Error("Trigger " + triggerId + " has invalid condition JSON."); }
+                    if (!Array.isArray(trigger.conditions)) throw new Error("Trigger conditions must be a JSON array.");
+                  }
+                  autoTriggers.push(trigger);
+                }
+                if (autoTriggers.length) definition.autoTriggers = autoTriggers;
+                else delete definition.autoTriggers;
+
                 const startBlockId = String(data.get("startBlockId") || "").trim();
                 if (startBlockId) definition.startBlockId = startBlockId;
                 else delete definition.startBlockId;
