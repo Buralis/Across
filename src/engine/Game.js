@@ -1064,12 +1064,28 @@ export class Game {
   processPendingAutomaticScenes() {
     if (this.processingAutomaticSceneQueue || this.getSnapshot().scene.active) return;
     this.processingAutomaticSceneQueue = true;
+    const processedTriggerKeys = new Set();
     try {
       while (!this.getSnapshot().scene.active) {
         const pending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
+        // Each trigger may run at most once in a single queue drain. This
+        // breaks cross-scene cycles (A starts B, B starts A) without losing
+        // unrelated queued scenes.
+        const repeatedEntries = pending.filter((entry) =>
+          processedTriggerKeys.has(entry.key),
+        );
+        if (repeatedEntries.length > 0) {
+          this.state.updatePendingAutoSceneTriggers(
+            pending.filter((entry) => !processedTriggerKeys.has(entry.key)),
+          );
+        }
+        const availablePending = pending.filter(
+          (entry) => !processedTriggerKeys.has(entry.key),
+        );
+        if (availablePending.length === 0) break;
         if (pending.length === 0) break;
         const currentPeriod = getAbsoluteGamePeriod(this.time.getSnapshot());
-        const duePending = pending.filter(
+        const duePending = availablePending.filter(
           (entry) =>
             !Number.isInteger(entry.dueAtPeriod) ||
             (currentPeriod !== null && entry.dueAtPeriod <= currentPeriod),
@@ -1085,8 +1101,11 @@ export class Game {
           left.key.localeCompare(right.key),
         )[0];
         // Remove before launch: synchronous scene events may enqueue this trigger again.
+        processedTriggerKeys.add(next.key);
         this.state.updatePendingAutoSceneTriggers(
-          pending.filter((entry) => entry.key !== next.key),
+          this.getSnapshot().pendingAutoSceneTriggers.filter(
+            (entry) => entry.key !== next.key,
+          ),
         );
         this.events.emit("game:state-changed", this.getSnapshot());
         const matchedEventId = next.matchedEventIds?.at(-1);

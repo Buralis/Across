@@ -220,3 +220,28 @@ test("rechecks cooldown against the current game time when validating a queued t
   assert.equal(manager.evaluate(events[1]).length, 0);
   assert.equal(manager.evaluate(events[1], { evaluationTime: at(6, 0) }).length, 1);
 });
+
+
+test("does not let a scene retrigger itself from its own automatic lifecycle events", () => {
+  const events = [
+    {
+      eventId: "domain_event_1",
+      type: "scene.started",
+      payload: {
+        sceneId: "looping_scene",
+        source: { type: "automatic", triggerId: "on_start" },
+      },
+      time: at(1, 0),
+    },
+  ];
+  const manager = createManager([{
+    id: "looping_scene",
+    autoTriggers: [{
+      id: "on_start",
+      repeatable: true,
+      steps: [{ eventType: "scene.started", match: { sceneId: "looping_scene" } }],
+    }],
+  }], events);
+
+  assert.equal(manager.evaluate(events[0]).length, 0);
+});

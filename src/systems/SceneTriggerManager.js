@@ -98,6 +98,15 @@ export class SceneTriggerManager {
         ) {
           continue;
         }
+        // A scene must never be able to trigger itself from its own automatic
+        // lifecycle events. Without this guard, a repeatable trigger listening
+        // to scene.started/completed can enqueue the same scene indefinitely.
+        const isOwnAutomaticLifecycleEvent =
+          event.payload?.sceneId === scene.id &&
+          event.payload?.source?.type === "automatic" &&
+          event.payload?.source?.triggerId === trigger.id &&
+          ["scene.started", "scene.completed", "scene.failed"].includes(event.type);
+        if (isOwnAutomaticLifecycleEvent) continue;
         if (
           trigger.conditions?.length &&
           !this.conditionEvaluator.evaluateAll(trigger.conditions, state)
