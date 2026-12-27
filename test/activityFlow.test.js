@@ -63,7 +63,7 @@ test("activity selection includes Pass Time and excludes unavailable activities"
   );
 });
 
-test("an activity with no available sub-activities or conversations advances automatically", async () => {
+test("an activity with no sub-activities stays selected and offers Pass Time", async () => {
   const game = await createStartedGame({ random: () => 0.99 });
   game.passTime();
   game.passTime();
@@ -75,10 +75,13 @@ test("an activity with no available sub-activities or conversations advances aut
   const result = game.selectMainActivity("activity_visit_riverside_bar");
 
   assert.equal(result.success, true, result.message);
-  assert.equal(game.getSnapshot().time.periodName, "Night");
-  assert.equal(game.getSnapshot().activity.mainActivityId, null);
-  assert.equal(endedPeriods.length, 1);
-  assert.equal(endedPeriods[0].payload.previousTime.minutesConsumed, 240);
+  assert.equal(game.getSnapshot().time.periodName, "Evening");
+  assert.equal(game.getSnapshot().activity.mainActivityId, "activity_visit_riverside_bar");
+  assert.equal(endedPeriods.length, 0);
+  assert.deepEqual(
+    game.getActivityView().subActivities.map((option) => option.subActivity.id),
+    ["sub_activity_pass_time"],
+  );
 });
 
 test("Pass Time fallback skips a period with no available ordinary activity", async () => {
@@ -120,6 +123,7 @@ test("the active activity screen keeps Pass Time available and has no stop contr
   assert.doesNotMatch(markup, /Stop Activity|Finish activity|End this period/);
   assert.match(markup, /data-action="pass-time"/);
   assert.match(markup, />Pass Time</);
+  assert.doesNotMatch(markup, /Turn in for the night|Sleep until morning/);
   assert.equal(typeof game.finishCurrentActivity, "undefined");
   assert.equal(typeof game.endCurrentPeriod, "undefined");
 });

@@ -73,7 +73,7 @@ function renderSceneBlock(view) {
   return '<p class="scene-error">This scene block is not supported.</p>';
 }
 
-export function renderSceneFooter(block, showPassTime = false) {
+export function renderSceneFooter(block) {
   const canContinue = block.type === "text" ||
     (block.type === "media" && block.waitForContinue === true) ||
     (block.type === "end" && typeof block.text === "string");
@@ -87,9 +87,7 @@ export function renderSceneFooter(block, showPassTime = false) {
         ? '<span class="scene-screen__prompt">Choose how to respond.</span>'
         : '<button type="button" class="scene-continue" data-scene-action="end">Finish scene <span aria-hidden="true">→</span></button>';
 
-  return `${primaryAction}${showPassTime
-    ? '<button type="button" class="scene-pass-time" data-scene-action="pass-time">Pass Time</button>'
-    : ""}`;
+  return primaryAction;
 }
 
 function formatCheckFeedback(result) {
@@ -144,7 +142,6 @@ export class ScenePlayer {
     onChoose,
     onResolveCheck,
     onEnd,
-    onPassTime = null,
     onSaveLoad = null,
   }) {
     if (!root) throw new Error("ScenePlayer requires a root element.");
@@ -156,7 +153,6 @@ export class ScenePlayer {
     this.onChoose = onChoose;
     this.onResolveCheck = onResolveCheck;
     this.onEnd = onEnd;
-    this.onPassTime = onPassTime;
     this.onSaveLoad = onSaveLoad;
   }
 
@@ -206,10 +202,7 @@ export class ScenePlayer {
       ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
     `;
 
-    this.root.querySelector(".scene-screen__footer").innerHTML = renderSceneFooter(
-      block,
-      showPassTime && typeof this.onPassTime === "function",
-    );
+    this.root.querySelector(".scene-screen__footer").innerHTML = renderSceneFooter(block);
 
     if (this.actionPending) this.setActionPending(true);
 
@@ -236,7 +229,6 @@ export class ScenePlayer {
     runAction(this.root.querySelector('[data-scene-action="check"]'), () => this.onResolveCheck?.());
     runAction(this.root.querySelector('[data-scene-action="end"]'), () => this.onEnd?.());
     runAction(this.root.querySelector('[data-scene-action="save-load"]'), () => this.onSaveLoad?.());
-    runAction(this.root.querySelector('[data-scene-action="pass-time"]'), () => this.onPassTime?.());
     this.root.querySelectorAll("[data-scene-choice]").forEach((button) => {
       runAction(button, () => this.onChoose(button.dataset.sceneChoice));
     });

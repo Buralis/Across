@@ -340,11 +340,6 @@ function renderSelectedActivity(state, activityView) {
           : '<p class="activity-finished">There are no planned actions here.</p>'
       }
 
-      ${
-        state.location === "location_apartment" && state.time.periodIndex >= 2
-          ? '<div class="activity-footer"><button type="button" class="button-secondary" data-action="sleep">Sleep until morning</button></div>'
-          : ""
-      }
     </section>
   `;
 }
@@ -378,12 +373,6 @@ function renderActivityCards(state, activityView) {
         }).join("")}
       </div>
 
-      ${
-        state.location === "location_apartment" &&
-        state.time.periodIndex >= 2
-          ? '<button type="button" class="sleep-card" data-action="sleep"><span aria-hidden="true">☾</span><span><strong>Turn in for the night</strong><small>Sleep until morning</small></span><span aria-hidden="true">→</span></button>'
-          : ""
-      }
     </section>
   `;
 }

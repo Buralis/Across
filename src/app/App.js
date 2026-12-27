@@ -241,7 +241,6 @@ export class App {
         this.handleSceneAction(() => this.game.resolveSceneCheck()),
       onEnd: () =>
         this.handleSceneAction(() => this.game.endScene()),
-      onPassTime: () => this.handlePassTime(),
       onSaveLoad: () => this.openSaveLoad("scene"),
     });
 
@@ -2827,11 +2826,7 @@ export class App {
     }
 
     this.scenePlayer.root = sceneHost;
-    this.scenePlayer.render(
-      view,
-      null,
-      view.source?.type === "activity" && Boolean(snapshot.activity.mainActivityId),
-    );
+    this.scenePlayer.render(view);
     this.bindPassTimeAction();
     this.bindPortraitFallbacks();
   }

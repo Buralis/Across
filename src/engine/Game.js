@@ -2442,12 +2442,17 @@ export class Game {
       throw error;
     }
 
-    const periodAdvanced = this.finishActivityIfNoOptions();
+    // An activity without configured sub-activities is still a valid place
+    // to spend the period. Keep it selected and let the player choose Pass Time.
+    const hasConfiguredSubActivities = (result.activity.subActivityIds ?? []).length > 0;
+    const periodAdvanced = hasConfiguredSubActivities
+      ? this.finishActivityIfNoOptions()
+      : false;
     return this.reportActionResult({
       success: true,
       message: periodAdvanced
         ? `${result.activity.name} had no further available actions. The period ended.`
-        : `${result.activity.name} is ready.`,
+        : "",
     });
   }
 
