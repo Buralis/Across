@@ -62,3 +62,41 @@ test("rejects malformed or out-of-sequence domain event records", () => {
     time: { day: 1, periodIndex: 0 },
   }), /valid, newly sequenced domain event/i);
 });
+
+
+test("queries persisted domain events by type and sequence without exposing state", () => {
+  const state = new GameState();
+  const events = [
+    { type: "scene.started", payload: { sceneId: "intro" } },
+    { type: "scene.choice-selected", payload: { choiceId: "accept" } },
+    { type: "scene.choice-selected", payload: { choiceId: "decline" } },
+    { type: "location.visited", payload: { locationId: "station" } },
+  ];
+  for (const entry of events) {
+    state.recordDomainEvent({
+      eventId: state.nextDomainEventId(),
+      ...entry,
+      time: { day: 1, periodIndex: 0 },
+    });
+  }
+
+  assert.deepEqual(
+    state.getDomainEvents({ type: "scene.choice-selected" }).map((event) => event.eventId),
+    ["domain_event_2", "domain_event_3"],
+  );
+  assert.deepEqual(
+    state.getDomainEvents({ afterSequence: 1, throughSequence: 3 }).map((event) => event.eventId),
+    ["domain_event_2", "domain_event_3"],
+  );
+
+  const result = state.getDomainEvents({ type: "scene.choice-selected" });
+  result[0].payload.choiceId = "tampered";
+  assert.equal(state.getDomainEvents({ type: "scene.choice-selected" })[0].payload.choiceId, "accept");
+});
+
+test("rejects invalid domain event query ranges", () => {
+  const state = new GameState();
+  assert.throws(() => state.getDomainEvents({ afterSequence: -1 }), /valid type and sequence filters/i);
+  assert.throws(() => state.getDomainEvents({ afterSequence: 3, throughSequence: 2 }), /valid type and sequence filters/i);
+  assert.throws(() => state.getDomainEvents({ type: "" }), /valid type and sequence filters/i);
+});

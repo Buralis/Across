@@ -899,6 +899,10 @@ export class Game {
     return event;
   }
 
+  getDomainEvents(filters = {}) {
+    return this.state.getDomainEvents(filters);
+  }
+
   getSceneHistoryView() {
     const state = this.getSnapshot();
     const scenes = new Map(this.content.getCollection("scenes").map((scene) => [scene.id, scene]));

@@ -260,6 +260,30 @@ export class GameState {
     return event;
   }
 
+  getDomainEvents({ type = null, afterSequence = 0, throughSequence = Infinity } = {}) {
+    if (
+      (type !== null && (typeof type !== "string" || !type.trim())) ||
+      !Number.isInteger(afterSequence) ||
+      afterSequence < 0 ||
+      !(throughSequence === Infinity ||
+        (Number.isInteger(throughSequence) && throughSequence >= 1)) ||
+      throughSequence <= afterSequence
+    ) {
+      throw new Error("Domain event queries require valid type and sequence filters.");
+    }
+
+    return (this.state.domainEvents ?? [])
+      .filter((event) => {
+        const sequence = Number(event.eventId.slice("domain_event_".length));
+        return (
+          sequence > afterSequence &&
+          sequence <= throughSequence &&
+          (type === null || event.type === type)
+        );
+      })
+      .map((event) => structuredClone(event));
+  }
+
   updateNpcRuntimeStates(npcStates) {
     if (
       !npcStates ||
