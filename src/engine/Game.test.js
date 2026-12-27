@@ -280,3 +280,35 @@ test("keeps a due automatic trigger queued when its schedule does not match", ()
   assert.deepEqual(game.getRemainingQueue(), pending);
   assert.equal(game.processingAutomaticSceneQueue, false);
 });
+
+
+test("ignores expired automatic scene triggers when checking whether a trigger is due", () => {
+  const game = Object.create(Game.prototype);
+  game.time = { getSnapshot: () => ({ day: 3, periodIndex: 1 }) };
+  game.getSnapshot = () => ({
+    pendingAutoSceneTriggers: [
+      { dueAtPeriod: 7, expiresAtPeriod: 8 },
+      { dueAtPeriod: 8, expiresAtPeriod: 9 },
+    ],
+  });
+
+  assert.equal(game.hasDueAutomaticSceneTrigger(), true);
+  game.getSnapshot = () => ({
+    pendingAutoSceneTriggers: [
+      { dueAtPeriod: 7, expiresAtPeriod: 8 },
+    ],
+  });
+  assert.equal(game.hasDueAutomaticSceneTrigger(), false);
+});
+
+test("keeps an automatic scene trigger due through its final valid period", () => {
+  const game = Object.create(Game.prototype);
+  game.time = { getSnapshot: () => ({ day: 3, periodIndex: 0 }) };
+  game.getSnapshot = () => ({
+    pendingAutoSceneTriggers: [
+      { dueAtPeriod: 8, expiresAtPeriod: 8 },
+    ],
+  });
+
+  assert.equal(game.hasDueAutomaticSceneTrigger(), true);
+});

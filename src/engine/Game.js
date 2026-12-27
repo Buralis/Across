@@ -2362,9 +2362,14 @@ export class Game {
     const currentPeriod = getAbsoluteGamePeriod(this.time.getSnapshot());
     if (currentPeriod === null) return false;
     return (this.getSnapshot().pendingAutoSceneTriggers ?? []).some(
-      (trigger) =>
-        !Number.isInteger(trigger.dueAtPeriod) ||
-        trigger.dueAtPeriod <= currentPeriod,
+      (trigger) => {
+        const isExpired = Number.isInteger(trigger.expiresAtPeriod) &&
+          currentPeriod > trigger.expiresAtPeriod;
+        return !isExpired && (
+          !Number.isInteger(trigger.dueAtPeriod) ||
+          trigger.dueAtPeriod <= currentPeriod
+        );
+      },
     );
   }
 
