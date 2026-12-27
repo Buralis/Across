@@ -269,6 +269,26 @@ test("validates timing data in queued automatic scene triggers", () => {
     ...validEntry,
     expiresAtPeriod: Number.MAX_SAFE_INTEGER + 1,
   }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    priority: Number.MAX_SAFE_INTEGER + 1,
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    delayDays: Number.MAX_SAFE_INTEGER + 1,
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    validForPeriods: 0,
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    key: "another:trigger",
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    repeatable: "yes",
+  }), false);
 });
 
 test("removes expired automatic scene triggers without disturbing unexpired entries", () => {

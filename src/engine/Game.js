@@ -28,12 +28,18 @@ function isRecord(value) {
 
 export function isValidPendingAutomaticSceneTrigger(entry) {
   return isRecord(entry) &&
-    typeof entry.key === "string" &&
-    Boolean(entry.key.trim()) &&
     typeof entry.sceneId === "string" &&
+    Boolean(entry.sceneId.trim()) &&
     typeof entry.triggerId === "string" &&
-    Number.isInteger(entry.priority) &&
+    Boolean(entry.triggerId.trim()) &&
+    entry.key === `${entry.sceneId}:${entry.triggerId}` &&
+    Number.isSafeInteger(entry.priority) &&
     entry.priority >= 0 &&
+    (entry.repeatable === undefined || typeof entry.repeatable === "boolean") &&
+    (entry.delayDays === undefined ||
+      (Number.isSafeInteger(entry.delayDays) && entry.delayDays > 0)) &&
+    (entry.validForPeriods === undefined ||
+      (Number.isSafeInteger(entry.validForPeriods) && entry.validForPeriods > 0)) &&
     (entry.dueAtPeriod === undefined ||
       (Number.isSafeInteger(entry.dueAtPeriod) && entry.dueAtPeriod >= 0)) &&
     (entry.expiresAtPeriod === undefined ||
