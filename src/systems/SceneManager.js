@@ -567,8 +567,11 @@ export class SceneManager {
     return { success: true, targetSceneId, targetBlockId };
   }
 
-  moveTo(destination, validation = this.validateDestination(destination)) {
+  moveTo(destination, validation = null) {
     const session = this.getCurrentSession();
+    // navigateTo() may pass null when no precomputed validation is available.
+    // Default parameters only handle undefined, so resolve null explicitly.
+    validation ??= this.validateDestination(destination);
     if (!validation.success) return validation;
     const { targetSceneId, targetBlockId } = validation;
     const stepCount = session.stepCount + 1;
