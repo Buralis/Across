@@ -440,7 +440,7 @@ const AUTO_TRIGGER_EVENT_TYPES = [
 
 export function renderAutoTriggerMatchEntry(path = "", value = "") {
   const serialized = JSON.stringify(value);
-  return '<article class="scene-block-editor" data-auto-trigger-match-entry><div class="content-item-editor__grid"><label><span>Payload property</span><input data-auto-trigger-match-path value="' + escapeHtml(path) + '" placeholder="questId or source.npcId" /></label><label><span>Expected value (JSON)</span><input data-auto-trigger-match-value value="' + escapeHtml(serialized ?? '""') + '" placeholder='"value", 42, true' /></label></div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-auto-trigger-match-remove>Remove filter</button></div></article>';
+  return '<article class="scene-block-editor" data-auto-trigger-match-entry><div class="content-item-editor__grid"><label><span>Payload property</span><input data-auto-trigger-match-path value="' + escapeHtml(path) + '" placeholder="questId or source.npcId" /></label><label><span>Expected value (JSON)</span><input data-auto-trigger-match-value value="' + escapeHtml(serialized ?? '""') + '" placeholder="JSON value, e.g. &quot;hello&quot;, 42, true" /></label></div><div class="scene-block-editor__heading"><span></span><button type="button" class="button-secondary" data-auto-trigger-match-remove>Remove filter</button></div></article>';
 }
 
 export function renderAutoTriggerStep(step = {}, index = 0) {
