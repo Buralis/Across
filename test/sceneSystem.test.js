@@ -359,3 +359,43 @@ test("scene footer keeps Pass Time available alongside every active block action
   assert.match(renderSceneFooter({ type: "choice" }, true), /Choose how to respond/);
   assert.match(renderSceneFooter({ type: "check" }, true), /data-scene-action="check"/);
 });
+
+
+test("failed scenes emit failure events without publishing successful completion", async () => {
+  const game = await createStartedGame();
+  game.content.registerCollection("scenes", [
+    ...game.content.getCollection("scenes"),
+    {
+      id: "scene_failure_event_test",
+      title: "A Scene That Cannot Finish",
+      blocks: [
+        {
+          id: "unaffordable_effect",
+          type: "effect",
+          effects: [{ type: "money", target: "money", value: -999999 }],
+        },
+        { id: "end", type: "end" },
+      ],
+    },
+  ]);
+
+  const completedEvents = [];
+  const failedEvents = [];
+  const domainEvents = [];
+  game.events.subscribe("scene:completed", (result) => completedEvents.push(result));
+  game.events.subscribe("scene:failed", (result) => failedEvents.push(result));
+  game.events.subscribe("game:domain-event", (event) => {
+    if (event.type.startsWith("scene.")) domainEvents.push(event.type);
+  });
+
+  const result = game.launchScene("scene_failure_event_test");
+
+  assert.equal(result.success, false);
+  assert.equal(result.completed, false);
+  assert.equal(game.getSnapshot().scene.active, false);
+  assert.equal(game.getSnapshot().scene.history.at(-1).completed, false);
+  assert.equal(completedEvents.length, 0);
+  assert.equal(failedEvents.length, 1);
+  assert.deepEqual(domainEvents, ["scene.started", "scene.failed"]);
+  assert.deepEqual(game.getSnapshot().sceneVisits, {});
+});

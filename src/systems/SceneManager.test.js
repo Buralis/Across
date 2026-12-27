@@ -698,7 +698,8 @@ test("records a scene only once when navigation reaches its cumulative step limi
   assert.match(result.message, /safety limit/i);
   assert.equal(getState().scene.history.length, 1);
   assert.equal(getState().scene.active, false);
-  assert.equal(emittedEvents.filter((event) => event.type === "scene:completed").length, 1);
+  assert.equal(emittedEvents.filter((event) => event.type === "scene:completed").length, 0);
+  assert.equal(emittedEvents.filter((event) => event.type === "scene:failed").length, 1);
 });
 test("uses the content registry activity collections when validating scene sources", () => {
   const { manager, getState } = createManager(

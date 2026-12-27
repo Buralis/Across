@@ -165,19 +165,16 @@ export class Game {
       });
     });
     this.pendingContentReload = false;
-    this.events.subscribe("scene:completed", (result) => {
+    const handleSceneTermination = (result) => {
       this.completePendingSubActivity(result);
-      this.emitDomainEvent("scene.completed", result);
+      this.emitDomainEvent(
+        result.completed ? "scene.completed" : "scene.failed",
+        result,
+      );
       if (!this.passTimeInProgress) {
         this.processPendingQuestTriggers();
       }
-    });
-    this.events.subscribe("scene:cancelled", (result) => {
-      // Cancelled activity scenes must release their pending action without
-      // applying the deferred activity effects.
-      this.completePendingSubActivity(result);
-    });
-    this.events.subscribe("scene:completed", () => {
+
       if (!this.pendingContentReload) return;
       this.pendingContentReload = false;
       Promise.resolve()
@@ -188,6 +185,13 @@ export class Game {
             message: error.message || "Unable to reload updated content.",
           });
         });
+    };
+    this.events.subscribe("scene:completed", handleSceneTermination);
+    this.events.subscribe("scene:failed", handleSceneTermination);
+    this.events.subscribe("scene:cancelled", (result) => {
+      // Cancelled activity scenes must release their pending action without
+      // applying the deferred activity effects.
+      this.completePendingSubActivity(result);
     });
   }
 

@@ -295,7 +295,7 @@ export class App {
       }
     });
 
-    this.game.events.subscribe("scene:completed", (result) => {
+    const handleSceneTermination = (result) => {
       if (this.screen !== "scene") {
         return;
       }
@@ -307,7 +307,9 @@ export class App {
       }
 
       this.render();
-    });
+    };
+    this.game.events.subscribe("scene:completed", handleSceneTermination);
+    this.game.events.subscribe("scene:failed", handleSceneTermination);
 
     this.game.events.subscribe("check:resolved", (result) => {
       this.notify(

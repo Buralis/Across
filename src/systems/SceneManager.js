@@ -714,7 +714,7 @@ export class SceneManager {
       choices: structuredClone(completedSession.choices),
       visitedSceneIds: structuredClone(historyEntry.visitedSceneIds),
     };
-    this.events.emit("scene:completed", result);
+    this.events.emit(completed ? "scene:completed" : "scene:failed", result);
 
     const callback = this.completionCallback;
     this.completionCallback = null;
