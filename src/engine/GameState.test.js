@@ -727,6 +727,37 @@ test("accepts valid persisted automatic scene trigger history during restore", (
   assert.deepEqual(state.getSnapshot().autoSceneTriggerHistory, snapshot.autoSceneTriggerHistory);
 });
 
+test("ignores malformed legacy automatic scene activation metadata during migration", () => {
+  const legacyState = new GameState();
+  const firstId = legacyState.nextDomainEventId();
+  legacyState.recordDomainEvent({
+    eventId: firstId,
+    type: "quest.completed",
+    payload: { questId: "intro" },
+    time: { day: 1, periodIndex: 0 },
+  });
+  const startId = legacyState.nextDomainEventId();
+  legacyState.recordDomainEvent({
+    eventId: startId,
+    type: "scene.started",
+    payload: {
+      sceneId: "follow_up",
+      source: {
+        type: "automatic",
+        triggerId: "after_intro",
+        eventIds: ["domain_event_2"],
+      },
+    },
+    time: { day: 1, periodIndex: 1 },
+  });
+  const snapshot = legacyState.getSnapshot();
+  delete snapshot.autoSceneTriggerHistory;
+
+  const restored = new GameState();
+  assert.doesNotThrow(() => restored.restoreSnapshot(snapshot));
+  assert.deepEqual(restored.getSnapshot().autoSceneTriggerHistory, {});
+});
+
 test("rebuilds automatic trigger activation history when restoring an older save", () => {
   const legacyState = new GameState();
   const firstId = legacyState.nextDomainEventId();

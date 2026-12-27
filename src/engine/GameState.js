@@ -170,18 +170,44 @@ export class GameState {
         if (
           event.type !== "scene.started" ||
           source?.type !== "automatic" ||
-          typeof event.payload?.sceneId !== "string" ||
-          typeof source.triggerId !== "string" ||
+          typeof event.payload?.sceneId !== "string" || !event.payload.sceneId.trim() ||
+          typeof source.triggerId !== "string" || !source.triggerId.trim() ||
           !Array.isArray(source.eventIds) ||
           source.eventIds.length === 0
         ) {
           continue;
         }
+        const activationSequence = Number(event.eventId.slice("domain_event_".length));
+        let previousSequence = 0;
+        const validMatchedEvents = source.eventIds.every((eventId) => {
+          const match = typeof eventId === "string"
+            ? /^domain_event_([1-9][0-9]*)$/.exec(eventId)
+            : null;
+          const sequence = match ? Number(match[1]) : null;
+          if (!Number.isSafeInteger(sequence) || sequence <= previousSequence ||
+              sequence >= activationSequence) {
+            return false;
+          }
+          previousSequence = sequence;
+          return true;
+        });
+        const activationPeriod = event.time && Number.isSafeInteger(event.time.day) &&
+          event.time.day >= 1 && Number.isInteger(event.time.periodIndex) &&
+          event.time.periodIndex >= 0 && event.time.periodIndex < 4
+          ? (event.time.day - 1) * 4 + event.time.periodIndex
+          : null;
+        if (!validMatchedEvents || activationPeriod === null ||
+            !Number.isSafeInteger(activationPeriod)) {
+          continue;
+        }
+
         const key = event.payload.sceneId + ":" + source.triggerId;
         const previous = legacyActivations.get(key);
+        const activationCount = (previous?.activationCount ?? 0) + 1;
+        if (!Number.isSafeInteger(activationCount)) continue;
         legacyActivations.set(key, {
-          activationCount: (previous?.activationCount ?? 0) + 1,
-          lastActivatedEventSequence: Number(event.eventId.slice("domain_event_".length)),
+          activationCount,
+          lastActivatedEventSequence: activationSequence,
           lastMatchedEventIds: [...source.eventIds],
           lastActivatedAt: structuredClone(event.time),
         });
@@ -190,6 +216,9 @@ export class GameState {
         if (!this.state.autoSceneTriggerHistory[key]) {
           this.state.autoSceneTriggerHistory[key] = activation;
         }
+      }
+      if (!isValidAutomaticSceneTriggerHistory(this.state.autoSceneTriggerHistory, lastSequence)) {
+        throw new Error("The migrated automatic scene trigger history is invalid.");
       }
     } catch (error) {
       this.state = previousState;
