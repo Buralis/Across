@@ -164,6 +164,6 @@ test("rejects queued candidates after their validity period expires", () => {
     expiresAtPeriod: 3,
   };
 
-  assert.equal(manager.isCandidateValid(candidate, { day: 1, periodIndex: 3, weekdayName: "Monday", periodName: "night" }), false);
+  assert.equal(manager.isCandidateValid(candidate, { day: 2, periodIndex: 0, weekdayName: "Tuesday", periodName: "morning" }), false);
   assert.equal(manager.isCandidateValid(candidate, { day: 1, periodIndex: 2, weekdayName: "Monday", periodName: "evening" }), true);
 });
