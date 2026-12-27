@@ -14,6 +14,7 @@ export class SceneManager {
     updateSceneState,
     applyEffects,
     resolveCheck,
+    recordSceneChoice = () => {},
     events,
     conditionEvaluator = new ConditionEvaluator(),
   }) {
@@ -22,6 +23,7 @@ export class SceneManager {
     this.updateSceneState = updateSceneState;
     this.applyEffects = applyEffects;
     this.resolveCheck = resolveCheck;
+    this.recordSceneChoice = recordSceneChoice;
     this.events = events;
     this.conditionEvaluator = conditionEvaluator;
     this.completionCallback = null;
@@ -328,6 +330,7 @@ export class SceneManager {
         },
       ],
     });
+    this.recordSceneChoice(currentSession.sceneId, currentSession.blockId, choice.id);
     this.events.emit("scene:choice-selected", {
       sceneId: currentSession.sceneId,
       blockId: currentSession.blockId,

@@ -39,6 +39,36 @@ function parseQuestConditionCard(card, index) {
   return condition;
 }
 
+function withSceneChoiceConditionOptions(pack) {
+  const properties = [];
+  for (const item of pack.categories?.scenes ?? []) {
+    const scene = item.definition ?? item;
+    if (!scene?.id || !Array.isArray(scene.blocks)) continue;
+    for (const block of scene.blocks) {
+      if (block?.type !== "choice" || !Array.isArray(block.choices) || block.choices.length === 0) continue;
+      properties.push({
+        path: scene.id + "." + block.id,
+        label: (item.title || scene.title || scene.id) + " — " + block.id,
+        valueType: "string",
+        values: block.choices.filter((choice) => choice?.id).map((choice) => ({
+          value: choice.id,
+          label: choice.text || choice.id,
+        })),
+      });
+    }
+  }
+  const editorOptions = pack.editorOptions ?? {};
+  return {
+    ...pack,
+    editorOptions: {
+      ...editorOptions,
+      conditionCategories: [
+        ...(editorOptions.conditionCategories ?? []).filter((category) => category.id !== "sceneChoices"),
+        { id: "sceneChoices", label: "Past scene choices", properties },
+      ],
+    },
+  };
+}
 function parseQuestEffectCard(effectCard, effectIndex) {
   const effectType = effectCard.querySelector("[data-effect-type]")?.value;
   if (!effectType) throw new Error("Effect " + (effectIndex + 1) + " has no type.");
@@ -397,7 +427,7 @@ export class App {
 
   renderContentPacksScreen() {
     if (this.selectedPackId) {
-      const pack = this.game.getPackContentView(this.selectedPackId);
+      const pack = withSceneChoiceConditionOptions(this.game.getPackContentView(this.selectedPackId));
       if (pack) {
         if (this.packEditorMode === "manifest") {
           this.root.innerHTML = renderPackEditor(pack);

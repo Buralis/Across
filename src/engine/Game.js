@@ -124,6 +124,10 @@ export class Game {
       applyEffects: (effects, source) =>
         this.applySceneEffects(effects, source),
       resolveCheck: (configuration) => this.performCheck(configuration),
+      recordSceneChoice: (sceneId, blockId, choiceId) => {
+        this.state.updateSceneChoice(sceneId, blockId, choiceId);
+        this.events.emit("game:state-changed", this.getSnapshot());
+      },
       events: this.events,
     });
     this.state.updateTime(this.time.getSnapshot());
@@ -1058,12 +1062,14 @@ export class Game {
   }
 
   restoreSnapshot(snapshot) {
-    // Validate the persisted payload before deriving any runtime state from it.
-    this.validateSnapshot(snapshot);
+    // Older saves predate the durable scene-choice index.
+    const normalizedSnapshot = structuredClone(snapshot);
+    normalizedSnapshot.sceneChoices ??= {};
+    this.validateSnapshot(normalizedSnapshot);
 
     const restoredSnapshot = this.npcManager
-      ? this.npcManager.reconcileSnapshot(snapshot)
-      : structuredClone(snapshot);
+      ? this.npcManager.reconcileSnapshot(normalizedSnapshot)
+      : normalizedSnapshot;
     this.effectManager.recalculateEffectiveValues(restoredSnapshot);
 
     // Reconciliation and effect recalculation can alter the snapshot. Validate
@@ -1115,6 +1121,14 @@ export class Game {
       !Array.isArray(snapshot.relationshipHistory)
     ) {
       throw new Error("Save data does not contain a player game state.");
+    }
+    const sceneChoices = snapshot.sceneChoices ?? {};
+    if (!isRecord(sceneChoices) || Object.entries(sceneChoices).some(([sceneId, decisions]) =>
+      !sceneId.trim() || !isRecord(decisions) || Object.entries(decisions).some(([blockId, choiceId]) =>
+        !blockId.trim() || typeof choiceId !== "string" || !choiceId.trim()
+      )
+    )) {
+      throw new Error("Save data contains invalid scene-choice history.");
     }
     this.questManager?.validateProgress(
       snapshot.questProgress,

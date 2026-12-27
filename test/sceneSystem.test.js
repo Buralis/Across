@@ -185,6 +185,23 @@ test("choices support availability, multiple decisions, and state effects", asyn
   assert.equal(state.scene.choices.length, 2);
 });
 
+test("selected scene choices persist and can gate later scenes", async () => {
+  const game = await createStartedGame();
+  game.launchScene("scene_choice_test");
+  game.continueScene();
+  game.chooseSceneOption("choice_ask");
+
+  let snapshot = game.getSnapshot();
+  assert.equal(snapshot.sceneChoices.scene_choice_test.choice_first, "choice_ask");
+  const evaluator = new (await import("../src/systems/ConditionEvaluator.js")).ConditionEvaluator();
+  const condition = { path: "sceneChoices.scene_choice_test.choice_first", operator: "eq", value: "choice_ask" };
+  assert.equal(evaluator.evaluate(condition, snapshot), true);
+
+  game.restoreSnapshot(snapshot);
+  snapshot = game.getSnapshot();
+  assert.equal(evaluator.evaluate(condition, snapshot), true);
+});
+
 test("condition blocks evaluate attributes and jumps can target another scene", async () => {
   const game = await createStartedGame();
   game.launchScene("scene_condition_test");

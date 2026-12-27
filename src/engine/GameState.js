@@ -56,6 +56,7 @@ export class GameState {
       nextDomainEventSequence: 1,
       storyFlags: {},
       gameVariables: {},
+      sceneChoices: {},
       activeEffects: [],
       nextEffectSequence: 1,
     };
@@ -195,6 +196,17 @@ export class GameState {
 
   updateScene(sceneState) {
     this.state.scene = structuredClone(sceneState);
+  }
+
+  updateSceneChoice(sceneId, blockId, choiceId) {
+    for (const [label, value] of [["scene", sceneId], ["block", blockId], ["choice", choiceId]]) {
+      if (typeof value !== "string" || !value.trim()) {
+        throw new Error("Scene choice records require valid " + label + " IDs.");
+      }
+    }
+    this.state.sceneChoices ??= {};
+    this.state.sceneChoices[sceneId] ??= {};
+    this.state.sceneChoices[sceneId][blockId] = choiceId;
   }
 
   updateQuestProgress(questProgress) {
