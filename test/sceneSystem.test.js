@@ -129,6 +129,11 @@ test("video and mixed media scenes use the unified media block", async () => {
   assert.equal(game.getSceneView().active, false);
 });
 
+test("scene journal view handles the split activity collection before any scene has run", async () => {
+  const game = await createStartedGame();
+  assert.deepEqual(game.getSceneHistoryView(), []);
+});
+
 test("scene journal view exposes readable scene titles, decisions, and visit routes", async () => {
   const game = await createStartedGame();
   game.launchScene("scene_jump_test");
