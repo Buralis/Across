@@ -357,9 +357,34 @@ export class GameState {
       throw new Error("Domain event queries require valid type, sequence, and time filters.");
     }
 
-    return (this.state.domainEvents ?? [])
+    const events = this.state.domainEvents ?? [];
+    if (!Array.isArray(events)) {
+      throw new Error("The stored domain event timeline is invalid.");
+    }
+
+    return events
       .filter((event) => {
-        const sequence = Number(event.eventId.slice("domain_event_".length));
+        const match =
+          event && typeof event.eventId === "string"
+            ? /^domain_event_([1-9]\\d*)$/.exec(event.eventId)
+            : null;
+        const sequence = match ? Number(match[1]) : NaN;
+        if (
+          !Number.isSafeInteger(sequence) ||
+          typeof event.type !== "string" ||
+          !event.time ||
+          !Number.isInteger(event.time.day) ||
+          event.time.day < 1 ||
+          !Number.isInteger(event.time.periodIndex) ||
+          event.time.periodIndex < 0 ||
+          event.time.periodIndex >= 4 ||
+          (event.time.minutesConsumed !== undefined &&
+            (!Number.isInteger(event.time.minutesConsumed) ||
+              event.time.minutesConsumed < 0))
+        ) {
+          throw new Error("The stored domain event timeline contains an invalid event.");
+        }
+
         return (
           sequence > afterSequence &&
           sequence <= throughSequence &&

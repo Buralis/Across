@@ -294,3 +294,19 @@ test("rejects domain events that cannot be persisted in JSON saves", () => {
   });
   assert.equal(state.getDomainEvents().length, 1);
 });
+
+
+test("reports corrupted persisted domain event records clearly when queried", () => {
+  const state = new GameState();
+  state.state.domainEvents = [{
+    eventId: "domain_event_invalid",
+    type: "scene.started",
+    payload: {},
+    time: { day: 1, periodIndex: 0 },
+  }];
+
+  assert.throws(
+    () => state.getDomainEvents(),
+    /stored domain event timeline contains an invalid event/i,
+  );
+});
