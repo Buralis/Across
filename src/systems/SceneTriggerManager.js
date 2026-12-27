@@ -79,6 +79,12 @@ function matchesQueuedEventSequence(trigger, matchedEventIds, history) {
     ) {
       return false;
     }
+    const finalPeriod = absolutePeriod(finalEvent?.time);
+    const matchedPeriod = absolutePeriod(matchedEvent.time);
+    if (finalPeriod !== null && matchedPeriod !== null &&
+        matchedPeriod > finalPeriod) {
+      return false;
+    }
 
     previousIndex = eventIndex;
     finalEvent = matchedEvent;
@@ -357,15 +363,14 @@ export class SceneTriggerManager {
     const bestChains = Array(precedingSteps).fill(null);
     for (let index = 0; index < currentIndex; index += 1) {
       const candidate = history[index];
-      if (minimumPeriod !== null) {
-        const candidatePeriod = absolutePeriod(candidate.time);
-        if (
-          candidatePeriod === null ||
-          candidatePeriod > currentPeriod ||
-          candidatePeriod < minimumPeriod
-        ) {
-          continue;
-        }
+      const candidatePeriod = absolutePeriod(candidate.time);
+      if (
+        (currentPeriod !== null && candidatePeriod !== null &&
+          candidatePeriod > currentPeriod) ||
+        (minimumPeriod !== null &&
+          (candidatePeriod === null || candidatePeriod < minimumPeriod))
+      ) {
+        continue;
       }
 
       // Descending order ensures one event cannot satisfy multiple steps.
