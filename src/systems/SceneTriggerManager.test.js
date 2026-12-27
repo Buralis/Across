@@ -93,6 +93,30 @@ test("rejects queued event sequences whose timestamps run backwards", () => {
   assert.equal(manager.isCandidateValid(candidate), false);
 });
 
+test("rejects event sequences whose intermediate timestamps run backwards", () => {
+  const first = event("domain_event_1", "quest.started", { questId: "intro" }, 2, 0);
+  const second = event("domain_event_2", "quest.updated", { questId: "intro" }, 1, 0);
+  const current = event("domain_event_3", "npc.talked", { npcId: "maya" }, 3, 0);
+  const sequenceTrigger = trigger({
+    steps: [
+      { eventType: "quest.started", match: { questId: "intro" } },
+      { eventType: "quest.updated", match: { questId: "intro" } },
+      { eventType: "npc.talked", match: { npcId: "maya" } },
+    ],
+  });
+  const { manager } = createManager(
+    [{ id: "follow_up", autoTriggers: [sequenceTrigger] }],
+    [first, second, current],
+  );
+
+  assert.deepEqual(manager.evaluate(current), []);
+  assert.equal(manager.isCandidateValid({
+    sceneId: "follow_up",
+    triggerId: "after_sequence",
+    matchedEventIds: [first.eventId, second.eventId, current.eventId],
+  }), false);
+});
+
 test("rejects future-dated earlier events even without a configured time window", () => {
   const future = event("domain_event_1", "quest.completed", { questId: "intro" }, 2, 0);
   const current = event("domain_event_2", "npc.talked", { npcId: "maya" }, 1, 0);

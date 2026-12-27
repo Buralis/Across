@@ -79,10 +79,10 @@ function matchesQueuedEventSequence(trigger, matchedEventIds, history) {
     ) {
       return false;
     }
-    const finalPeriod = absolutePeriod(finalEvent?.time);
+    const previousPeriod = absolutePeriod(finalEvent?.time);
     const matchedPeriod = absolutePeriod(matchedEvent.time);
-    if (finalPeriod !== null && matchedPeriod !== null &&
-        matchedPeriod > finalPeriod) {
+    if (previousPeriod !== null && matchedPeriod !== null &&
+        matchedPeriod < previousPeriod) {
       return false;
     }
 
@@ -361,6 +361,7 @@ export class SceneTriggerManager {
     if (precedingSteps === 0) return [currentEvent.eventId];
 
     const bestChains = Array(precedingSteps).fill(null);
+    const eventsById = new Map(history.map((entry) => [entry.eventId, entry]));
     for (let index = 0; index < currentIndex; index += 1) {
       const candidate = history[index];
       const candidatePeriod = absolutePeriod(candidate.time);
@@ -386,6 +387,12 @@ export class SceneTriggerManager {
         if (stepIndex === 0) {
           bestChains[0] = [candidate.eventId];
         } else if (bestChains[stepIndex - 1]) {
+          const previousEvent = eventsById.get(bestChains[stepIndex - 1].at(-1));
+          const previousPeriod = absolutePeriod(previousEvent?.time);
+          if (previousPeriod !== null && candidatePeriod !== null &&
+              candidatePeriod < previousPeriod) {
+            continue;
+          }
           bestChains[stepIndex] = [
             ...bestChains[stepIndex - 1],
             candidate.eventId,
