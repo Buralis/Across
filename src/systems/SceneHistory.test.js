@@ -464,3 +464,35 @@ test("requires timestamped scene history entries to remain chronological", () =>
   ]), true);
   assert.equal(areSceneHistoryEntriesChronological([first, null]), false);
 });
+
+
+test("validates optional timestamps on historical scene choices and checks", () => {
+  const validTime = { day: 3, periodIndex: 2, minutesConsumed: 25 };
+  const scenes = new Map([
+    ["intro", { id: "intro", blocks: [
+      { id: "question", type: "choice", choices: [{ id: "yes" }] },
+      { id: "test", type: "check" },
+    ] }],
+  ]);
+  const choice = { sceneId: "intro", blockId: "question", choiceId: "yes", at: validTime };
+  const check = {
+    sceneId: "intro",
+    blockId: "test",
+    result: { success: true, roll: 20, target: 60, outcome: "success" },
+    at: validTime,
+  };
+  assert.equal(areSceneProgressReferencesValid([choice], [check], scenes), true);
+  assert.equal(areSceneProgressReferencesValid([
+    { ...choice, at: { day: 0, periodIndex: 2 } },
+  ], [check], scenes), false);
+  assert.equal(areSceneProgressReferencesValid([choice], [
+    { ...check, at: { day: 3, periodIndex: 4 } },
+  ], scenes), false);
+  assert.equal(areSceneProgressReferencesValid([
+    { sceneId: "intro", blockId: "question", choiceId: "yes" },
+  ], [{
+    sceneId: "intro",
+    blockId: "test",
+    result: { success: true, roll: 20, target: 60, outcome: "success" },
+  }], scenes), true);
+});

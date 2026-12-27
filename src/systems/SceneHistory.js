@@ -64,12 +64,15 @@ function isValidSceneChoice(choice) {
   return isRecord(choice) &&
     typeof choice.sceneId === "string" && choice.sceneId.trim().length > 0 &&
     typeof choice.blockId === "string" && choice.blockId.trim().length > 0 &&
-    typeof choice.choiceId === "string" && choice.choiceId.trim().length > 0;
+    typeof choice.choiceId === "string" && choice.choiceId.trim().length > 0 &&
+    (choice.at === undefined || isValidMarker(choice.at));
 }
 
 export function areSceneProgressReferencesValid(choices, checks, scenesById = null) {
   if (!Array.isArray(choices) || !choices.every(isValidSceneChoice) ||
-    !Array.isArray(checks) || !checks.every(isValidSceneCheck)) return false;
+    !Array.isArray(checks) || !checks.every((check) =>
+      isValidSceneCheck(check) && (check.at === undefined || isValidMarker(check.at))
+    )) return false;
   if (!(scenesById instanceof Map)) return true;
 
   for (const choice of choices) {

@@ -329,6 +329,7 @@ export class SceneManager {
           sceneId: currentSession.sceneId,
           blockId: currentSession.blockId,
           choiceId: choice.id,
+          at: structuredClone(this.getGameState().time),
         },
       ],
     });
@@ -383,6 +384,7 @@ export class SceneManager {
           sceneId: session.sceneId,
           blockId: block.id,
           result: structuredClone(checkResult),
+          at: structuredClone(this.getGameState().time),
         },
       ],
       lastCheckResult: checkResult,

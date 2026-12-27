@@ -591,8 +591,8 @@ test("preserves every resolved D100 check in the scene history", () => {
 
   assert.equal(getState().scene.active, false);
   assert.deepEqual(getState().scene.history.at(-1).checks, [
-    { sceneId: "checked_scene", blockId: "first_check", result: { success: true, roll: 18, target: 60, outcome: "success" } },
-    { sceneId: "checked_scene", blockId: "second_check", result: { success: false, roll: 82, target: 45, outcome: "failure" } },
+    { sceneId: "checked_scene", blockId: "first_check", result: { success: true, roll: 18, target: 60, outcome: "success" }, at: { day: 1, periodIndex: 0 } },
+    { sceneId: "checked_scene", blockId: "second_check", result: { success: false, roll: 82, target: 45, outcome: "failure" }, at: { day: 1, periodIndex: 0 } },
   ]);
 });
 
