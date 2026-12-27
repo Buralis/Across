@@ -48,7 +48,21 @@ export function isValidPendingAutomaticSceneTrigger(entry) {
         (entry.dueAtPeriod === undefined || entry.expiresAtPeriod >= entry.dueAtPeriod))) &&
     Array.isArray(entry.matchedEventIds) &&
     entry.matchedEventIds.length > 0 &&
-    entry.matchedEventIds.every((id) => typeof id === "string" && Boolean(id.trim()));
+    entry.matchedEventIds.every((id, index) => {
+      const match = typeof id === "string"
+        ? /^domain_event_([1-9]\\d*)$/.exec(id)
+        : null;
+      const sequence = match ? Number(match[1]) : NaN;
+      if (!Number.isSafeInteger(sequence)) return false;
+      if (index === 0) return true;
+      const previousMatch = /^domain_event_([1-9]\\d*)$/.exec(
+        entry.matchedEventIds[index - 1],
+      );
+      const previousSequence = previousMatch ? Number(previousMatch[1]) : NaN;
+      return Number.isSafeInteger(previousSequence) && sequence > previousSequence;
+    }) &&
+    typeof entry.queuedAt === "string" &&
+    entry.queuedAt === entry.matchedEventIds.at(-1);
 }
 
 function compareGameTimeMarkers(left, right) {

@@ -253,6 +253,7 @@ test("validates timing data in queued automatic scene triggers", () => {
     triggerId: "trigger",
     priority: 0,
     matchedEventIds: ["domain_event_1"],
+    queuedAt: "domain_event_1",
     dueAtPeriod: 8,
     expiresAtPeriod: 12,
   };
@@ -293,6 +294,25 @@ test("validates timing data in queued automatic scene triggers", () => {
   assert.equal(isValidPendingAutomaticSceneTrigger({
     ...validEntry,
     repeatable: "yes",
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    queuedAt: "domain_event_2",
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    matchedEventIds: ["domain_event_2", "domain_event_1"],
+    queuedAt: "domain_event_1",
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    matchedEventIds: ["domain_event_9007199254740992"],
+    queuedAt: "domain_event_9007199254740992",
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    matchedEventIds: ["not-an-event"],
+    queuedAt: "not-an-event",
   }), false);
 });
 
