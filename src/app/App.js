@@ -2720,7 +2720,11 @@ export class App {
       }
 
       this.gameSection = "activities";
-      this.renderGameScreen();
+      if (this.screen === "scene") {
+        this.renderSceneScreen();
+      } else {
+        this.renderGameScreen();
+      }
     });
 
     this.bindCardActivation("[data-start-scene]", (card) => {
