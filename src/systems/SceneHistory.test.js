@@ -178,3 +178,39 @@ test("validates full calendar markers while keeping legacy compact markers compa
     endedAt: { ...dated.startedAt, minutesConsumed: 10 },
   }), false);
 });
+
+
+test("validates detailed time marker fields and their internal consistency", () => {
+  const marker = {
+    day: 1,
+    periodIndex: 1,
+    periodName: "Day",
+    periodDurationMinutes: 180,
+    minutesConsumed: 35,
+    minutesRemaining: 145,
+    weekdayIndex: 0,
+    weekdayName: "Monday",
+    date: { year: 1, season: "spring", dayOfSeason: 1 },
+  };
+  assert.equal(isValidSceneHistoryEntry({
+    ...validEntry,
+    startedAt: marker,
+    endedAt: marker,
+  }), true);
+  assert.equal(isValidSceneHistoryEntry({
+    ...validEntry,
+    startedAt: { ...marker, minutesConsumed: 181 },
+  }), false);
+  assert.equal(isValidSceneHistoryEntry({
+    ...validEntry,
+    startedAt: { ...marker, minutesRemaining: 146 },
+  }), false);
+  assert.equal(isValidSceneHistoryEntry({
+    ...validEntry,
+    startedAt: { ...marker, periodName: "Night" },
+  }), false);
+  assert.equal(isValidSceneHistoryEntry({
+    ...validEntry,
+    startedAt: { ...marker, weekdayIndex: 1 },
+  }), false);
+});

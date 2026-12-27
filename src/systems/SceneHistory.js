@@ -23,10 +23,23 @@ function isValidMarker(marker) {
     !Number.isInteger(marker.periodIndex) || marker.periodIndex < 0 || marker.periodIndex >= 4) {
     return false;
   }
-  if (marker.minutesConsumed !== undefined &&
-    (!Number.isInteger(marker.minutesConsumed) || marker.minutesConsumed < 0)) return false;
+  const periods = ["Morning", "Day", "Evening", "Night"];
+  const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  if (marker.periodName !== undefined && marker.periodName !== periods[marker.periodIndex]) return false;
   if (marker.weekdayIndex !== undefined &&
     (!Number.isInteger(marker.weekdayIndex) || marker.weekdayIndex < 0 || marker.weekdayIndex >= 7)) return false;
+  if (marker.weekdayName !== undefined &&
+    (!Number.isInteger(marker.weekdayIndex) || marker.weekdayName !== weekdays[marker.weekdayIndex])) return false;
+  if (marker.periodDurationMinutes !== undefined &&
+    (!Number.isInteger(marker.periodDurationMinutes) || marker.periodDurationMinutes <= 0)) return false;
+  if (marker.minutesConsumed !== undefined &&
+    (!Number.isInteger(marker.minutesConsumed) || marker.minutesConsumed < 0 ||
+      (marker.periodDurationMinutes !== undefined && marker.minutesConsumed > marker.periodDurationMinutes))) return false;
+  if (marker.minutesRemaining !== undefined) {
+    if (!Number.isInteger(marker.minutesRemaining) || marker.minutesRemaining < 0 ||
+      marker.periodDurationMinutes === undefined || marker.minutesConsumed === undefined ||
+      marker.minutesRemaining !== marker.periodDurationMinutes - marker.minutesConsumed) return false;
+  }
   if (marker.date !== undefined) {
     const date = marker.date;
     const seasons = ["spring", "summer", "autumn", "winter"];
