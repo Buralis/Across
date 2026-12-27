@@ -1959,6 +1959,24 @@ export class App {
                     if (!Number.isInteger(delayDays) || delayDays < 1) throw new Error("Trigger " + triggerId + " has an invalid launch delay.");
                     trigger.delayDays = delayDays;
                   }
+                  const validityRaw = entry.querySelector("[data-auto-trigger-validity]")?.value.trim() ?? "";
+                  if (validityRaw) {
+                    const validForPeriods = Number(validityRaw);
+                    if (!Number.isInteger(validForPeriods) || validForPeriods < 1) throw new Error("Trigger " + triggerId + " has an invalid validity window.");
+                    trigger.validForPeriods = validForPeriods;
+                  }
+                  const scheduleDays = [...entry.querySelectorAll('[data-auto-trigger-schedule="days"]:checked')].map((input) => input.value);
+                  const schedulePeriods = [...entry.querySelectorAll('[data-auto-trigger-schedule="periods"]:checked')].map((input) => input.value);
+                  const allDays = entry.querySelectorAll('[data-auto-trigger-schedule="days"]').length;
+                  const allPeriods = entry.querySelectorAll('[data-auto-trigger-schedule="periods"]').length;
+                  if ((scheduleDays.length && scheduleDays.length !== allDays) || (schedulePeriods.length && schedulePeriods.length !== allPeriods)) {
+                    trigger.availability = {};
+                    if (scheduleDays.length && scheduleDays.length !== allDays) trigger.availability.days = scheduleDays;
+                    if (schedulePeriods.length && schedulePeriods.length !== allPeriods) trigger.availability.periods = schedulePeriods;
+                    if (!scheduleDays.length || !schedulePeriods.length) throw new Error("Trigger " + triggerId + " must allow at least one day and one period.");
+                  } else if (!scheduleDays.length || !schedulePeriods.length) {
+                    throw new Error("Trigger " + triggerId + " must allow at least one day and one period.");
+                  }
                   const cooldownRaw = entry.querySelector("[data-auto-trigger-cooldown]")?.value.trim() ?? "";
                   if (cooldownRaw) {
                     const cooldownPeriods = Number(cooldownRaw);
