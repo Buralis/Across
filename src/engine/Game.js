@@ -1002,19 +1002,28 @@ export class Game {
       const candidates = this.sceneTriggerManager.evaluate(event);
       if (candidates.length === 0) return;
       const pending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
-      const knownKeys = new Set(pending.map((entry) => entry.key));
-      const additions = candidates.filter((candidate) => {
-        const key = `${candidate.sceneId}:${candidate.triggerId}:${candidate.matchedEventIds.at(-1)}`;
-        if (knownKeys.has(key)) return false;
-        knownKeys.add(key);
-        return true;
-      }).map((candidate) => ({
-        ...candidate,
-        key: `${candidate.sceneId}:${candidate.triggerId}:${candidate.matchedEventIds.at(-1)}`,
-        queuedAt: event.eventId,
-      }));
-      if (additions.length === 0) return;
-      this.state.updatePendingAutoSceneTriggers([...pending, ...additions]);
+      const nextPending = [...pending];
+      let changed = false;
+      for (const candidate of candidates) {
+        const key = `${candidate.sceneId}:${candidate.triggerId}`;
+        const existingIndex = nextPending.findIndex((entry) =>
+          entry.sceneId === candidate.sceneId && entry.triggerId === candidate.triggerId,
+        );
+        if (existingIndex >= 0) {
+          const existing = nextPending[existingIndex];
+          nextPending[existingIndex] = {
+            ...candidate,
+            key,
+            queuedAt: existing.queuedAt ?? event.eventId,
+          };
+          changed = true;
+          continue;
+        }
+        nextPending.push({ ...candidate, key, queuedAt: event.eventId });
+        changed = true;
+      }
+      if (!changed) return;
+      this.state.updatePendingAutoSceneTriggers(nextPending);
       this.events.emit("game:state-changed", this.getSnapshot());
       this.processPendingAutomaticScenes();
     } catch (error) {
@@ -1032,21 +1041,41 @@ export class Game {
       while (!this.getSnapshot().scene.active) {
         const pending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
         if (pending.length === 0) break;
-        const next = [...pending].sort((a, b) =>
-          b.priority - a.priority || a.key.localeCompare(b.key),
+        const getQueueSequence = (entry) => {
+          const match = /^domain_event_(\d+)$/.exec(entry.queuedAt ?? "");
+          return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+        };
+        const next = [...pending].sort((left, right) =>
+          (right.priority ?? 0) - (left.priority ?? 0) ||
+          getQueueSequence(left) - getQueueSequence(right) ||
+          left.key.localeCompare(right.key),
         )[0];
-        const result = this.launchScene(next.sceneId, {
-          source: { type: "automatic", triggerId: next.triggerId, eventIds: next.matchedEventIds },
-        });
-        const latestPending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
+        // Remove before launch: synchronous scene events may enqueue this trigger again.
         this.state.updatePendingAutoSceneTriggers(
-          latestPending.filter((entry) => entry.key !== next.key),
+          pending.filter((entry) => entry.key !== next.key),
         );
         this.events.emit("game:state-changed", this.getSnapshot());
+        const matchedEventId = next.matchedEventIds?.at(-1);
+        const matchedEvent = this.getSnapshot().domainEvents?.find(
+          (entry) => entry.eventId === matchedEventId,
+        );
+        const currentMatch = matchedEvent
+          ? this.sceneTriggerManager?.evaluate(matchedEvent).find(
+              (candidate) => candidate.sceneId === next.sceneId && candidate.triggerId === next.triggerId,
+            )
+          : null;
+        if (!currentMatch) continue;
+        const result = this.launchScene(currentMatch.sceneId, {
+          source: {
+            type: "automatic",
+            triggerId: currentMatch.triggerId,
+            eventIds: currentMatch.matchedEventIds,
+          },
+        });
         if (!result.success) {
           this.events.emit("game:notification", {
             success: false,
-            message: result.message ?? `Automatic scene "${next.sceneId}" could not be started.`,
+            message: result.message ?? `Automatic scene "${currentMatch.sceneId}" could not be started.`,
           });
           continue;
         }
