@@ -26,7 +26,9 @@ function eventSequence(eventId) {
   const match = typeof eventId === "string"
     ? /^domain_event_([1-9][0-9]*)$/.exec(eventId)
     : null;
-  return match ? Number(match[1]) : null;
+  if (!match) return null;
+  const sequence = Number(match[1]);
+  return Number.isSafeInteger(sequence) ? sequence : null;
 }
 
 function getActivationRecord(state, sceneId, triggerId) {
@@ -48,9 +50,14 @@ function matchesQueuedEventSequence(trigger, matchedEventIds, history) {
     return false;
   }
 
-  const eventIndexes = new Map(
-    history.map((entry, index) => [entry.eventId, index]),
-  );
+  const eventIndexes = new Map();
+  for (let index = 0; index < history.length; index += 1) {
+    const eventId = history[index]?.eventId;
+    if (typeof eventId !== "string" || eventIndexes.has(eventId)) {
+      return false;
+    }
+    eventIndexes.set(eventId, index);
+  }
   let previousIndex = -1;
   let finalEvent = null;
 

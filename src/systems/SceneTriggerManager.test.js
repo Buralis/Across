@@ -238,3 +238,42 @@ test("rejects queued candidates after their validity period expires", () => {
   assert.equal(manager.isCandidateValid(candidate, { day: 2, periodIndex: 0, weekdayName: "Tuesday", periodName: "Morning" }), false);
   assert.equal(manager.isCandidateValid(candidate, { day: 1, periodIndex: 2, weekdayName: "Monday", periodName: "Evening" }), true);
 });
+
+
+test("rejects unsafe event sequence numbers when checking freshness", () => {
+  const unsafeEvent = event("domain_event_9007199254740992", "quest.completed", { questId: "intro" });
+  const activation = { activationCount: 1, lastActivatedEventSequence: 4 };
+  const { manager } = createManager([{
+    id: "follow_up",
+    autoTriggers: [{
+      id: "after_sequence",
+      repeatable: true,
+      steps: [{ eventType: "quest.completed", match: { questId: "intro" } }],
+    }],
+  }], [unsafeEvent], {
+    autoSceneTriggerHistory: { "follow_up:after_sequence": activation },
+  });
+
+  assert.deepEqual(manager.evaluate(unsafeEvent), []);
+});
+
+test("rejects queued sequences when persisted event history contains duplicate IDs", () => {
+  const first = event("domain_event_1", "quest.completed", { questId: "intro" });
+  const duplicate = event("domain_event_1", "quest.completed", { questId: "intro" });
+  const { manager } = createManager([{
+    id: "follow_up",
+    autoTriggers: [{
+      id: "after_sequence",
+      steps: [{ eventType: "quest.completed", match: { questId: "intro" } }],
+    }],
+  }], [first, duplicate]);
+  const candidate = {
+    sceneId: "follow_up",
+    triggerId: "after_sequence",
+    matchedEventIds: ["domain_event_1"],
+  };
+
+  assert.equal(manager.isCandidateValid(candidate, {
+    day: 1, periodIndex: 0, weekdayName: "Monday", periodName: "Morning",
+  }), false);
+});
