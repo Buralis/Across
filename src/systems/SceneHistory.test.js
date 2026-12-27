@@ -552,3 +552,28 @@ test("keeps timestamped scene decisions inside their session and in order", () =
     choices: [choices[1], choices[0]],
   }), false);
 });
+test("reuses scene block lookups when validating repeated decisions", () => {
+  const scenes = new Map([
+    ["repeated", {
+      id: "repeated",
+      blocks: [
+        { id: "question", type: "choice", choices: [{ id: "yes" }] },
+        { id: "skill", type: "check" },
+      ],
+    }],
+  ]);
+  const choices = Array.from({ length: 20 }, () => ({
+    sceneId: "repeated", blockId: "question", choiceId: "yes",
+  }));
+  const checks = Array.from({ length: 20 }, () => ({
+    sceneId: "repeated",
+    blockId: "skill",
+    result: { success: true, roll: 20, target: 60, outcome: "success" },
+  }));
+  assert.equal(areSceneProgressReferencesValid(choices, checks, scenes), true);
+  assert.equal(areSceneProgressReferencesValid(
+    [...choices, { ...choices[0], choiceId: "missing" }],
+    checks,
+    scenes,
+  ), false);
+});

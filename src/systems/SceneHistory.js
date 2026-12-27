@@ -91,15 +91,27 @@ export function areSceneProgressReferencesValid(choices, checks, scenesById = nu
     )) return false;
   if (!(scenesById instanceof Map)) return true;
 
+  // Resolve each referenced scene's blocks once; saves may contain many
+  // decisions from the same scene across repeated visits.
+  const blocksBySceneId = new Map();
+  const getBlocksById = (sceneId) => {
+    if (!blocksBySceneId.has(sceneId)) {
+      const scene = scenesById.get(sceneId);
+      blocksBySceneId.set(
+        sceneId,
+        scene ? new Map((scene.blocks ?? []).map((block) => [block.id, block])) : null,
+      );
+    }
+    return blocksBySceneId.get(sceneId);
+  };
+
   for (const choice of choices) {
-    const scene = scenesById.get(choice.sceneId);
-    const block = scene?.blocks?.find((candidate) => candidate.id === choice.blockId);
+    const block = getBlocksById(choice.sceneId)?.get(choice.blockId);
     if (block?.type !== "choice" || !Array.isArray(block.choices) ||
       !block.choices.some((candidate) => candidate?.id === choice.choiceId)) return false;
   }
   for (const check of checks) {
-    const scene = scenesById.get(check.sceneId);
-    if (scene?.blocks?.find((candidate) => candidate.id === check.blockId)?.type !== "check") return false;
+    if (getBlocksById(check.sceneId)?.get(check.blockId)?.type !== "check") return false;
   }
   return true;
 }
