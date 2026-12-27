@@ -670,9 +670,12 @@
 
 .scene-screen__footer {
   display: flex;
+  flex-wrap: wrap;
   min-height: 74px;
   align-items: center;
   justify-content: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
   border-top: 1px solid rgb(228 236 229 / 12%);
 }
 
@@ -691,6 +694,25 @@
 
 .scene-continue:hover {
   background: #355b52;
+}
+
+.scene-pass-time {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  border: 1px solid rgb(160 174 166 / 42%);
+  padding: 0.75rem 1.1rem;
+  color: #c4cec8;
+  background: rgb(35 43 40 / 72%);
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+}
+
+.scene-pass-time:hover {
+  border-color: #9aafa3;
+  color: #f0f3f0;
+  background: rgb(54 68 61 / 88%);
 }
 
 .scene-screen__prompt {

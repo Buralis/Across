@@ -25,6 +25,26 @@ function createManager(scenes, collections = {}) {
   };
 }
 
+test("emits scene:started before an automatic entry block can complete the scene", () => {
+  const { manager, getState, emittedEvents } = createManager([{
+    id: "instant_scene",
+    blocks: [{ id: "finish", type: "end", message: "Finished immediately." }],
+  }]);
+
+  const result = manager.start("instant_scene");
+
+  assert.equal(result.success, true);
+  assert.equal(result.active, false);
+  assert.equal(result.completed, true);
+  assert.equal(getState().scene.history.length, 1);
+  assert.deepEqual(
+    emittedEvents.map((event) => event.type).filter((type) =>
+      type === "scene:started" || type === "scene:completed"
+    ),
+    ["scene:started", "scene:completed"],
+  );
+});
+
 test("refuses to start a scene without blocks", () => {
   const { manager, getState } = createManager([{ id: "empty", blocks: [] }]);
   const result = manager.start("empty");

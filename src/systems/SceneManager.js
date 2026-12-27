@@ -150,6 +150,10 @@ export class SceneManager {
       startedAt: structuredClone(this.getGameState().time),
     });
 
+    // Announce the session before processing automatic blocks. A scene may
+    // immediately jump, apply effects, or complete without presenting input.
+    this.events.emit("scene:started", this.getView());
+
     const navigation = this.processAutomaticBlocks();
     if (!navigation.success) {
       return navigation;
@@ -157,8 +161,6 @@ export class SceneManager {
     if (!this.getCurrentSession().active) {
       return navigation;
     }
-
-    this.events.emit("scene:started", this.getView());
     return {
       success: true,
       active: this.getCurrentSession().active,

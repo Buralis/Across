@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import scenes from "../src/data/scenes.json" with { type: "json" };
 import { Game } from "../src/engine/Game.js";
 import { ContentRegistry } from "../src/systems/ContentRegistry.js";
-import { ScenePlayer } from "../src/ui/components/ScenePlayer.js";
+import { ScenePlayer, renderSceneFooter } from "../src/ui/components/ScenePlayer.js";
 
 async function createStartedGame() {
   const game = new Game();
@@ -243,39 +243,23 @@ test("activity scenes defer and apply activity effects once after completion", a
   assert.equal(completed.player.mood, initial.player.mood);
 });
 
-test("activity scenes expose Pass Time as a persistent scene action", async () => {
-  const game = await createStartedGame();
-  game.selectMainActivity("activity_stay_home");
-  game.performSubActivity("sub_activity_take_shower");
-  let passTimeHandler;
-  const root = {
-    innerHTML: "",
-    querySelector(selector) {
-      if (selector === '[data-scene-action="pass-time"]') {
-        return {
-          addEventListener(_event, handler) {
-            passTimeHandler = handler;
-          },
-        };
-      }
-      return null;
-    },
-    querySelectorAll() {
-      return [];
-    },
-  };
-  let passTimeCalls = 0;
-  const player = new ScenePlayer({
-    root,
-    onContinue() { },
-    onChoose() { },
-    onPassTime() {
-      passTimeCalls += 1;
-    },
-  });
+test("scene footer keeps Pass Time available alongside every active block action", () => {
+  for (const block of [
+    { type: "text" },
+    { type: "choice" },
+    { type: "check" },
+    { type: "media", waitForContinue: true },
+    { type: "end" },
+  ]) {
+    const footer = renderSceneFooter(block, true);
+    assert.match(footer, /data-scene-action="pass-time"/);
+  }
 
-  player.render(game.getSceneView(), null, true);
-  assert.match(root.innerHTML, /data-scene-action="pass-time"/);
-  passTimeHandler();
-  assert.equal(passTimeCalls, 1);
+  assert.doesNotMatch(
+    renderSceneFooter({ type: "text" }, false),
+    /data-scene-action="pass-time"/,
+  );
+  assert.match(renderSceneFooter({ type: "text" }, true), /data-scene-action="continue"/);
+  assert.match(renderSceneFooter({ type: "choice" }, true), /Choose how to respond/);
+  assert.match(renderSceneFooter({ type: "check" }, true), /data-scene-action="check"/);
 });

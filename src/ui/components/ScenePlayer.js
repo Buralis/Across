@@ -73,6 +73,25 @@ function renderSceneBlock(view) {
   return '<p class="scene-error">This scene block is not supported.</p>';
 }
 
+export function renderSceneFooter(block, showPassTime = false) {
+  const canContinue = block.type === "text" ||
+    (block.type === "media" && block.waitForContinue === true) ||
+    (block.type === "end" && typeof block.text === "string");
+  const isCheck = block.type === "check";
+  const isChoice = block.type === "choice";
+  const primaryAction = canContinue
+    ? `<button type="button" class="scene-continue" data-scene-action="continue">${block.type === "end" ? "Return" : "Continue"} <span aria-hidden="true">→</span></button>`
+    : isCheck
+      ? '<button type="button" class="scene-continue" data-scene-action="check">Resolve check <span aria-hidden="true">→</span></button>'
+      : isChoice
+        ? '<span class="scene-screen__prompt">Choose how to respond.</span>'
+        : '<button type="button" class="scene-continue" data-scene-action="end">Finish scene <span aria-hidden="true">→</span></button>';
+
+  return `${primaryAction}${showPassTime
+    ? '<button type="button" class="scene-pass-time" data-scene-action="pass-time">Pass Time</button>'
+    : ""}`;
+}
+
 function formatCheckFeedback(result) {
   if (
     !result ||
@@ -178,11 +197,6 @@ export class ScenePlayer {
       renderSceneIdentity(view.npc);
 
     const block = view.block;
-    const canContinue = block.type === "text" ||
-      (block.type === "media" && block.waitForContinue === true) ||
-      (block.type === "end" && typeof block.text === "string");
-    const isCheck = block.type === "check";
-    const isChoice = block.type === "choice";
 
     this.root.querySelector(".scene-stage").innerHTML = renderSceneBlock(view);
 
@@ -192,15 +206,10 @@ export class ScenePlayer {
       ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
     `;
 
-    this.root.querySelector(".scene-screen__footer").innerHTML = `
-      ${canContinue
-        ? `<button type="button" class="scene-continue" data-scene-action="continue">${block.type === "end" ? "Return" : "Continue"} <span aria-hidden="true">→</span></button>`
-        : isCheck
-          ? '<button type="button" class="scene-continue" data-scene-action="check">Resolve check <span aria-hidden="true">→</span></button>'
-          : isChoice
-            ? '<span class="scene-screen__prompt">Choose how to respond.</span>'
-            : '<button type="button" class="scene-continue" data-scene-action="end">Finish scene <span aria-hidden="true">→</span></button>'}
-    `;
+    this.root.querySelector(".scene-screen__footer").innerHTML = renderSceneFooter(
+      block,
+      showPassTime && typeof this.onPassTime === "function",
+    );
 
     if (this.actionPending) this.setActionPending(true);
 
