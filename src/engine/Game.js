@@ -1087,11 +1087,15 @@ export class Game {
       while (!this.getSnapshot().scene.active) {
         const pending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
         const currentPeriod = getAbsoluteGamePeriod(this.time.getSnapshot());
-        const unexpiredPending = pending.filter((entry) =>
-          !Number.isInteger(entry.expiresAtPeriod) ||
-          currentPeriod === null ||
-          currentPeriod <= entry.expiresAtPeriod,
-        );
+        const unexpiredPending = pending.filter((entry) => {
+          const isExpired = Number.isInteger(entry.expiresAtPeriod) &&
+            currentPeriod !== null &&
+            currentPeriod > entry.expiresAtPeriod;
+          const targetStillExists = this.sceneTriggerManager?.hasCandidate
+            ? this.sceneTriggerManager.hasCandidate(entry)
+            : true;
+          return !isExpired && targetStillExists;
+        });
         if (unexpiredPending.length !== pending.length) {
           this.state.updatePendingAutoSceneTriggers(unexpiredPending);
           this.events.emit("game:state-changed", this.getSnapshot());

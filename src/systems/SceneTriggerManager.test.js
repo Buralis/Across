@@ -1,493 +1,335 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SceneTriggerManager } from "./SceneTriggerManager.js";
+import { Game } from "./Game.js";
+import { GameState } from "./GameState.js";
 
-function createManager(scenes, domainEvents, state = {}) {
-  return new SceneTriggerManager({
-    getScenes: () => scenes,
-    getGameState: () => ({ domainEvents, sceneVisits: {}, ...state }),
-  });
+function createTerminationGame() {
+  const game = Object.create(Game.prototype);
+  game.sceneTerminationErrors = [];
+  game.passTimeInProgress = false;
+  game.pendingContentReload = false;
+  return game;
 }
 
-const at = (day, periodIndex) => ({ day, periodIndex });
+test("continues scene termination steps after a pending activity completion failure", () => {
+  const game = createTerminationGame();
+  const calls = [];
+  game.completePendingSubActivity = () => {
+    calls.push("activity");
+    throw new Error("activity completion failed");
+  };
+  game.emitDomainEvent = (type) => calls.push(type);
+  game.processPendingQuestTriggers = () => calls.push("quests");
 
-test("matches a single automatic scene trigger against the current event", () => {
-  const events = [
-    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "intro" }, time: at(1, 0) },
-  ];
-  const manager = createManager([{
-    id: "after_intro",
-    autoTriggers: [{ id: "intro_done", steps: [{ eventType: "quest.completed", match: { questId: "intro" } }] }],
-  }], events);
+  game.handleSceneTermination({ completed: true });
 
-  assert.deepEqual(manager.evaluate(events[0]), [{
-    sceneId: "after_intro",
-    triggerId: "intro_done",
-    priority: 0,
-    repeatable: false,
-    matchedEventIds: ["domain_event_1"],
+  assert.deepEqual(calls, ["activity", "scene.completed", "quests"]);
+  assert.deepEqual(game.getSceneTerminationErrors(), [{
+    step: "complete-pending-sub-activity",
+    message: "activity completion failed",
   }]);
 });
 
-test("matches ordered event sequences and rejects events in the wrong order", () => {
-  const events = [
-    { eventId: "domain_event_1", type: "scene.choice-selected", payload: { choiceId: "accept" }, time: at(1, 0) },
-    { eventId: "domain_event_2", type: "location.visited", payload: { locationId: "station" }, time: at(1, 2) },
-  ];
-  const manager = createManager([{
-    id: "sequence_scene",
-    autoTriggers: [{
-      id: "choice_then_location",
-      steps: [
-        { eventType: "scene.choice-selected", match: { choiceId: "accept" } },
-        { eventType: "location.visited", match: { locationId: "station" } },
-      ],
-    }],
-  }], events);
+test("records domain event failures but still processes pending quest triggers", () => {
+  const game = createTerminationGame();
+  const calls = [];
+  game.completePendingSubActivity = () => calls.push("activity");
+  game.emitDomainEvent = () => {
+    throw new Error("domain event failed");
+  };
+  game.processPendingQuestTriggers = () => calls.push("quests");
 
-  assert.equal(manager.evaluate(events[1]).length, 1);
-  assert.equal(manager.evaluate(events[0]).length, 0);
+  game.handleSceneTermination({ completed: false });
+
+  assert.deepEqual(calls, ["activity", "quests"]);
+  assert.deepEqual(game.getSceneTerminationErrors(), [{
+    step: "record-scene-domain-event",
+    message: "domain event failed",
+  }]);
 });
 
-test("enforces sequence time windows, state conditions, priorities and repeatability", () => {
-  const events = [
-    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "a" }, time: at(1, 0) },
-    { eventId: "domain_event_2", type: "quest.completed", payload: { questId: "b" }, time: at(3, 0) },
-  ];
-  const manager = createManager([
-    { id: "too_late", autoTriggers: [{ id: "window", withinPeriods: 4, steps: [{ eventType: "quest.completed", match: { questId: "a" } }, { eventType: "quest.completed", match: { questId: "b" } }] }] },
-    { id: "priority", autoTriggers: [{ id: "ready", priority: 5, conditions: [{ path: "money", operator: "gte", value: 10 }], steps: [{ eventType: "quest.completed", match: { questId: "b" } }] }] },
-    { id: "already_seen", autoTriggers: [{ id: "once", steps: [{ eventType: "quest.completed", match: { questId: "b" } }] }] },
-  ], events, { money: 20, sceneVisits: { already_seen: 1 } });
+test("does not process pending quest triggers during a time-pass scene termination", () => {
+  const game = createTerminationGame();
+  const calls = [];
+  game.passTimeInProgress = true;
+  game.completePendingSubActivity = () => calls.push("activity");
+  game.emitDomainEvent = () => calls.push("domain-event");
+  game.processPendingQuestTriggers = () => calls.push("quests");
 
-  assert.deepEqual(manager.evaluate(events[1]).map((entry) => entry.sceneId), ["priority"]);
+  game.handleSceneTermination({ completed: true });
+
+  assert.deepEqual(calls, ["activity", "domain-event"]);
 });
 
-test("does not rediscover a sequence unless its last step is the current event", () => {
-  const events = [
-    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "a" }, time: at(1, 0) },
-    { eventId: "domain_event_2", type: "quest.completed", payload: { questId: "b" }, time: at(1, 1) },
-    { eventId: "domain_event_3", type: "time.advanced", payload: {}, time: at(1, 2) },
-  ];
-  const manager = createManager([{
-    id: "sequence",
-    autoTriggers: [{ id: "both", steps: [{ eventType: "quest.completed", match: { questId: "a" } }, { eventType: "quest.completed", match: { questId: "b" } }] }],
-  }], events);
+test("releases cancelled sub-activities without applying completion effects", () => {
+  const game = createTerminationGame();
+  let received;
+  game.completePendingSubActivity = (result) => {
+    received = result;
+    throw new Error("release failed");
+  };
+  const result = { cancelled: true, completed: false };
 
-  assert.equal(manager.evaluate(events[1]).length, 1);
-  assert.equal(manager.evaluate(events[2]).length, 0);
-});
+  game.handleSceneCancellation(result);
 
-test("uses the most recent matching sequence that fits the time window", () => {
-  const events = [
-    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "a" }, time: at(1, 0) },
-    { eventId: "domain_event_2", type: "quest.completed", payload: { questId: "a" }, time: at(2, 2) },
-    { eventId: "domain_event_3", type: "quest.completed", payload: { questId: "b" }, time: at(2, 3) },
-  ];
-  const manager = createManager([{
-    id: "recent_sequence",
-    autoTriggers: [{
-      id: "within_window",
-      withinPeriods: 2,
-      steps: [
-        { eventType: "quest.completed", match: { questId: "a" } },
-        { eventType: "quest.completed", match: { questId: "b" } },
-      ],
-    }],
-  }], events);
-
-  assert.deepEqual(manager.evaluate(events[2])[0]?.matchedEventIds, [
-    "domain_event_2",
-    "domain_event_3",
-  ]);
+  assert.equal(received, result);
+  assert.deepEqual(game.getSceneTerminationErrors(), [{
+    step: "release-cancelled-sub-activity",
+    message: "release failed",
+  }]);
 });
 
 
-test("backtracks when the newest later-step match has no valid predecessor", () => {
-  const events = [
-    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "a" }, time: at(1, 0) },
-    { eventId: "domain_event_2", type: "scene.choice-selected", payload: { choiceId: "middle" }, time: at(1, 1) },
-    { eventId: "domain_event_3", type: "quest.completed", payload: { questId: "a" }, time: at(1, 2) },
-    { eventId: "domain_event_4", type: "scene.choice-selected", payload: { choiceId: "middle" }, time: at(1, 3) },
-    { eventId: "domain_event_5", type: "location.visited", payload: { locationId: "home" }, time: at(2, 0) },
-  ];
-  const manager = createManager([{
-    id: "backtracking",
-    autoTriggers: [{
-      id: "three_steps",
-      steps: [
-        { eventType: "quest.completed", match: { questId: "a" } },
-        { eventType: "scene.choice-selected", match: { choiceId: "middle" } },
-        { eventType: "location.visited", match: { locationId: "home" } },
-      ],
-    }],
-  }], events);
+test("domain event listeners cannot mutate events seen by later listeners or callers", () => {
+  const game = createGameForDomainEvents();
+  let laterPayload;
+  game.events.subscribe("game:domain-event", (event) => {
+    event.payload.sceneId = "corrupted";
+    event.time.day = 99;
+  });
+  game.events.subscribe("game:domain-event", (event) => {
+    laterPayload = event;
+  });
 
-  assert.deepEqual(manager.evaluate(events[4])[0]?.matchedEventIds, [
-    "domain_event_3",
-    "domain_event_4",
-    "domain_event_5",
-  ]);
+  const event = game.emitDomainEvent("scene.started", { sceneId: "intro" });
+
+  assert.equal(event.payload.sceneId, "intro");
+  assert.equal(event.time.day, 1);
+  assert.equal(laterPayload.payload.sceneId, "intro");
+  assert.equal(laterPayload.time.day, 1);
+  assert.deepEqual(game.getDomainEvents(), [event]);
 });
-test("enforces automatic trigger cooldown using its previous activation time", () => {
-  const events = [
-    {
-      eventId: "domain_event_1",
-      type: "scene.started",
-      payload: {
-        sceneId: "repeat_scene",
-        source: { type: "automatic", triggerId: "repeat_after_quest" },
-      },
-      time: at(2, 1),
-    },
-    {
-      eventId: "domain_event_2",
-      type: "quest.completed",
-      payload: { questId: "chapter_two" },
-      time: at(2, 3),
-    },
-    {
-      eventId: "domain_event_3",
-      type: "quest.completed",
-      payload: { questId: "chapter_three" },
-      time: at(3, 1),
-    },
-  ];
-  const scenes = [{
-    id: "repeat_scene",
-    autoTriggers: [{
-      id: "repeat_after_quest",
-      repeatable: true,
-      cooldownPeriods: 3,
-      steps: [{ eventType: "quest.completed" }],
-    }],
+
+
+test("rejects domain events timestamped after the saved game clock", () => {
+  const game = createGameForDomainEvents();
+  const snapshot = game.getSnapshot();
+  snapshot.domainEvents = [{
+    eventId: "domain_event_1",
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: { day: 2, periodIndex: 0 },
   }];
-  const manager = createManager(scenes, events);
-  assert.equal(manager.evaluate(events[1]).length, 0);
-  assert.equal(manager.evaluate(events[2]).length, 1);
+  snapshot.nextDomainEventSequence = 2;
+  snapshot.time = { day: 1, periodIndex: 3, minutesConsumed: 0 };
+
+  assert.throws(() => game.validateSnapshot(snapshot), /player game state/);
+});
+
+test("accepts domain events at the exact saved game timestamp", () => {
+  const game = createGameForDomainEvents();
+  const snapshot = game.getSnapshot();
+  snapshot.domainEvents = [{
+    eventId: "domain_event_1",
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: structuredClone(snapshot.time),
+  }];
+  snapshot.nextDomainEventSequence = 2;
+
+  assert.doesNotThrow(() => game.validateSnapshot(snapshot));
 });
 
 
-test("returns a delayed activation duration for automatic scene triggers", () => {
-  const events = [
-    {
-      eventId: "domain_event_1",
-      type: "quest.completed",
-      payload: { questId: "chapter_one" },
-      time: at(4, 2),
-    },
-  ];
-  const manager = createManager([{
-    id: "delayed_scene",
-    autoTriggers: [{
-      id: "three_days_later",
-      delayDays: 3,
-      steps: [{ eventType: "quest.completed", match: { questId: "chapter_one" } }],
-    }],
-  }], events);
+test("accepts a legacy event sequence offset when validating a restored game snapshot", () => {
+  const game = createGameForDomainEvents();
+  const snapshot = game.getSnapshot();
+  snapshot.nextDomainEventSequence = 13;
+  snapshot.domainEvents = [{
+    eventId: "domain_event_12",
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: structuredClone(snapshot.time),
+  }];
 
-  assert.equal(manager.evaluate(events[0])[0]?.delayDays, 3);
+  assert.doesNotThrow(() => game.validateSnapshot(snapshot));
 });
 
-test("rechecks cooldown against the current game time when validating a queued trigger", () => {
-  const events = [
+test("rejects gaps in event IDs after a legacy sequence offset", () => {
+  const game = createGameForDomainEvents();
+  const snapshot = game.getSnapshot();
+  snapshot.nextDomainEventSequence = 15;
+  snapshot.domainEvents = [
     {
-      eventId: "domain_event_1",
+      eventId: "domain_event_12",
       type: "scene.started",
-      payload: {
-        sceneId: "delayed_scene",
-        source: { type: "automatic", triggerId: "after_quest" },
-      },
-      time: at(4, 0),
+      payload: { sceneId: "intro" },
+      time: structuredClone(snapshot.time),
     },
     {
-      eventId: "domain_event_2",
-      type: "quest.completed",
-      payload: { questId: "chapter_two" },
-      time: at(4, 1),
+      eventId: "domain_event_14",
+      type: "scene.completed",
+      payload: { sceneId: "intro" },
+      time: structuredClone(snapshot.time),
     },
   ];
-  const manager = createManager([{
-    id: "delayed_scene",
-    autoTriggers: [{
-      id: "after_quest",
-      repeatable: true,
-      cooldownPeriods: 5,
-      steps: [{ eventType: "quest.completed", match: { questId: "chapter_two" } }],
-    }],
-  }], events);
 
-  assert.equal(manager.evaluate(events[1]).length, 0);
-  assert.equal(manager.evaluate(events[1], { evaluationTime: at(6, 0) }).length, 1);
+  assert.throws(() => game.validateSnapshot(snapshot), /player game state/);
 });
 
-
-test("does not let a scene retrigger itself from its own automatic lifecycle events", () => {
-  const events = [
-    {
-      eventId: "domain_event_1",
-      type: "scene.started",
-      payload: {
-        sceneId: "looping_scene",
-        source: { type: "automatic", triggerId: "on_start" },
-      },
-      time: at(1, 0),
+test("persists domain events before dispatch and isolates saved data from listener mutations", () => {
+  const state = new GameState();
+  const time = { day: 2, periodIndex: 1, minutesConsumed: 15 };
+  let dispatchedEvent;
+  const game = Object.create(Game.prototype);
+  game.state = state;
+  game.time = { getSnapshot: () => structuredClone(time) };
+  game.domainEventDeliveryErrors = [];
+  game.events = {
+    emitSafely(eventName, event, options) {
+      assert.equal(eventName, "game:domain-event");
+      assert.deepEqual(options, { clonePayload: true });
+      dispatchedEvent = event;
+      event.payload.sceneId = "listener-mutated";
+      event.time.day = 99;
+      return [new Error("listener failed")];
     },
-  ];
-  const manager = createManager([{
-    id: "looping_scene",
-    autoTriggers: [{
-      id: "on_start",
-      repeatable: true,
-      steps: [{ eventType: "scene.started", match: { sceneId: "looping_scene" } }],
-    }],
-  }], events);
-
-  assert.equal(manager.evaluate(events[0]).length, 0);
-});
-
-
-test("matches long overlapping sequences without recursive backtracking", () => {
-  const events = [];
-  for (let index = 0; index < 1200; index += 1) {
-    events.push({
-      eventId: `domain_event_${index + 1}`,
-      type: "step.event",
-      payload: { stage: index % 5 },
-      time: at(1 + Math.floor(index / 4), index % 4),
-    });
-  }
-  const steps = Array.from({ length: 7 }, (_, index) => ({
-    eventType: "step.event",
-    match: { stage: index % 5 },
-  }));
-  const manager = createManager([{
-    id: "long_sequence",
-    autoTriggers: [{ id: "many_matches", steps }],
-  }], events);
-
-  const result = manager.evaluate(events.at(-1));
-  assert.equal(result.length, 1);
-  assert.equal(result[0].matchedEventIds.length, steps.length);
-  assert.equal(result[0].matchedEventIds.at(-1), events.at(-1).eventId);
-});
-
-
-test("blocks a non-repeatable trigger after its own first activation", () => {
-  const events = [
-    { eventId: "domain_event_4", type: "quest.completed", payload: { questId: "intro" }, time: at(2, 0) },
-  ];
-  const manager = createManager([{
-    id: "after_intro",
-    autoTriggers: [{ id: "intro_done", steps: [{ eventType: "quest.completed", match: { questId: "intro" } }] }],
-  }], events, {
-    autoSceneTriggerHistory: {
-      "after_intro:intro_done": {
-        activationCount: 1,
-        lastActivatedEventSequence: 3,
-      },
-    },
-  });
-
-  assert.deepEqual(manager.evaluate(events[0]), []);
-});
-
-test("repeatable triggers require a completely new event sequence after activation", () => {
-  const events = [
-    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "a" }, time: at(1, 0) },
-    { eventId: "domain_event_2", type: "location.visited", payload: { locationId: "home" }, time: at(1, 1) },
-    { eventId: "domain_event_3", type: "quest.completed", payload: { questId: "a" }, time: at(1, 2) },
-    { eventId: "domain_event_4", type: "location.visited", payload: { locationId: "home" }, time: at(1, 3) },
-    { eventId: "domain_event_5", type: "quest.completed", payload: { questId: "a" }, time: at(2, 0) },
-    { eventId: "domain_event_6", type: "location.visited", payload: { locationId: "home" }, time: at(2, 1) },
-  ];
-  const manager = createManager([{
-    id: "repeat_scene",
-    autoTriggers: [{
-      id: "quest_then_home",
-      repeatable: true,
-      steps: [
-        { eventType: "quest.completed", match: { questId: "a" } },
-        { eventType: "location.visited", match: { locationId: "home" } },
-      ],
-    }],
-  }], events, {
-    autoSceneTriggerHistory: {
-      "repeat_scene:quest_then_home": {
-        activationCount: 1,
-        lastActivatedEventSequence: 3,
-      },
-    },
-  });
-
-  assert.deepEqual(manager.evaluate(events[3]), []);
-  assert.deepEqual(manager.evaluate(events[5])[0]?.matchedEventIds, [
-    "domain_event_5",
-    "domain_event_6",
-  ]);
-});
-
-test("revalidates queued repeatable triggers against the last activation sequence", () => {
-  const events = [
-    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "a" }, time: at(1, 0) },
-  ];
-  const manager = createManager([{
-    id: "repeat_scene",
-    autoTriggers: [{
-      id: "repeat",
-      repeatable: true,
-      steps: [{ eventType: "quest.completed", match: { questId: "a" } }],
-    }],
-  }], events, {
-    autoSceneTriggerHistory: {
-      "repeat_scene:repeat": {
-        activationCount: 1,
-        lastActivatedEventSequence: 1,
-      },
-    },
-  });
-
-  assert.equal(manager.isCandidateValid({
-    sceneId: "repeat_scene",
-    triggerId: "repeat",
-    matchedEventIds: ["domain_event_1"],
-  }, at(1, 1)), false);
-});
-
-
-test("automatic triggers can be restricted to weekdays and periods", () => {
-  const events = [
-    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "intro" }, time: { ...at(1, 0), weekdayName: "Monday", periodName: "Morning" } },
-  ];
-  const manager = createManager([{
-    id: "evening_scene",
-    autoTriggers: [{
-      id: "evening_only",
-      availability: { days: ["Monday", "Wednesday"], periods: ["Evening"] },
-      steps: [{ eventType: "quest.completed", match: { questId: "intro" } }],
-    }],
-  }], events);
-
-  const candidate = manager.evaluate(events[0])[0];
-  assert.ok(candidate, "the matching event should be queued even outside its launch window");
-  assert.equal(manager.isCandidateAvailableNow(candidate, {
-    weekdayName: "Monday",
-    periodName: "Morning",
-  }), false);
-  assert.equal(manager.isCandidateAvailableNow(candidate, {
-    weekdayName: "Monday",
-    periodName: "Evening",
-  }), true);
-  assert.equal(manager.isCandidateAvailableNow(candidate, {
-    weekdayName: "Tuesday",
-    periodName: "Evening",
-  }), false);
-});
-
-test("wildcard trigger availability dimensions accept every matching calendar value", () => {
-  const manager = createManager([{
-    id: "scheduled_scene",
-    autoTriggers: [{
-      id: "weekend_any_period",
-      availability: { days: ["Saturday", "Sunday"], periods: ["*"] },
-      steps: [{ eventType: "quest.completed" }],
-    }],
-  }], []);
-
-  assert.equal(manager.isCandidateAvailableNow({
-    sceneId: "scheduled_scene",
-    triggerId: "weekend_any_period",
-  }, { weekdayName: "Sunday", periodName: "Night" }), true);
-  assert.equal(manager.isCandidateAvailableNow({
-    sceneId: "scheduled_scene",
-    triggerId: "weekend_any_period",
-  }, { weekdayName: "Monday", periodName: "Night" }), false);
-});
-
-test("queued trigger availability is rechecked when the scene is about to start", () => {
-  const manager = createManager([{
-    id: "scheduled_scene",
-    autoTriggers: [{
-      id: "evening_only",
-      availability: { periods: ["Evening"] },
-      steps: [{ eventType: "quest.completed" }],
-    }],
-  }], []);
-
-  const candidate = { sceneId: "scheduled_scene", triggerId: "evening_only" };
-  assert.equal(manager.isCandidateValid(candidate, {
-    weekdayName: "Friday",
-    periodName: "Day",
-  }), false);
-  assert.equal(manager.isCandidateValid(candidate, {
-    weekdayName: "Friday",
-    periodName: "Evening",
-  }), true);
-});
-
-
-test("returns the configured validity window with a delayed automatic trigger", () => {
-  const events = [
-    {
-      eventId: "domain_event_1",
-      type: "quest.completed",
-      payload: { questId: "chapter_one" },
-      time: at(4, 2),
-    },
-  ];
-  const manager = createManager([{
-    id: "time_limited_scene",
-    autoTriggers: [{
-      id: "delayed_window",
-      delayDays: 2,
-      validForPeriods: 4,
-      steps: [{ eventType: "quest.completed", match: { questId: "chapter_one" } }],
-    }],
-  }], events);
-
-  assert.deepEqual(manager.evaluate(events[0])[0], {
-    sceneId: "time_limited_scene",
-    triggerId: "delayed_window",
-    priority: 0,
-    repeatable: false,
-    delayDays: 2,
-    validForPeriods: 4,
-    matchedEventIds: ["domain_event_1"],
-  });
-});
-
-test("keeps a queued automatic trigger valid through its expiry period", () => {
-  const manager = createManager([{
-    id: "limited_scene",
-    autoTriggers: [{
-      id: "limited",
-      steps: [{ eventType: "quest.completed" }],
-    }],
-  }], []);
-
-  const candidate = {
-    sceneId: "limited_scene",
-    triggerId: "limited",
-    expiresAtPeriod: 11,
   };
 
-  assert.equal(manager.isCandidateValid(candidate, at(3, 3)), true);
-  assert.equal(manager.isCandidateValid(candidate, at(4, 0)), true);
-  assert.equal(manager.isCandidateValid(candidate, at(4, 1)), false);
+  const emitted = game.emitDomainEvent("scene.started", { sceneId: "intro" });
+  const [stored] = state.getDomainEvents();
+
+  assert.equal(stored.eventId, "domain_event_1");
+  assert.equal(stored.payload.sceneId, "intro");
+  assert.equal(stored.time.day, 2);
+  assert.equal(dispatchedEvent.payload.sceneId, "listener-mutated");
+  assert.equal(emitted.eventId, "domain_event_1");
+  assert.deepEqual(game.getDomainEventDeliveryErrors(), [{
+    eventId: "domain_event_1",
+    type: "scene.started",
+    errors: ["listener failed"],
+  }]);
 });
 
-test("rejects an expiring automatic trigger when the current time is unavailable", () => {
+test("rejects unclonable domain event payloads before reserving a sequence", () => {
+  const state = new GameState();
+  const game = Object.create(Game.prototype);
+  game.state = state;
+  game.time = { getSnapshot: () => ({ day: 1, periodIndex: 0 }) };
+  game.domainEventDeliveryErrors = [];
+  game.events = { emitSafely: () => [] };
+
+  assert.throws(() => game.emitDomainEvent("scene.started", { callback: () => {} }));
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
+  assert.deepEqual(state.getDomainEvents(), []);
+});
+
+function createAutomaticQueueGame({ pending, time, scheduleAvailable = true }) {
+  const snapshot = {
+    scene: { active: false },
+    pendingAutoSceneTriggers: structuredClone(pending),
+  };
+  const game = Object.create(Game.prototype);
+  game.processingAutomaticSceneQueue = false;
+  game.time = { getSnapshot: () => structuredClone(time) };
+  game.getSnapshot = () => structuredClone(snapshot);
+  game.state = {
+    updatePendingAutoSceneTriggers(entries) {
+      snapshot.pendingAutoSceneTriggers = structuredClone(entries);
+    },
+  };
+  game.events = { emit: () => {} };
+  game.sceneTriggerManager = {
+    isCandidateAvailableNow: () => scheduleAvailable,
+    isCandidateValid: () => false,
+  };
+  game.launchScene = () => {
+    throw new Error("No scene should launch in this test.");
+  };
+  game.getRemainingQueue = () => structuredClone(snapshot.pendingAutoSceneTriggers);
+  return game;
+}
+
+test("removes expired automatic scene triggers without disturbing unexpired entries", () => {
+  const game = createAutomaticQueueGame({
+    time: { day: 3, periodIndex: 0 },
+    pending: [
+      { key: "expired", sceneId: "old_scene", triggerId: "old", expiresAtPeriod: 7 },
+      { key: "still_valid", sceneId: "later_scene", triggerId: "later", expiresAtPeriod: 9, dueAtPeriod: 10 },
+    ],
+  });
+
+  game.processPendingAutomaticScenes();
+
+  assert.deepEqual(game.getRemainingQueue(), [{
+    key: "still_valid",
+    sceneId: "later_scene",
+    triggerId: "later",
+    expiresAtPeriod: 9,
+    dueAtPeriod: 10,
+  }]);
+  assert.equal(game.processingAutomaticSceneQueue, false);
+});
+
+test("keeps a due automatic trigger queued when its schedule does not match", () => {
+  const pending = [{
+    key: "scheduled",
+    sceneId: "evening_scene",
+    triggerId: "evening_only",
+    dueAtPeriod: 8,
+    expiresAtPeriod: 12,
+  }];
+  const game = createAutomaticQueueGame({
+    time: { day: 3, periodIndex: 0 },
+    pending,
+    scheduleAvailable: false,
+  });
+
+  game.processPendingAutomaticScenes();
+
+  assert.deepEqual(game.getRemainingQueue(), pending);
+  assert.equal(game.processingAutomaticSceneQueue, false);
+});
+
+
+test("ignores expired automatic scene triggers when checking whether a trigger is due", () => {
+  const game = Object.create(Game.prototype);
+  game.time = { getSnapshot: () => ({ day: 3, periodIndex: 1 }) };
+  game.getSnapshot = () => ({
+    pendingAutoSceneTriggers: [
+      { dueAtPeriod: 7, expiresAtPeriod: 8 },
+      { dueAtPeriod: 8, expiresAtPeriod: 9 },
+    ],
+  });
+
+  assert.equal(game.hasDueAutomaticSceneTrigger(), true);
+  game.getSnapshot = () => ({
+    pendingAutoSceneTriggers: [
+      { dueAtPeriod: 7, expiresAtPeriod: 8 },
+    ],
+  });
+  assert.equal(game.hasDueAutomaticSceneTrigger(), false);
+});
+
+test("keeps an automatic scene trigger due through its final valid period", () => {
+  const game = Object.create(Game.prototype);
+  game.time = { getSnapshot: () => ({ day: 3, periodIndex: 0 }) };
+  game.getSnapshot = () => ({
+    pendingAutoSceneTriggers: [
+      { dueAtPeriod: 8, expiresAtPeriod: 8 },
+    ],
+  });
+
+  assert.equal(game.hasDueAutomaticSceneTrigger(), true);
+});
+
+
+test("detects queued triggers whose scene or trigger no longer exists", () => {
   const manager = createManager([{
-    id: "limited_scene",
-    autoTriggers: [{
-      id: "limited",
-      steps: [{ eventType: "quest.completed" }],
-    }],
+    id: "existing_scene",
+    autoTriggers: [{ id: "existing_trigger", steps: [{ eventType: "quest.completed" }] }],
   }], []);
 
-  assert.equal(manager.isCandidateValid({
-    sceneId: "limited_scene",
-    triggerId: "limited",
-    expiresAtPeriod: 11,
-  }, null), false);
+  assert.equal(manager.hasCandidate({
+    sceneId: "existing_scene",
+    triggerId: "existing_trigger",
+  }), true);
+  assert.equal(manager.hasCandidate({
+    sceneId: "missing_scene",
+    triggerId: "existing_trigger",
+  }), false);
+  assert.equal(manager.hasCandidate({
+    sceneId: "existing_scene",
+    triggerId: "removed_trigger",
+  }), false);
 });

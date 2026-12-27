@@ -181,12 +181,18 @@ export class SceneTriggerManager {
     );
   }
 
-  isCandidateAvailableNow(candidate, evaluationTime = this.getGameState()?.time) {
-    if (!isRecord(candidate)) return false;
+  hasCandidate(candidate) {
+    if (!isRecord(candidate) || typeof candidate.sceneId !== "string" ||
+        typeof candidate.triggerId !== "string") return false;
     const scene = this.getScenes().find((entry) => entry.id === candidate.sceneId);
-    const trigger = scene?.autoTriggers?.find((entry) => entry.id === candidate.triggerId);
-    return Boolean(trigger) &&
-      this.isAvailableBySchedule(trigger.availability, evaluationTime);
+    return Boolean(scene?.autoTriggers?.some((entry) => entry.id === candidate.triggerId));
+  }
+
+  isCandidateAvailableNow(candidate, evaluationTime = this.getGameState()?.time) {
+    if (!this.hasCandidate(candidate)) return false;
+    const scene = this.getScenes().find((entry) => entry.id === candidate.sceneId);
+    const trigger = scene.autoTriggers.find((entry) => entry.id === candidate.triggerId);
+    return this.isAvailableBySchedule(trigger.availability, evaluationTime);
   }
 
   isCandidateValid(candidate, evaluationTime = this.getGameState()?.time) {
