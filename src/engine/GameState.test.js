@@ -628,14 +628,14 @@ test("records automatic scene trigger activations and increments their count", (
     sceneId: "scene_after_quest",
     triggerId: "after_quest",
     eventId: "domain_event_2",
-    matchedEventIds: ["domain_event_1"],
+    matchedEventIds: ["domain_event_1", "domain_event_2"],
     time: { day: 2, periodIndex: 1 },
   });
   state.recordAutomaticSceneTriggerActivation({
     sceneId: "scene_after_quest",
     triggerId: "after_quest",
     eventId: "domain_event_4",
-    matchedEventIds: ["domain_event_3"],
+    matchedEventIds: ["domain_event_3", "domain_event_4"],
     time: { day: 2, periodIndex: 2 },
   });
 
@@ -647,6 +647,41 @@ test("records automatic scene trigger activations and increments their count", (
   });
 });
 
+
+test("rejects malformed automatic trigger activation event sequences", () => {
+  const state = new GameState();
+  const base = {
+    sceneId: "follow_up",
+    triggerId: "after_intro",
+    eventId: "domain_event_3",
+    matchedEventIds: ["domain_event_1", "domain_event_3"],
+    time: { day: 1, periodIndex: 1 },
+  };
+  for (const invalid of [
+    { ...base, eventId: "domain_event_9007199254740992" },
+    { ...base, matchedEventIds: ["domain_event_2", "domain_event_1"] },
+    { ...base, matchedEventIds: ["domain_event_1", "domain_event_2"] },
+    { ...base, matchedEventIds: ["domain_event_1", "domain_event_3", "domain_event_3"] },
+    { ...base, time: { day: Number.MAX_SAFE_INTEGER, periodIndex: 3 } },
+  ]) {
+    assert.throws(() => state.recordAutomaticSceneTriggerActivation(invalid));
+  }
+  assert.deepEqual(state.getSnapshot().autoSceneTriggerHistory, {});
+});
+
+test("rejects activation counter overflow instead of corrupting trigger history", () => {
+  const state = new GameState();
+  state.state.autoSceneTriggerHistory["follow_up:after_intro"] = {
+    activationCount: Number.MAX_SAFE_INTEGER,
+  };
+  assert.throws(() => state.recordAutomaticSceneTriggerActivation({
+    sceneId: "follow_up",
+    triggerId: "after_intro",
+    eventId: "domain_event_2",
+    matchedEventIds: ["domain_event_1", "domain_event_2"],
+    time: { day: 1, periodIndex: 1 },
+  }), /activation history is invalid/i);
+});
 
 test("rebuilds automatic trigger activation history when restoring an older save", () => {
   const legacyState = new GameState();

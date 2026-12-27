@@ -290,26 +290,44 @@ export class GameState {
     const eventMatch = typeof eventId === "string"
       ? /^domain_event_([1-9][0-9]*)$/.exec(eventId)
       : null;
+    const eventSequence = eventMatch ? Number(eventMatch[1]) : null;
+    const matchedSequences = Array.isArray(matchedEventIds)
+      ? matchedEventIds.map((id) => {
+        const match = typeof id === "string"
+          ? /^domain_event_([1-9][0-9]*)$/.exec(id)
+          : null;
+        return match ? Number(match[1]) : null;
+      })
+      : null;
+    const absolutePeriod = time && Number.isSafeInteger(time.day) && time.day >= 1 &&
+      Number.isInteger(time.periodIndex) && time.periodIndex >= 0 && time.periodIndex < 4
+      ? (time.day - 1) * 4 + time.periodIndex
+      : null;
     if (
       typeof sceneId !== "string" || !sceneId.trim() ||
       typeof triggerId !== "string" || !triggerId.trim() ||
-      !eventMatch ||
-      !Array.isArray(matchedEventIds) || matchedEventIds.length === 0 ||
-      matchedEventIds.some((id) =>
-        typeof id !== "string" || !/^domain_event_[1-9][0-9]*$/.test(id)
+      !Number.isSafeInteger(eventSequence) || eventSequence < 1 ||
+      !matchedSequences || matchedSequences.length === 0 ||
+      matchedSequences.some((sequence, index) =>
+        !Number.isSafeInteger(sequence) || sequence < 1 ||
+        (index > 0 && sequence <= matchedSequences[index - 1])
       ) ||
-      !time || !Number.isInteger(time.day) || time.day < 1 ||
-      !Number.isInteger(time.periodIndex) || time.periodIndex < 0 || time.periodIndex >= 4
+      matchedSequences.at(-1) !== eventSequence ||
+      absolutePeriod === null || !Number.isSafeInteger(absolutePeriod)
     ) {
       throw new Error("Automatic scene trigger activations require valid event and time data.");
     }
 
     this.state.autoSceneTriggerHistory ??= {};
     const key = sceneId + ":" + triggerId;
-    const previous = this.state.autoSceneTriggerHistory[key];
+    const previousCount = this.state.autoSceneTriggerHistory[key]?.activationCount ?? 0;
+    if (!Number.isSafeInteger(previousCount) || previousCount < 0 ||
+        previousCount === Number.MAX_SAFE_INTEGER) {
+      throw new Error("Automatic scene trigger activation history is invalid.");
+    }
     this.state.autoSceneTriggerHistory[key] = {
-      activationCount: (previous?.activationCount ?? 0) + 1,
-      lastActivatedEventSequence: Number(eventMatch[1]),
+      activationCount: previousCount + 1,
+      lastActivatedEventSequence: eventSequence,
       lastMatchedEventIds: [...matchedEventIds],
       lastActivatedAt: structuredClone(time),
     };
