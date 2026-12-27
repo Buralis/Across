@@ -1202,6 +1202,42 @@ export class Game {
     return this.state.getDomainEvents(filters);
   }
 
+  getPendingAutomaticSceneTriggersView() {
+    const state = this.getSnapshot();
+    const currentPeriod = getAbsoluteGamePeriod(this.time.getSnapshot());
+    const scenes = new Map(
+      (this.content.getCollection("scenes") ?? []).map((scene) => [scene.id, scene]),
+    );
+
+    const formatPeriod = (absolutePeriod) => {
+      if (!Number.isInteger(absolutePeriod) || absolutePeriod < 0) return null;
+      const day = Math.floor(absolutePeriod / TimeManager.PERIODS.length) + 1;
+      const period = TimeManager.PERIODS[absolutePeriod % TimeManager.PERIODS.length];
+      return `Day ${day} · ${period}`;
+    };
+
+    return (state.pendingAutoSceneTriggers ?? []).map((entry) => {
+      const scene = scenes.get(entry.sceneId);
+      const trigger = scene?.autoTriggers?.find((candidate) => candidate.id === entry.triggerId);
+      const dueAtPeriod = Number.isInteger(entry.dueAtPeriod) ? entry.dueAtPeriod : null;
+      const expiresAtPeriod = Number.isInteger(entry.expiresAtPeriod)
+        ? entry.expiresAtPeriod
+        : null;
+      return {
+        sceneTitle: scene?.interaction?.title ?? scene?.title ?? entry.sceneId,
+        triggerLabel: trigger?.name ?? trigger?.title ?? entry.triggerId,
+        triggerId: entry.triggerId,
+        dueLabel: dueAtPeriod === null ? "As soon as possible" : formatPeriod(dueAtPeriod),
+        expiryLabel: expiresAtPeriod === null ? null : formatPeriod(expiresAtPeriod),
+        remainingPeriods: expiresAtPeriod === null || currentPeriod === null
+          ? null
+          : Math.max(0, expiresAtPeriod - currentPeriod),
+        matchedEventCount: Array.isArray(entry.matchedEventIds) ? entry.matchedEventIds.length : 0,
+        isDue: dueAtPeriod === null || (currentPeriod !== null && dueAtPeriod <= currentPeriod),
+      };
+    });
+  }
+
   getSceneHistoryView() {
     const state = this.getSnapshot();
     const scenes = new Map(this.content.getCollection("scenes").map((scene) => [scene.id, scene]));

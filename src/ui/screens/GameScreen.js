@@ -427,7 +427,29 @@ function renderQuestCard(quest) {
   `;
 }
 
-function renderJournal(quests) {
+function renderPendingAutomaticScenes(entries = []) {
+  return `
+    <section class="journal-group" aria-labelledby="pending-scenes-heading">
+      <h3 id="pending-scenes-heading">Upcoming automatic scenes</h3>
+      ${entries.length
+        ? `<div class="journal-quest-list">${entries.map((entry) => `
+            <article class="journal-quest">
+              <div class="journal-quest__header">
+                <span class="journal-quest__category">${entry.isDue ? "Ready for evaluation" : "Delayed"}</span>
+                <span class="journal-quest__status">${escapeHtml(entry.dueLabel)}</span>
+              </div>
+              <h3>${escapeHtml(entry.sceneTitle)}</h3>
+              <p>Trigger: ${escapeHtml(entry.triggerLabel)} <span class="journal-quest__status">(${escapeHtml(entry.triggerId)})</span></p>
+              <small>${entry.matchedEventCount} matching event(s)${entry.expiryLabel ? ` · Expires ${escapeHtml(entry.expiryLabel)}` : ""}</small>
+            </article>
+          `).join("")}</div>`
+        : '<p class="context-panel__empty">No automatic scenes are waiting.</p>'
+      }
+    </section>
+  `;
+}
+
+function renderJournal(quests, pendingAutomaticScenes = []) {
   const journalQuests = (quests ?? []).filter((quest) =>
     ["active", "suspended", "completed", "failed", "abandoned"].includes(quest.status),
   );
@@ -460,16 +482,17 @@ function renderJournal(quests) {
           : '<p class="context-panel__empty">No active or completed quests yet.</p>'
         }
       </section>
+      ${renderPendingAutomaticScenes(pendingAutomaticScenes)}
     </section>
   `;
 }
-function renderMainContent(state, panel, activityView, questView) {
+function renderMainContent(state, panel, activityView, questView, pendingAutomaticScenes) {
   if (panel === "scene") {
     return '<section class="scene-host" aria-label="Current scene"></section>';
   }
 
   if (panel === "inventory") return renderInventory(state);
-  if (panel === "journal") return renderJournal(questView);
+  if (panel === "journal") return renderJournal(questView, pendingAutomaticScenes);
 
   return activityView.selectedActivity
     ? renderSelectedActivity(state, activityView)
@@ -516,7 +539,7 @@ const dateLabel = `${formattedSeason} ${dayOfSeason}, Year ${year}`;
           </div>
         </header>
         <div class="life-game__content" aria-label="Game content">
-          ${renderMainContent(state, panel, activityView, questView)}
+          ${renderMainContent(state, panel, activityView, questView, pendingAutomaticScenes)}
         </div>
       </main>
     </div>
