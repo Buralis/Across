@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { areSceneProgressReferencesValid, isValidSceneHistoryEntry } from "./SceneHistory.js";
+import { areSceneProgressReferencesValid, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
 
 const validEntry = {
   sceneId: "intro",
@@ -90,4 +90,20 @@ test("validates active scene decisions against their original blocks", () => {
   assert.equal(areSceneProgressReferencesValid([{ ...choices[0], choiceId: "missing" }], checks, scenes), false);
   assert.equal(areSceneProgressReferencesValid(choices, [{ ...checks[0], blockId: "question" }], scenes), false);
   assert.equal(areSceneProgressReferencesValid(choices, [{ ...checks[0], sceneId: "missing" }], scenes), false);
+});
+test("shares scene source validation between active sessions and history", () => {
+  const context = {
+    npcsById: new Map([["maya", { id: "maya" }]]),
+    mainActivitiesById: new Map([["work", { id: "work", subActivityIds: ["paperwork"] }]]),
+    subActivitiesById: new Map([["paperwork", { id: "paperwork" }]]),
+    questsById: new Map([["intro_quest", { id: "intro_quest", stages: [{ id: "first" }] }]]),
+  };
+  assert.equal(isValidSceneSource(null, context), true);
+  assert.equal(isValidSceneSource({ type: "npc", npcId: "maya" }, context), true);
+  assert.equal(isValidSceneSource({ type: "npc", npcId: "missing" }, context), false);
+  assert.equal(isValidSceneSource({ type: "activity", mainActivityId: "work", subActivityId: "paperwork" }, context), true);
+  assert.equal(isValidSceneSource({ type: "activity", mainActivityId: "work", subActivityId: "missing" }, context), false);
+  assert.equal(isValidSceneSource({ type: "quest", questId: "intro_quest", stageId: "first" }, context), true);
+  assert.equal(isValidSceneSource({ type: "quest", questId: "intro_quest", stageId: "missing" }, context), false);
+  assert.equal(isValidSceneSource({ type: "unsupported" }, context), false);
 });

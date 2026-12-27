@@ -36,6 +36,30 @@ export function areSceneProgressReferencesValid(choices, checks, scenesById = nu
   return true;
 }
 
+export function isValidSceneSource(source, context = null) {
+  if (source == null) return true;
+  if (!isRecord(source) || !["npc", "activity", "quest"].includes(source.type)) return false;
+
+  if (source.type === "npc") {
+    if (typeof source.npcId !== "string" || !source.npcId.trim()) return false;
+  } else if (source.type === "activity") {
+    if (typeof source.mainActivityId !== "string" || !source.mainActivityId.trim() ||
+      typeof source.subActivityId !== "string" || !source.subActivityId.trim()) return false;
+  } else if (typeof source.questId !== "string" || !source.questId.trim() ||
+    typeof source.stageId !== "string" || !source.stageId.trim()) return false;
+
+  if (!context || context instanceof Map) return true;
+  if (source.type === "npc") return context.npcsById?.has(source.npcId) === true;
+  if (source.type === "activity") {
+    const mainActivity = context.mainActivitiesById?.get(source.mainActivityId);
+    const subActivity = context.subActivitiesById?.get(source.subActivityId);
+    return Boolean(mainActivity && subActivity &&
+      mainActivity.subActivityIds?.includes(subActivity.id));
+  }
+  const quest = context.questsById?.get(source.questId);
+  return Boolean(quest?.stages?.some((stage) => stage.id === source.stageId));
+}
+
 export function isValidSceneHistoryEntry(entry, context = null) {
   const scenesById = context instanceof Map ? context : context?.scenesById ?? null;
   if (!isRecord(entry)) return false;
@@ -60,36 +84,11 @@ export function isValidSceneHistoryEntry(entry, context = null) {
       (entry.endedAt.day === entry.startedAt.day &&
         entry.endedAt.periodIndex < entry.startedAt.periodIndex))) return false;
 
-  if (entry.source !== undefined && entry.source !== null) {
-    const source = entry.source;
-    if (!["npc", "activity", "quest"].includes(source.type)) return false;
-    if (source.type === "npc" &&
-      (typeof source.npcId !== "string" || !source.npcId.trim())) return false;
-    if (source.type === "activity" &&
-      (typeof source.mainActivityId !== "string" || !source.mainActivityId.trim() ||
-        typeof source.subActivityId !== "string" || !source.subActivityId.trim())) return false;
-    if (source.type === "quest" &&
-      (typeof source.questId !== "string" || !source.questId.trim() ||
-        typeof source.stageId !== "string" || !source.stageId.trim())) return false;
-    if (source.type === "npc" && entry.npcId !== undefined && entry.npcId !== source.npcId) return false;
-    if (source.type !== "npc" && entry.npcId != null) return false;
-  } else if (entry.npcId != null) {
-    return false;
-  }
-
-  if (context && !(context instanceof Map) && entry.source != null) {
-    const source = entry.source;
-    if (source.type === "npc" && !context.npcsById?.has(source.npcId)) return false;
-    if (source.type === "activity") {
-      const mainActivity = context.mainActivitiesById?.get(source.mainActivityId);
-      const subActivity = context.subActivitiesById?.get(source.subActivityId);
-      if (!mainActivity || !subActivity || !mainActivity.subActivityIds?.includes(subActivity.id)) return false;
-    }
-    if (source.type === "quest") {
-      const quest = context.questsById?.get(source.questId);
-      if (!quest || !quest.stages?.some((stage) => stage.id === source.stageId)) return false;
-    }
-  }
+  if (!isValidSceneSource(entry.source, context)) return false;
+  if (entry.source?.type === "npc" && entry.npcId !== undefined &&
+    entry.npcId !== entry.source.npcId) return false;
+  if (entry.source?.type !== "npc" && entry.npcId != null) return false;
+  if (entry.source == null && entry.npcId != null) return false;
 
   if (scenesById instanceof Map) {
     const referencedSceneIds = [
