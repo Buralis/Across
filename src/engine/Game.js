@@ -77,6 +77,7 @@ export class Game {
     this.periodTransitionInProgress = false;
     this.passTimeInProgress = false;
     this.scheduledQuestTriggerIds = new Set();
+    this.domainEventDeliveryErrors = [];
     this.effectManager = new EffectManager({
       getGameState: () => this.getSnapshot(),
       applyState: (effectState) => {
@@ -888,15 +889,52 @@ export class Game {
     if (typeof type !== "string" || !type) {
       throw new Error("A domain event type is required.");
     }
+
+    // Clone caller-owned data before reserving an ID so malformed payloads
+    // cannot leave gaps in the persistent event sequence.
+    const eventPayload = structuredClone(payload);
+    const eventTime = structuredClone(this.time.getSnapshot());
     const event = {
       eventId: this.state.nextDomainEventId(),
       type,
-      payload: structuredClone(payload),
-      time: this.time.getSnapshot(),
+      payload: eventPayload,
+      time: eventTime,
     };
     this.state.recordDomainEvent(event);
-    this.events.emit("game:domain-event", event);
+
+    const errors = typeof this.events.emitSafely === "function"
+      ? this.events.emitSafely("game:domain-event", event)
+      : this.emitDomainEventSafelyFallback(event);
+    if (errors.length > 0) {
+      this.domainEventDeliveryErrors.push({
+        eventId: event.eventId,
+        type: event.type,
+        errors: errors.map((error) =>
+          error instanceof Error ? error.message : String(error),
+        ),
+      });
+      if (this.domainEventDeliveryErrors.length > 100) {
+        this.domainEventDeliveryErrors.splice(
+          0,
+          this.domainEventDeliveryErrors.length - 100,
+        );
+      }
+    }
+
     return event;
+  }
+
+  emitDomainEventSafelyFallback(event) {
+    try {
+      this.events.emit("game:domain-event", event);
+      return [];
+    } catch (error) {
+      return [error];
+    }
+  }
+
+  getDomainEventDeliveryErrors() {
+    return structuredClone(this.domainEventDeliveryErrors ?? []);
   }
 
   getDomainEvents(filters = {}) {
