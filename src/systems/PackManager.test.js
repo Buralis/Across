@@ -8,7 +8,7 @@ const validTrigger = {
   repeatable: false,
   steps: [{ eventType: "quest.completed", match: { questId: "intro" } }],
   conditions: [{ path: "money", operator: "gte", value: 0 }],
-  availability: { days: ["Monday"], periods: ["evening"] },
+  availability: { days: ["Monday"], periods: ["Evening"] },
 };
 
 test("accepts a structurally valid automatic trigger", () => {
@@ -41,4 +41,25 @@ test("rejects duplicate IDs, invalid conditions, and empty schedules", () => {
 
 test("accepts scenes without automatic triggers", () => {
   assert.deepEqual(validateAutoSceneTriggers(undefined), { triggers: [], errors: [] });
+});
+
+test("rejects schedule values that cannot match the game clock", () => {
+  const invalidDay = validateAutoSceneTriggers([
+    { ...validTrigger, availability: { days: ["Funday"], periods: ["Evening"] } },
+  ]);
+  const invalidPeriod = validateAutoSceneTriggers([
+    { ...validTrigger, availability: { days: ["Monday"], periods: ["evening"] } },
+  ]);
+  assert.equal(invalidDay.triggers.length, 0);
+  assert.match(invalidDay.errors[0], /availability days/);
+  assert.equal(invalidPeriod.triggers.length, 0);
+  assert.match(invalidPeriod.errors[0], /availability periods/);
+});
+
+test("accepts wildcard schedule values", () => {
+  const result = validateAutoSceneTriggers([
+    { ...validTrigger, availability: { days: ["*"], periods: ["*"] } },
+  ]);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.triggers.length, 1);
 });

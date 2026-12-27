@@ -1,5 +1,6 @@
 
 import { ConditionEvaluator } from "./ConditionEvaluator.js";
+import { TimeManager } from "../engine/TimeManager.js";
 
 const AUTO_TRIGGER_ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 const AUTO_TRIGGER_EVENT_PATTERN = /^[a-z][a-z0-9_.-]*$/;
@@ -79,11 +80,17 @@ export function validateAutoSceneTriggers(value) {
       if (!availability || typeof availability !== "object" || Array.isArray(availability)) {
         triggerErrors.push("has invalid availability settings");
       } else {
-        for (const field of ["days", "periods"]) {
+        for (const [field, allowedValues] of [
+          ["days", TimeManager.WEEKDAYS],
+          ["periods", TimeManager.PERIODS],
+        ]) {
           if (availability[field] !== undefined &&
               (!Array.isArray(availability[field]) || availability[field].length === 0 ||
-               availability[field].some((entry) => typeof entry !== "string" || !entry.trim()))) {
-            triggerErrors.push("has invalid availability " + field);
+               availability[field].some((entry) =>
+                 typeof entry !== "string" ||
+                 (!allowedValues.includes(entry) && entry !== "*")
+               ))) {
+            triggerErrors.push("has invalid availability " + field + " (use supported values or '*')");
           }
         }
       }
