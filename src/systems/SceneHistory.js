@@ -133,7 +133,7 @@ function getLocalDestinationIds(destination, sceneId) {
     : [];
 }
 
-function getPossibleNextBlockIds(scene, block) {
+function getPossibleNextBlockIds(scene, block, blockIndexById = null) {
   if (!scene || !block) return [];
   if (block.type === "choice") {
     return (block.choices ?? []).flatMap((choice) =>
@@ -158,7 +158,8 @@ function getPossibleNextBlockIds(scene, block) {
   if (block.type === "end") return [];
   if (["text", "media", "effect"].includes(block.type)) {
     if (Object.hasOwn(block, "next")) return getLocalDestinationIds(block.next, scene.id);
-    const index = scene.blocks.findIndex((entry) => entry.id === block.id);
+    const index = blockIndexById?.get(block.id) ??
+      scene.blocks.findIndex((entry) => entry.id === block.id);
     const next = scene.blocks[index + 1];
     return next?.id ? [next.id] : [];
   }
@@ -180,12 +181,17 @@ export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = nul
         sceneAnalysisById.set(sceneId, null);
       } else {
         const blocksByKey = new Map();
-        for (const block of scene.blocks ?? []) {
+        const blockIndexById = new Map();
+        for (const [index, block] of (scene.blocks ?? []).entries()) {
           blocksByKey.set(`${block.id}\u0000${block.type}`, block);
+          blockIndexById.set(block.id, index);
         }
         const nextBlockIdsByKey = new Map();
         for (const [key, block] of blocksByKey) {
-          nextBlockIdsByKey.set(key, getPossibleNextBlockIds(scene, block));
+          nextBlockIdsByKey.set(
+            key,
+            getPossibleNextBlockIds(scene, block, blockIndexById),
+          );
         }
         sceneAnalysisById.set(sceneId, { blocksByKey, nextBlockIdsByKey });
       }
