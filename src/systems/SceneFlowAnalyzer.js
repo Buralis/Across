@@ -85,11 +85,11 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
           }
         }
         if (block.alt !== undefined && typeof block.alt !== "string") issue(block, "Media alt text must be a string.");
-        if (block.waitForContinue !== undefined && typeof block.waitForContinue !== "boolean") {
-          issue(block, "Media waitForContinue must be a boolean.");
-        }
         if (block.controls !== undefined && typeof block.controls !== "boolean") issue(block, "Media controls must be a boolean.");
         if (block.autoplay !== undefined && typeof block.autoplay !== "boolean") issue(block, "Media autoplay must be a boolean.");
+      }
+      if (block.waitForContinue !== undefined && typeof block.waitForContinue !== "boolean") {
+        issue(block, "Media waitForContinue must be a boolean.");
       }
     } else if (block.type === "choice") {
       if (!Array.isArray(block.choices) || !block.choices.length) issue(block, "Choice block has no responses.");

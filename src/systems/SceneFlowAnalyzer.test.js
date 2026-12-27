@@ -2,6 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences, analyzeSceneVisitReferences } from "./SceneFlowAnalyzer.js";
 
+test("validates waitForContinue on hide media blocks", () => {
+  const valid = analyzeSceneFlow([
+    { id: "hide", type: "media", action: "hide", waitForContinue: true },
+    { id: "end", type: "end" },
+  ]);
+  assert.equal(valid.contentIssues.some((issue) => /waitForContinue/.test(issue.message)), false);
+
+  const invalid = analyzeSceneFlow([
+    { id: "hide", type: "media", action: "hide", waitForContinue: "yes" },
+    { id: "end", type: "end" },
+  ]);
+  assert.equal(invalid.contentIssues.some((issue) => /waitForContinue/.test(issue.message)), true);
+});
+
 test("follows sequential blocks and explicit branches from the configured start", () => {
   const result = analyzeSceneFlow([
     { id: "start", type: "text" },
