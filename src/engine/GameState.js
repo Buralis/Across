@@ -167,15 +167,16 @@ export class GameState {
       const legacyActivations = new Map();
       for (const event of this.state.domainEvents) {
         const source = event.payload?.source;
+        if (event.type !== "scene.started" || source?.type !== "automatic") {
+          continue;
+        }
         if (
-          event.type !== "scene.started" ||
-          source?.type !== "automatic" ||
           typeof event.payload?.sceneId !== "string" || !event.payload.sceneId.trim() ||
           typeof source.triggerId !== "string" || !source.triggerId.trim() ||
           !Array.isArray(source.eventIds) ||
           source.eventIds.length === 0
         ) {
-          continue;
+          throw new Error("An automatic scene activation event contains invalid trigger metadata.");
         }
         const activationSequence = Number(event.eventId.slice("domain_event_".length));
         let previousSequence = 0;
@@ -198,7 +199,7 @@ export class GameState {
           : null;
         if (!validMatchedEvents || activationPeriod === null ||
             !Number.isSafeInteger(activationPeriod)) {
-          continue;
+          throw new Error("An automatic scene activation event contains invalid matched events or time data.");
         }
 
         const key = event.payload.sceneId + ":" + source.triggerId;

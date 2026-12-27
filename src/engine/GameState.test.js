@@ -801,7 +801,7 @@ test("rebuilds stale automatic trigger activation counters from the event timeli
   );
 });
 
-test("ignores malformed legacy automatic scene activation metadata during migration", () => {
+test("rejects malformed automatic scene activation metadata during migration", () => {
   const legacyState = new GameState();
   const firstId = legacyState.nextDomainEventId();
   legacyState.recordDomainEvent({
@@ -819,7 +819,7 @@ test("ignores malformed legacy automatic scene activation metadata during migrat
       source: {
         type: "automatic",
         triggerId: "after_intro",
-        eventIds: ["domain_event_2"],
+        eventIds: [startId],
       },
     },
     time: { day: 1, periodIndex: 1 },
@@ -828,8 +828,11 @@ test("ignores malformed legacy automatic scene activation metadata during migrat
   delete snapshot.autoSceneTriggerHistory;
 
   const restored = new GameState();
-  assert.doesNotThrow(() => restored.restoreSnapshot(snapshot));
-  assert.deepEqual(restored.getSnapshot().autoSceneTriggerHistory, {});
+  assert.throws(
+    () => restored.restoreSnapshot(snapshot),
+    /invalid matched events or time data/,
+  );
+  assert.equal(restored.getSnapshot().domainEvents.length, 0);
 });
 
 test("rebuilds automatic trigger activation history when restoring an older save", () => {
