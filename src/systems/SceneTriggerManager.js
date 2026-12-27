@@ -169,6 +169,8 @@ export class SceneTriggerManager {
       : history.findIndex((entry) => entry.eventId === event.eventId);
     if (currentIndex < 0) return [];
 
+    // Build the event lookup once per evaluation rather than once per trigger.
+    const eventsById = new Map(history.map((entry) => [entry.eventId, entry]));
     const candidates = [];
     for (const scene of this.getScenes()) {
       for (const trigger of scene.autoTriggers ?? []) {
@@ -211,6 +213,8 @@ export class SceneTriggerManager {
           trigger,
           history,
           event,
+          currentIndex,
+          eventsById,
         );
         if (!matched || !usesFreshEvents(matched, activation)) continue;
         candidates.push({
@@ -331,7 +335,15 @@ export class SceneTriggerManager {
       currentPeriod - previousPeriod < cooldownPeriods;
   }
 
-  matchSequence(trigger, history, currentEvent) {
+  matchSequence(
+    trigger,
+    history,
+    currentEvent,
+    currentIndex = history.findIndex(
+      (entry) => entry.eventId === currentEvent.eventId,
+    ),
+    eventsById = new Map(history.map((entry) => [entry.eventId, entry])),
+  ) {
     const steps = trigger.steps;
     const finalStep = steps.at(-1);
     if (
@@ -341,9 +353,6 @@ export class SceneTriggerManager {
       return null;
     }
 
-    const currentIndex = history.findIndex(
-      (entry) => entry.eventId === currentEvent.eventId,
-    );
     if (currentIndex < 0) return null;
 
     const currentPeriod = absolutePeriod(currentEvent.time);
@@ -363,7 +372,6 @@ export class SceneTriggerManager {
     if (precedingSteps === 0) return [currentEvent.eventId];
 
     const bestChains = Array(precedingSteps).fill(null);
-    const eventsById = new Map(history.map((entry) => [entry.eventId, entry]));
     for (let index = 0; index < currentIndex; index += 1) {
       const candidate = history[index];
       const candidatePeriod = absolutePeriod(candidate.time);
