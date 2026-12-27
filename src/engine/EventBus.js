@@ -39,6 +39,21 @@ export class EventBus {
     }
   }
 
+  emitSafely(eventName, payload = undefined) {
+    const eventListeners = this.listeners.get(eventName);
+    if (!eventListeners) return [];
+
+    const errors = [];
+    for (const listener of [...eventListeners]) {
+      try {
+        listener(payload);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    return errors;
+  }
+
   clear() {
     this.listeners.clear();
   }

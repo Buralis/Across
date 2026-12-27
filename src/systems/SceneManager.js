@@ -738,7 +738,19 @@ export class SceneManager {
       choices: structuredClone(completedSession.choices),
       visitedSceneIds: structuredClone(historyEntry.visitedSceneIds),
     };
-    this.events.emit(completed ? "scene:completed" : "scene:failed", result);
+    let eventErrors = [];
+    try {
+      if (typeof this.events.emitSafely === "function") {
+        eventErrors = this.events.emitSafely(
+          completed ? "scene:completed" : "scene:failed",
+          result,
+        ) ?? [];
+      } else {
+        this.events.emit(completed ? "scene:completed" : "scene:failed", result);
+      }
+    } catch (error) {
+      eventErrors = [error];
+    }
 
     const callback = this.completionCallback;
     this.completionCallback = null;
@@ -754,6 +766,7 @@ export class SceneManager {
     return {
       ...result,
       ...(callbackError ? { callbackError } : {}),
+      ...(eventErrors.length > 0 ? { eventErrors: eventErrors.map((error) => error instanceof Error ? error.message : String(error)) } : {}),
       active: false,
       view: this.getView(),
     };

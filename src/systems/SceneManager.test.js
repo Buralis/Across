@@ -961,3 +961,22 @@ test("turns thrown game-effect errors into a failed scene without leaving it act
   assert.equal(getState().scene.history.length, 1);
   assert.equal(emittedEvents.filter((event) => event.type === "scene:failed").length, 1);
 });
+test("keeps scene completion and callback intact when an event listener throws", () => {
+  const { manager, getState, emittedEvents } = createManager([{
+    id: "listener_failure",
+    blocks: [{ id: "text", type: "text", content: "Hello" }],
+  }]);
+  let callbackCount = 0;
+  manager.events.emitSafely = (type, payload) => {
+    emittedEvents.push({ type, payload });
+    return [new Error("completion listener failed")];
+  };
+  manager.start("listener_failure", { onComplete: () => { callbackCount += 1; } });
+  const result = manager.end("Finished.");
+  assert.equal(result.success, true);
+  assert.equal(result.active, false);
+  assert.deepEqual(result.eventErrors, ["completion listener failed"]);
+  assert.equal(callbackCount, 1);
+  assert.equal(getState().scene.history.length, 1);
+  assert.equal(emittedEvents.filter((event) => event.type === "scene:completed").length, 1);
+});
