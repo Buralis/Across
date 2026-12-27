@@ -610,3 +610,13 @@ test("rejects appending when the stored domain event collection is not an array"
   }), /stored domain event timeline is invalid/i);
   assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
 });
+
+test("rejects domain event timelines with non-JSON array structure", () => {
+  const state = new GameState();
+  state.state.domainEvents.extra = "not part of a JSON array";
+  assert.throws(() => state.getDomainEvents(), /timeline or sequence is invalid/i);
+
+  state.state.domainEvents = [];
+  state.state.domainEvents.length = 1;
+  assert.throws(() => state.getDomainEvents(), /timeline or sequence is invalid/i);
+});

@@ -433,6 +433,7 @@ export class GameState {
     const events = this.state.domainEvents ?? [];
     if (
       !Array.isArray(events) ||
+      !isJsonSafeValue(events) ||
       !Number.isSafeInteger(this.state.nextDomainEventSequence) ||
       this.state.nextDomainEventSequence < 1
     ) {
