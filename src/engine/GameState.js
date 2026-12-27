@@ -239,11 +239,23 @@ export class GameState {
   }
 
   recordDomainEvent(event) {
+    const reservedEventId = `domain_event_${this.state.nextDomainEventSequence - 1}`;
+    const hasCurrentReservation = event?.eventId === reservedEventId;
+    const reject = (message) => {
+      // nextDomainEventId reserves the ID before this method is called. Release
+      // that reservation when its event cannot be committed so the timeline
+      // remains gap-free and the next valid event can reuse the sequence.
+      if (hasCurrentReservation) {
+        this.state.nextDomainEventSequence -= 1;
+      }
+      throw new Error(message);
+    };
+
     if (
       !event ||
       typeof event !== "object" ||
       Array.isArray(event) ||
-      event.eventId !== `domain_event_${this.state.nextDomainEventSequence - 1}` ||
+      !hasCurrentReservation ||
       typeof event.type !== "string" ||
       !event.type.trim() ||
       !event.payload ||
@@ -256,10 +268,13 @@ export class GameState {
       event.time.day < 1 ||
       !Number.isInteger(event.time.periodIndex) ||
       event.time.periodIndex < 0 ||
-      event.time.periodIndex >= 4
+      event.time.periodIndex >= 4 ||
+      (event.time.minutesConsumed !== undefined &&
+        (!Number.isInteger(event.time.minutesConsumed) || event.time.minutesConsumed < 0))
     ) {
-      throw new Error("A valid, newly sequenced domain event is required.");
+      reject("A valid, newly sequenced domain event is required.");
     }
+
     this.state.domainEvents ??= [];
     const previousEvent = this.state.domainEvents.at(-1);
     if (previousEvent) {
@@ -276,12 +291,13 @@ export class GameState {
       for (let index = 0; index < previousTime.length; index += 1) {
         if (nextTime[index] !== previousTime[index]) {
           if (nextTime[index] < previousTime[index]) {
-            throw new Error("Domain events must be recorded in chronological order.");
+            reject("Domain events must be recorded in chronological order.");
           }
           break;
         }
       }
     }
+
     this.state.domainEvents.push(structuredClone(event));
     return event;
   }

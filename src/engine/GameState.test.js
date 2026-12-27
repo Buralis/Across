@@ -183,7 +183,20 @@ test("records domain events only in chronological order", () => {
     time: { day: 2, periodIndex: 1, minutesConsumed: 10 },
   }), /chronological order/i);
   assert.equal(state.getSnapshot().domainEvents.length, 1);
-  assert.equal(state.getSnapshot().nextDomainEventSequence, 3);
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 2);
+
+  const recoveredId = state.nextDomainEventId();
+  assert.equal(recoveredId, "domain_event_2");
+  state.recordDomainEvent({
+    eventId: recoveredId,
+    type: "time.advanced",
+    payload: {},
+    time: { day: 2, periodIndex: 1, minutesConsumed: 20 },
+  });
+  assert.deepEqual(
+    state.getSnapshot().domainEvents.map((event) => event.eventId),
+    ["domain_event_1", "domain_event_2"],
+  );
 });
 
 test("allows multiple domain events at the same in-game timestamp", () => {
@@ -198,4 +211,27 @@ test("allows multiple domain events at the same in-game timestamp", () => {
     });
   }
   assert.equal(state.getSnapshot().domainEvents.length, 3);
+});
+
+
+test("releases a reserved event ID when event validation fails", () => {
+  const state = new GameState();
+  const invalidId = state.nextDomainEventId();
+  assert.throws(() => state.recordDomainEvent({
+    eventId: invalidId,
+    type: "",
+    payload: {},
+    time: { day: 1, periodIndex: 0 },
+  }), /valid, newly sequenced domain event/i);
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
+
+  const validId = state.nextDomainEventId();
+  assert.equal(validId, invalidId);
+  state.recordDomainEvent({
+    eventId: validId,
+    type: "scene.started",
+    payload: {},
+    time: { day: 1, periodIndex: 0 },
+  });
+  assert.equal(state.getSnapshot().domainEvents.length, 1);
 });
