@@ -274,20 +274,23 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
 }
 
 
-export function analyzeSceneJumpTargets(blocks, scenes, currentSceneId = "") {
+export function analyzeSceneJumpTargets(blocks, scenes, currentSceneId = "", currentStartBlockId = "") {
   const sceneById = new Map(
     (Array.isArray(scenes) ? scenes : [])
       .filter((scene) => typeof scene?.id === "string" && scene.id)
       .map((scene) => [scene.id, scene]),
   );
   if (currentSceneId) {
-    sceneById.set(currentSceneId, { id: currentSceneId, blocks });
+    sceneById.set(currentSceneId, { id: currentSceneId, startBlockId: currentStartBlockId, blocks });
   }
 
   const issues = [];
   const validationCache = new Map();
   const flowCache = new Map();
   const graph = new Map();
+  const currentFlow = currentSceneId
+    ? analyzeSceneFlow(blocks, currentStartBlockId, currentSceneId)
+    : null;
 
   const getFlow = (scene) => {
     if (!flowCache.has(scene.id)) {
@@ -344,7 +347,7 @@ export function analyzeSceneJumpTargets(blocks, scenes, currentSceneId = "") {
       });
     }
 
-    if (currentSceneId && Array.isArray(blocks)) {
+    if (currentSceneId && currentFlow?.reachable.has(block.id)) {
       const pending = [targetId];
       const visited = new Set();
       let returnsToSource = false;

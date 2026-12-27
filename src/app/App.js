@@ -1112,7 +1112,7 @@ export class App {
               const currentSceneId = this.root.querySelector('input[name="id"]')?.value.trim() ?? "";
               const flow = analyzeSceneFlow(draftBlocks, startId, currentSceneId);
               const sceneDefinitions = (pack.categories?.scenes ?? []).map((item) => item.definition ?? item);
-              const jumpIssues = analyzeSceneJumpTargets(draftBlocks, sceneDefinitions, currentSceneId);
+              const jumpIssues = analyzeSceneJumpTargets(draftBlocks, sceneDefinitions, currentSceneId, startId);
               const summary = this.root.querySelector("[data-scene-flow-summary]");
               if (summary) {
                 const reachableCount = flow.reachable.size;
