@@ -158,10 +158,12 @@ export class ScenePlayer {
 
     // Listen on the stable application root: this.root is reassigned to the
     // scene host whenever the game shell is rendered again.
-    this.eventRoot.addEventListener("click", (event) => {
+    // Capture at document level so scene actions still work if another
+    // component stops bubbling or the application shell is rebuilt.
+    document.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : null;
       const button = target?.closest('[data-scene-action], [data-scene-choice]');
-      if (!button || !this.eventRoot.contains(button)) return;
+      if (!button || !this.root?.contains(button)) return;
       if (this.actionPending || button.disabled) return;
 
       let action = null;

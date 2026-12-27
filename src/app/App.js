@@ -3021,5 +3021,7 @@ export class App {
     } else if (this.screen === "game") {
       this.renderGameScreen();
     }
+
+    return result;
   }
 }
