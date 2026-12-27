@@ -2369,10 +2369,20 @@ export class Game {
       (trigger) => {
         const isExpired = Number.isInteger(trigger.expiresAtPeriod) &&
           currentPeriod > trigger.expiresAtPeriod;
-        return !isExpired && (
-          !Number.isInteger(trigger.dueAtPeriod) ||
-          trigger.dueAtPeriod <= currentPeriod
-        );
+        if (
+          isExpired ||
+          (Number.isInteger(trigger.dueAtPeriod) &&
+            trigger.dueAtPeriod > currentPeriod)
+        ) {
+          return false;
+        }
+        if (this.sceneTriggerManager?.hasCandidate &&
+            !this.sceneTriggerManager.hasCandidate(trigger)) {
+          return false;
+        }
+        return this.sceneTriggerManager?.isCandidateAvailableNow
+          ? this.sceneTriggerManager.isCandidateAvailableNow(trigger, this.time.getSnapshot())
+          : true;
       },
     );
   }

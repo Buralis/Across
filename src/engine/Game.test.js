@@ -315,6 +315,38 @@ test("ignores expired automatic scene triggers when checking whether a trigger i
   assert.equal(game.hasDueAutomaticSceneTrigger(), false);
 });
 
+test("does not block automatic time passage while a queued trigger is outside its schedule", () => {
+  const game = Object.create(Game.prototype);
+  game.time = { getSnapshot: () => ({ day: 3, periodIndex: 0 }) };
+  game.getSnapshot = () => ({
+    pendingAutoSceneTriggers: [
+      { sceneId: "evening_scene", triggerId: "evening_only", dueAtPeriod: 8, expiresAtPeriod: 12 },
+    ],
+  });
+  game.sceneTriggerManager = {
+    hasCandidate: () => true,
+    isCandidateAvailableNow: () => false,
+  };
+
+  assert.equal(game.hasDueAutomaticSceneTrigger(), false);
+});
+
+test("does not let deleted queued triggers block automatic time passage", () => {
+  const game = Object.create(Game.prototype);
+  game.time = { getSnapshot: () => ({ day: 3, periodIndex: 0 }) };
+  game.getSnapshot = () => ({
+    pendingAutoSceneTriggers: [
+      { sceneId: "removed_scene", triggerId: "removed_trigger", dueAtPeriod: 8 },
+    ],
+  });
+  game.sceneTriggerManager = {
+    hasCandidate: () => false,
+    isCandidateAvailableNow: () => true,
+  };
+
+  assert.equal(game.hasDueAutomaticSceneTrigger(), false);
+});
+
 test("keeps an automatic scene trigger due through its final valid period", () => {
   const game = Object.create(Game.prototype);
   game.time = { getSnapshot: () => ({ day: 3, periodIndex: 0 }) };
