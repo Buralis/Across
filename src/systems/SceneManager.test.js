@@ -998,3 +998,41 @@ test("continues scene navigation when a block-changed listener throws", () => {
   assert.equal(manager.getView().block.id, "second");
   assert.equal(getState().scene.active, true);
 });
+test("starts the work shift scene on its first text block after automatic media", () => {
+  const { manager, getState } = createManager([{
+    id: "scene_work_shift",
+    title: "A Day at the Station",
+    startBlockId: "work_arrival_media",
+    blocks: [
+      { id: "work_arrival_media", type: "media", mediaType: "image", src: "assets/scenes/test/scene_frame.svg", alt: "The city waking up in the early morning", waitForContinue: false },
+      { id: "work_arrival_intro", type: "text", content: "Another shift begins.", speaker: "Narration" },
+      { id: "work_station_intro", type: "text", content: "Inside, the station is already busy.", speaker: "Narration" },
+      { id: "work_shift_choice", type: "choice", choices: [
+        { id: "work_start_paperwork", text: "Start with the paperwork.", destination: { blockId: "work_paperwork" } },
+        { id: "work_check_briefing", text: "Check the latest briefing first.", destination: { blockId: "work_briefing" } },
+      ] },
+      { id: "work_paperwork", type: "text", content: "You settle behind your desk.", speaker: "Narration" },
+      { id: "jump_11", type: "jump", destination: { blockId: "work_shift_end" } },
+      { id: "work_briefing", type: "text", content: "You head over to the briefing board.", speaker: "Narration" },
+      { id: "work_check_briefing_effect", type: "effect", effects: [{ type: "attribute", target: "perception", value: 1 }], effectSource: {} },
+      { id: "jump_11_copy", type: "jump", destination: { blockId: "work_shift_end" } },
+      { id: "work_shift_end", type: "text", content: "You settle into your duties.", speaker: "Narration" },
+      { id: "end_13", type: "end" },
+    ],
+  }]);
+
+  const started = manager.start("scene_work_shift");
+  assert.equal(started.success, true);
+  assert.equal(started.active, true);
+  assert.equal(started.view.block.id, "work_arrival_intro");
+  assert.equal(getState().scene.media.src, "assets/scenes/test/scene_frame.svg");
+
+  manager.continue();
+  manager.continue();
+  assert.equal(manager.getView().block.id, "work_shift_choice");
+  const selected = manager.choose("work_start_paperwork");
+  assert.equal(selected.success, true);
+  assert.equal(manager.getView().block.id, "work_paperwork");
+  manager.continue();
+  assert.equal(manager.getView().block.id, "work_shift_end");
+});

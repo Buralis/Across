@@ -1228,12 +1228,12 @@ export class Game {
       !Array.isArray(snapshot.domainEvents) ||
       snapshot.domainEvents.some((event, index) => {
         const eventIdMatch = isRecord(event) && typeof event.eventId === "string"
-          ? /^domain_event_([1-9]\\d*)$/.exec(event.eventId)
+          ? /^domain_event_([1-9]\d*)$/.exec(event.eventId)
           : null;
         const sequence = eventIdMatch ? Number(eventIdMatch[1]) : NaN;
         const previousEvent = index > 0 ? snapshot.domainEvents[index - 1] : null;
         const previousMatch = isRecord(previousEvent) && typeof previousEvent.eventId === "string"
-          ? /^domain_event_([1-9]\\d*)$/.exec(previousEvent.eventId)
+          ? /^domain_event_([1-9]\d*)$/.exec(previousEvent.eventId)
           : null;
         const previousSequence = previousMatch ? Number(previousMatch[1]) : NaN;
         if (
