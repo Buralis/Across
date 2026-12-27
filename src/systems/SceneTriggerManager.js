@@ -169,8 +169,23 @@ export class SceneTriggerManager {
       : history.findIndex((entry) => entry.eventId === event.eventId);
     if (currentIndex < 0) return [];
 
-    // Build the event lookup once per evaluation rather than once per trigger.
+    // Build event and activation lookups once rather than rescanning history
+    // independently for every configured trigger.
     const eventsById = new Map(history.map((entry) => [entry.eventId, entry]));
+    const latestActivations = new Map();
+    for (let index = history.length - 1; index >= 0; index -= 1) {
+      const entry = history[index];
+      if (
+        entry.type !== "scene.started" ||
+        entry.payload?.source?.type !== "automatic" ||
+        typeof entry.payload?.sceneId !== "string" ||
+        typeof entry.payload?.source?.triggerId !== "string"
+      ) {
+        continue;
+      }
+      const key = entry.payload.sceneId + ":" + entry.payload.source.triggerId;
+      if (!latestActivations.has(key)) latestActivations.set(key, entry);
+    }
     const candidates = [];
     for (const scene of this.getScenes()) {
       for (const trigger of scene.autoTriggers ?? []) {
@@ -190,6 +205,7 @@ export class SceneTriggerManager {
             history,
             { time: evaluationTime },
             trigger.cooldownPeriods,
+            latestActivations.get(scene.id + ":" + trigger.id) ?? null,
           )
         ) {
           continue;
@@ -313,20 +329,29 @@ export class SceneTriggerManager {
       this.conditionEvaluator.evaluateAll(trigger.conditions, state);
   }
 
-  hasRecentActivation(sceneId, triggerId, history, currentEvent, cooldownPeriods) {
+  hasRecentActivation(
+    sceneId,
+    triggerId,
+    history,
+    currentEvent,
+    cooldownPeriods,
+    cachedActivation = undefined,
+  ) {
     const currentPeriod = absolutePeriod(currentEvent.time);
     if (currentPeriod === null) return true;
-    let previousActivation = null;
-    for (let index = history.length - 1; index >= 0; index -= 1) {
-      const entry = history[index];
-      if (
-        entry.type === "scene.started" &&
-        entry.payload?.sceneId === sceneId &&
-        entry.payload?.source?.type === "automatic" &&
-        entry.payload?.source?.triggerId === triggerId
-      ) {
-        previousActivation = entry;
-        break;
+    let previousActivation = cachedActivation;
+    if (previousActivation === undefined) {
+      for (let index = history.length - 1; index >= 0; index -= 1) {
+        const entry = history[index];
+        if (
+          entry.type === "scene.started" &&
+          entry.payload?.sceneId === sceneId &&
+          entry.payload?.source?.type === "automatic" &&
+          entry.payload?.source?.triggerId === triggerId
+        ) {
+          previousActivation = entry;
+          break;
+        }
       }
     }
     if (!previousActivation) return false;
