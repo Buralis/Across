@@ -307,21 +307,27 @@ test("uses runtime scene-variable validation for effect block definitions", () =
   assert.match(result.contentIssues[1].message, /Scene variable effects need/);
 });
 
-test("reports missing or invalid cross-scene jump targets", async () => {
+test("validates the full target scene before allowing a cross-scene jump", async () => {
   const { analyzeSceneJumpTargets } = await import("./SceneFlowAnalyzer.js");
   const issues = analyzeSceneJumpTargets([
     { id: "missing", type: "jump", destination: { sceneId: "unknown_scene" } },
     { id: "empty", type: "jump", destination: { sceneId: "empty_scene" } },
     { id: "bad_entry", type: "jump", destination: { sceneId: "bad_entry_scene" } },
+    { id: "bad_content", type: "jump", destination: { sceneId: "bad_content_scene" } },
+    { id: "bad_cycle", type: "jump", destination: { sceneId: "cycle_scene" } },
     { id: "valid", type: "jump", destination: { sceneId: "valid_scene" } },
   ], [
     { id: "empty_scene", blocks: [] },
-    { id: "bad_entry_scene", startBlockId: "missing", blocks: [{ id: "entry", type: "text" }] },
-    { id: "valid_scene", startBlockId: "entry", blocks: [{ id: "entry", type: "text" }] },
+    { id: "bad_entry_scene", startBlockId: "missing", blocks: [{ id: "entry", type: "text", content: "Entry" }] },
+    { id: "bad_content_scene", blocks: [{ id: "entry", type: "text", content: " " }] },
+    { id: "cycle_scene", blocks: [{ id: "loop", type: "jump", destination: { blockId: "loop" } }] },
+    { id: "valid_scene", startBlockId: "entry", blocks: [{ id: "entry", type: "text", content: "Ready" }] },
   ]);
 
-  assert.equal(issues.length, 3);
+  assert.equal(issues.length, 5);
   assert.match(issues[0].message, /unknown scene/);
   assert.match(issues[1].message, /has no blocks/);
-  assert.match(issues[2].message, /invalid entry block/);
+  assert.match(issues[2].message, /invalid configured start block/);
+  assert.match(issues[3].message, /must contain some text/);
+  assert.match(issues[4].message, /automatic navigation cycle/i);
 });

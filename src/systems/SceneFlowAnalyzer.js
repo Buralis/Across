@@ -281,6 +281,7 @@ export function analyzeSceneJumpTargets(blocks, scenes) {
       .map((scene) => [scene.id, scene]),
   );
   const issues = [];
+  const validationCache = new Map();
 
   for (const block of Array.isArray(blocks) ? blocks : []) {
     if (block?.type !== "jump" || !block.destination?.sceneId) continue;
@@ -296,21 +297,25 @@ export function analyzeSceneJumpTargets(blocks, scenes) {
       continue;
     }
 
-    if (!Array.isArray(target.blocks) || target.blocks.length === 0) {
-      issues.push({
-        blockId: block.id ?? "",
-        targetSceneId: targetId,
-        message: 'Jump target scene "' + targetId + '" has no blocks.',
-      });
-      continue;
+    if (!validationCache.has(targetId)) {
+      if (!Array.isArray(target.blocks) || target.blocks.length === 0) {
+        validationCache.set(targetId, ['Scene "' + targetId + '" has no blocks.']);
+      } else {
+        const flow = analyzeSceneFlow(target.blocks, target.startBlockId ?? "", targetId);
+        validationCache.set(targetId, [
+          ...flow.contentIssues.map((entry) => entry.message),
+          ...flow.invalidDestinations.map((entry) => entry.reason),
+          ...flow.automaticCycles.map((entry) => entry.message),
+          ...flow.startBlockIssues.map((entry) => entry.message),
+        ]);
+      }
     }
 
-    const entryId = target.startBlockId ?? target.blocks[0]?.id;
-    if (typeof entryId !== "string" || !target.blocks.some((entry) => entry?.id === entryId)) {
+    for (const message of validationCache.get(targetId)) {
       issues.push({
         blockId: block.id ?? "",
         targetSceneId: targetId,
-        message: 'Jump target scene "' + targetId + '" has an invalid entry block.',
+        message: 'Jump target scene "' + targetId + '" is invalid: ' + message,
       });
     }
   }
