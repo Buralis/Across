@@ -260,17 +260,29 @@ export function createSceneSourceContext({
 
 export function isValidSceneSource(source, context = null) {
   if (source == null) return true;
-  if (!isRecord(source) || !["npc", "activity", "quest"].includes(source.type)) return false;
+  if (!isRecord(source) ||
+    !["npc", "activity", "quest", "automatic"].includes(source.type)) return false;
 
   if (source.type === "npc") {
     if (typeof source.npcId !== "string" || !source.npcId.trim()) return false;
   } else if (source.type === "activity") {
     if (typeof source.mainActivityId !== "string" || !source.mainActivityId.trim() ||
       typeof source.subActivityId !== "string" || !source.subActivityId.trim()) return false;
-  } else if (typeof source.questId !== "string" || !source.questId.trim() ||
-    typeof source.stageId !== "string" || !source.stageId.trim()) return false;
+  } else if (source.type === "quest") {
+    if (typeof source.questId !== "string" || !source.questId.trim() ||
+      typeof source.stageId !== "string" || !source.stageId.trim()) return false;
+  } else if (
+    typeof source.triggerId !== "string" || !source.triggerId.trim() ||
+    !Array.isArray(source.eventIds) || source.eventIds.length === 0 ||
+    source.eventIds.some((eventId) =>
+      typeof eventId !== "string" || !eventId.trim()
+    ) ||
+    new Set(source.eventIds).size !== source.eventIds.length
+  ) {
+    return false;
+  }
 
-  if (!context || context instanceof Map) return true;
+  if (!context || context instanceof Map || source.type === "automatic") return true;
   if (source.type === "npc") return context.npcsById?.has(source.npcId) === true;
   if (source.type === "activity") {
     const mainActivity = context.mainActivitiesById?.get(source.mainActivityId);
