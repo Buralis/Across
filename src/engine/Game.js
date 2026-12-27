@@ -26,6 +26,25 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+export function isValidPendingAutomaticSceneTrigger(entry) {
+  return isRecord(entry) &&
+    typeof entry.key === "string" &&
+    Boolean(entry.key.trim()) &&
+    typeof entry.sceneId === "string" &&
+    typeof entry.triggerId === "string" &&
+    Number.isInteger(entry.priority) &&
+    entry.priority >= 0 &&
+    (entry.dueAtPeriod === undefined ||
+      (Number.isSafeInteger(entry.dueAtPeriod) && entry.dueAtPeriod >= 0)) &&
+    (entry.expiresAtPeriod === undefined ||
+      (Number.isSafeInteger(entry.expiresAtPeriod) &&
+        entry.expiresAtPeriod >= 0 &&
+        (entry.dueAtPeriod === undefined || entry.expiresAtPeriod >= entry.dueAtPeriod))) &&
+    Array.isArray(entry.matchedEventIds) &&
+    entry.matchedEventIds.length > 0 &&
+    entry.matchedEventIds.every((id) => typeof id === "string" && Boolean(id.trim()));
+}
+
 function compareGameTimeMarkers(left, right) {
   const leftValues = [left.day, left.periodIndex, left.minutesConsumed ?? 0];
   const rightValues = [right.day, right.periodIndex, right.minutesConsumed ?? 0];
@@ -1526,22 +1545,8 @@ export class Game {
       throw new Error("Save data does not contain a player game state.");
     }
     if (!Array.isArray(snapshot.pendingAutoSceneTriggers ?? []) ||
-        (snapshot.pendingAutoSceneTriggers ?? []).some((entry) =>
-          !isRecord(entry) ||
-          typeof entry.key !== "string" ||
-          !entry.key.trim() ||
-          typeof entry.sceneId !== "string" ||
-          typeof entry.triggerId !== "string" ||
-          !Number.isInteger(entry.priority) ||
-          entry.priority < 0 ||
-          (entry.dueAtPeriod !== undefined &&
-            (!Number.isSafeInteger(entry.dueAtPeriod) || entry.dueAtPeriod < 0)) ||
-          (entry.expiresAtPeriod !== undefined &&
-            (!Number.isSafeInteger(entry.expiresAtPeriod) || entry.expiresAtPeriod < 0 ||
-              (entry.dueAtPeriod !== undefined && entry.expiresAtPeriod < entry.dueAtPeriod))) ||
-          !Array.isArray(entry.matchedEventIds) ||
-          entry.matchedEventIds.length === 0 ||
-          entry.matchedEventIds.some((id) => typeof id !== "string" || !id.trim())
+        (snapshot.pendingAutoSceneTriggers ?? []).some(
+          (entry) => !isValidPendingAutomaticSceneTrigger(entry),
         )) {
       throw new Error("Save data contains invalid pending automatic scenes.");
     }

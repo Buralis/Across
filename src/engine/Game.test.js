@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game } from "./Game.js";
+import { Game, isValidPendingAutomaticSceneTrigger } from "./Game.js";
 import { GameState } from "./GameState.js";
 
 function createTerminationGame() {
@@ -241,21 +241,34 @@ function createAutomaticQueueGame({ pending, time, scheduleAvailable = true, can
   return game;
 }
 
-test("rejects malformed timing data in queued automatic scene triggers", () => {
-  const game = Object.create(Game.prototype);
-  const validatePending = (entry) => {
-    const invalid =
-      (entry.dueAtPeriod !== undefined &&
-        (!Number.isSafeInteger(entry.dueAtPeriod) || entry.dueAtPeriod < 0)) ||
-      (entry.expiresAtPeriod !== undefined &&
-        (!Number.isSafeInteger(entry.expiresAtPeriod) || entry.expiresAtPeriod < 0 ||
-          (entry.dueAtPeriod !== undefined && entry.expiresAtPeriod < entry.dueAtPeriod)));
-    return invalid;
+test("validates timing data in queued automatic scene triggers", () => {
+  const validEntry = {
+    key: "scene:trigger",
+    sceneId: "scene",
+    triggerId: "trigger",
+    priority: 0,
+    matchedEventIds: ["domain_event_1"],
+    dueAtPeriod: 8,
+    expiresAtPeriod: 12,
   };
 
-  assert.equal(validatePending({ dueAtPeriod: 8, expiresAtPeriod: 12 }), false);
-  assert.equal(validatePending({ dueAtPeriod: "8" }), true);
-  assert.equal(validatePending({ dueAtPeriod: 8, expiresAtPeriod: 7 }), true);
+  assert.equal(isValidPendingAutomaticSceneTrigger(validEntry), true);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    dueAtPeriod: "8",
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    dueAtPeriod: -1,
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    expiresAtPeriod: 7,
+  }), false);
+  assert.equal(isValidPendingAutomaticSceneTrigger({
+    ...validEntry,
+    expiresAtPeriod: Number.MAX_SAFE_INTEGER + 1,
+  }), false);
 });
 
 test("removes expired automatic scene triggers without disturbing unexpired entries", () => {
