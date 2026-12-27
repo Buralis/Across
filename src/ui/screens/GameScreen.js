@@ -547,6 +547,7 @@ export function renderGameScreen(
   questView = [],
   influences = [],
   portrait = null,
+  sceneHistory = [],
 ) {
   const panel = activePanel === "home" ? "activities" : activePanel;
 const { year, season, dayOfSeason } = state.time.date;

@@ -892,8 +892,9 @@ export class Game {
     const state = this.getSnapshot();
     const scenes = new Map(this.content.getCollection("scenes").map((scene) => [scene.id, scene]));
     const npcs = new Map(this.content.getCollection("npcs").map((npc) => [npc.id, `${npc.firstName} ${npc.lastName}`]));
-    const mainActivities = new Map(this.content.getCollection("mainActivities").map((activity) => [activity.id, activity]));
-    const subActivities = new Map(this.content.getCollection("subActivities").map((activity) => [activity.id, activity]));
+    const activities = this.content.getCollection("activities");
+    const mainActivities = new Map(activities.filter((activity) => activity.type !== "sub").map((activity) => [activity.id, activity]));
+    const subActivities = new Map(activities.filter((activity) => activity.type === "sub").map((activity) => [activity.id, activity]));
     const quests = new Map(this.content.getCollection("quests").map((quest) => [quest.id, quest]));
 
     return [...(state.scene.history ?? [])].reverse().map((entry, index) => {
