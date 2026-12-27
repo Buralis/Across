@@ -633,22 +633,22 @@ test("records automatic scene trigger activations and increments their count", (
   state.recordAutomaticSceneTriggerActivation({
     sceneId: "scene_after_quest",
     triggerId: "after_quest",
-    eventId: "domain_event_1",
-    matchedEventIds: ["domain_event_0"],
+    eventId: "domain_event_2",
+    matchedEventIds: ["domain_event_1"],
     time: { day: 2, periodIndex: 1 },
   });
   state.recordAutomaticSceneTriggerActivation({
     sceneId: "scene_after_quest",
     triggerId: "after_quest",
-    eventId: "domain_event_2",
-    matchedEventIds: ["domain_event_1"],
+    eventId: "domain_event_4",
+    matchedEventIds: ["domain_event_3"],
     time: { day: 2, periodIndex: 2 },
   });
 
   assert.deepEqual(state.getSnapshot().autoSceneTriggerHistory["scene_after_quest:after_quest"], {
     activationCount: 2,
-    lastActivatedEventSequence: 2,
-    lastMatchedEventIds: ["domain_event_1"],
+    lastActivatedEventSequence: 4,
+    lastMatchedEventIds: ["domain_event_3"],
     lastActivatedAt: { day: 2, periodIndex: 2 },
   });
 });
