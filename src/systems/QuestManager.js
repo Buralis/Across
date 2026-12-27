@@ -366,20 +366,23 @@ export class QuestManager {
         throw new Error(result.message);
       }
     }
-    for (const trigger of stage.triggers ?? []) {
-      this.queueTrigger(questId, stageId, trigger);
+    for (const [triggerIndex, trigger] of (stage.triggers ?? []).entries()) {
+      this.queueTrigger(questId, stageId, trigger, triggerIndex);
     }
   }
 
-  queueTrigger(questId, stageId, trigger) {
+  queueTrigger(questId, stageId, trigger, triggerIndex) {
     const progress = structuredClone(this.getProgress());
-    const triggerId = `${questId}:${stageId}:${progress.pendingTriggers.length}`;
     const pending = {
-      id: triggerId,
+      ...structuredClone(trigger),
+      id: `${questId}:${stageId}:trigger_${triggerIndex}`,
       questId,
       stageId,
-      ...structuredClone(trigger),
+      triggerIndex,
     };
+    if (progress.pendingTriggers.some((entry) => entry.id === pending.id)) {
+      return;
+    }
     progress.pendingTriggers.push(pending);
     this.commit(progress);
     this.events.emit("quest:trigger-requested", structuredClone(pending));
@@ -1006,12 +1009,18 @@ export class QuestManager {
       const stage = definition?.stages.find(
         (entry) => entry.id === trigger?.stageId,
       );
-      const configured = stage?.triggers?.some(
-        (entry) =>
-          entry.type === trigger.type &&
-          entry.type === "scene" &&
-          entry.sceneId === trigger.sceneId,
-      );
+      const configured = Number.isInteger(trigger?.triggerIndex)
+        ? trigger.triggerIndex >= 0 &&
+          stage?.triggers?.[trigger.triggerIndex]?.type === trigger.type &&
+          trigger.type === "scene" &&
+          stage.triggers[trigger.triggerIndex].sceneId === trigger.sceneId &&
+          trigger.id === `${trigger.questId}:${trigger.stageId}:trigger_${trigger.triggerIndex}`
+        : stage?.triggers?.some(
+          (entry) =>
+            entry.type === trigger.type &&
+            entry.type === "scene" &&
+            entry.sceneId === trigger.sceneId,
+        );
       if (
         !isRecord(trigger) ||
         typeof trigger.id !== "string" ||

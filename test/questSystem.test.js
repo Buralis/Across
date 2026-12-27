@@ -560,6 +560,85 @@ test("deadlines fail quests once, while suspended paused deadlines resume with r
   );
 });
 
+test("pending quest triggers are scheduled only once and resume in order", async () => {
+  const game = await createStartedGame();
+  const triggerQuest = {
+    id: "quest_duplicate_trigger_schedule_test",
+    title: "Two Quiet Moments",
+    description: "Two triggers must run sequentially.",
+    category: "miscellaneous",
+    priority: 9,
+    startingConditions: [],
+    allowAbandon: false,
+    objectives: [
+      {
+        id: "finish_scene",
+        title: "Finish the scenes",
+        description: "Complete both scenes.",
+        stageId: "scene",
+        eventType: "scene.completed",
+        match: { sceneId: "scene_text_only" },
+        requiredCount: 2,
+      },
+    ],
+    stages: [
+      {
+        id: "scene",
+        title: "Two scenes",
+        objectiveIds: ["finish_scene"],
+        triggers: [
+          { type: "scene", sceneId: "scene_text_only" },
+          { type: "scene", sceneId: "scene_text_only" },
+        ],
+      },
+    ],
+    completionConditions: [],
+    failureConditions: [],
+    rewards: [],
+    consequences: [],
+  };
+  game.content.registerCollection("quests", [
+    ...game.content.getCollection("quests"),
+    triggerQuest,
+  ]);
+
+  const executions = [];
+  const execute = game.executeQuestTrigger.bind(game);
+  game.executeQuestTrigger = (trigger) => {
+    executions.push(trigger.id);
+    return execute(trigger);
+  };
+
+  assert.equal(game.startQuest(triggerQuest.id).success, true);
+  const queued = game.getSnapshot().questProgress.pendingTriggers;
+  assert.deepEqual(
+    queued.map((trigger) => trigger.id),
+    [
+      `${triggerQuest.id}:scene:trigger_0`,
+      `${triggerQuest.id}:scene:trigger_1`,
+    ],
+  );
+
+  game.questManager.resumePendingTriggers();
+  game.questManager.resumePendingTriggers();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(executions, [queued[0].id]);
+  assert.equal(game.getSnapshot().scene.active, true);
+  assert.deepEqual(
+    game.getSnapshot().questProgress.pendingTriggers.map((trigger) => trigger.id),
+    [queued[1].id],
+  );
+
+  game.continueScene();
+  game.continueScene();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(executions, [queued[0].id, queued[1].id]);
+  assert.equal(game.getSnapshot().scene.active, true);
+  assert.equal(game.getSnapshot().questProgress.pendingTriggers.length, 0);
+});
+
 test("quest stages can trigger scenes and abandonment is persisted", async () => {
   const game = await createStartedGame();
   const triggerQuest = {

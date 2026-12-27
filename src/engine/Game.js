@@ -76,6 +76,7 @@ export class Game {
     this.random = random;
     this.periodTransitionInProgress = false;
     this.passTimeInProgress = false;
+    this.scheduledQuestTriggerIds = new Set();
     this.effectManager = new EffectManager({
       getGameState: () => this.getSnapshot(),
       applyState: (effectState) => {
@@ -180,9 +181,6 @@ export class Game {
           });
         });
     });
-    this.events.subscribe("quest:trigger-requested", (trigger) =>
-      this.scheduleQuestTrigger(trigger),
-    );
   }
 
   async initialize() {
@@ -922,7 +920,15 @@ export class Game {
   }
 
   scheduleQuestTrigger(trigger) {
-    queueMicrotask(() => this.executeQuestTrigger(trigger));
+    if (this.scheduledQuestTriggerIds.has(trigger.id)) return;
+    this.scheduledQuestTriggerIds.add(trigger.id);
+    queueMicrotask(() => {
+      try {
+        this.executeQuestTrigger(trigger);
+      } finally {
+        this.scheduledQuestTriggerIds.delete(trigger.id);
+      }
+    });
   }
 
   executeQuestTrigger(trigger) {
