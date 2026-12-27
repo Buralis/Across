@@ -1484,6 +1484,26 @@ export class Game {
     )) {
       throw new Error("Save data contains invalid scene-visit history.");
     }
+
+    const autoSceneTriggerHistory = snapshot.autoSceneTriggerHistory ?? {};
+    if (!isRecord(autoSceneTriggerHistory) ||
+        Object.entries(autoSceneTriggerHistory).some(([key, activation]) =>
+          !key.trim() || !isRecord(activation) ||
+          !Number.isInteger(activation.activationCount) || activation.activationCount < 1 ||
+          !Number.isSafeInteger(activation.lastActivatedEventSequence) ||
+          activation.lastActivatedEventSequence < 1 ||
+          !Array.isArray(activation.lastMatchedEventIds) ||
+          activation.lastMatchedEventIds.length === 0 ||
+          activation.lastMatchedEventIds.some((id) =>
+            typeof id !== "string" || !/^domain_event_[1-9][0-9]*$/.test(id)
+          ) ||
+          !isRecord(activation.lastActivatedAt) ||
+          !Number.isInteger(activation.lastActivatedAt.day) || activation.lastActivatedAt.day < 1 ||
+          !Number.isInteger(activation.lastActivatedAt.periodIndex) ||
+          activation.lastActivatedAt.periodIndex < 0 || activation.lastActivatedAt.periodIndex >= 4
+        )) {
+      throw new Error("Save data contains invalid automatic scene trigger history.");
+    }
     const sceneChoices = snapshot.sceneChoices ?? {};
     if (!isRecord(sceneChoices) || Object.entries(sceneChoices).some(([sceneId, decisions]) =>
       !sceneId.trim() || !isRecord(decisions) || Object.entries(decisions).some(([blockId, choiceId]) =>

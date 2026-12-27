@@ -258,7 +258,7 @@ export class GameState {
     time,
   }) {
     const eventMatch = typeof eventId === "string"
-      ? /^domain_event_([1-9]\\d*)$/.exec(eventId)
+      ? /^domain_event_([1-9][0-9]*)$/.exec(eventId)
       : null;
     if (
       typeof sceneId !== "string" || !sceneId.trim() ||
@@ -266,7 +266,7 @@ export class GameState {
       !eventMatch ||
       !Array.isArray(matchedEventIds) || matchedEventIds.length === 0 ||
       matchedEventIds.some((id) =>
-        typeof id !== "string" || !/^domain_event_[1-9]\\d*$/.test(id)
+        typeof id !== "string" || !/^domain_event_[1-9][0-9]*$/.test(id)
       ) ||
       !time || !Number.isInteger(time.day) || time.day < 1 ||
       !Number.isInteger(time.periodIndex) || time.periodIndex < 0 || time.periodIndex >= 4

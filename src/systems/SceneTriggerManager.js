@@ -24,7 +24,7 @@ function matchesPayload(payload, filters) {
 
 function eventSequence(eventId) {
   const match = typeof eventId === "string"
-    ? /^domain_event_([1-9]\\d*)$/.exec(eventId)
+    ? /^domain_event_([1-9][0-9]*)$/.exec(eventId)
     : null;
   return match ? Number(match[1]) : null;
 }

@@ -620,3 +620,35 @@ test("rejects domain event timelines with non-JSON array structure", () => {
   state.state.domainEvents.length = 1;
   assert.throws(() => state.getDomainEvents(), /timeline or sequence is invalid/i);
 });
+
+
+test("records automatic scene trigger activations and increments their count", () => {
+  const state = new GameState();
+  state.recordDomainEvent({
+    eventId: "domain_event_1",
+    type: "scene.started",
+    payload: {},
+    time: { day: 2, periodIndex: 1 },
+  });
+  state.recordAutomaticSceneTriggerActivation({
+    sceneId: "scene_after_quest",
+    triggerId: "after_quest",
+    eventId: "domain_event_1",
+    matchedEventIds: ["domain_event_0"],
+    time: { day: 2, periodIndex: 1 },
+  });
+  state.recordAutomaticSceneTriggerActivation({
+    sceneId: "scene_after_quest",
+    triggerId: "after_quest",
+    eventId: "domain_event_2",
+    matchedEventIds: ["domain_event_1"],
+    time: { day: 2, periodIndex: 2 },
+  });
+
+  assert.deepEqual(state.getSnapshot().autoSceneTriggerHistory["scene_after_quest:after_quest"], {
+    activationCount: 2,
+    lastActivatedEventSequence: 2,
+    lastMatchedEventIds: ["domain_event_1"],
+    lastActivatedAt: { day: 2, periodIndex: 2 },
+  });
+});
