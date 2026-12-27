@@ -2380,8 +2380,12 @@ export class Game {
             !this.sceneTriggerManager.hasCandidate(trigger)) {
           return false;
         }
+        const currentTime = this.time.getSnapshot();
+        if (this.sceneTriggerManager?.isCandidateValid) {
+          return this.sceneTriggerManager.isCandidateValid(trigger, currentTime);
+        }
         return this.sceneTriggerManager?.isCandidateAvailableNow
-          ? this.sceneTriggerManager.isCandidateAvailableNow(trigger, this.time.getSnapshot())
+          ? this.sceneTriggerManager.isCandidateAvailableNow(trigger, currentTime)
           : true;
       },
     );

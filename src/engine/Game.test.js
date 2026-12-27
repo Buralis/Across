@@ -347,6 +347,23 @@ test("does not let deleted queued triggers block automatic time passage", () => 
   assert.equal(game.hasDueAutomaticSceneTrigger(), false);
 });
 
+test("does not block automatic time passage when a queued trigger's live conditions fail", () => {
+  const game = Object.create(Game.prototype);
+  game.time = { getSnapshot: () => ({ day: 3, periodIndex: 0 }) };
+  game.getSnapshot = () => ({
+    pendingAutoSceneTriggers: [
+      { sceneId: "conditional_scene", triggerId: "no_longer_eligible", dueAtPeriod: 8 },
+    ],
+  });
+  game.sceneTriggerManager = {
+    hasCandidate: () => true,
+    isCandidateValid: () => false,
+    isCandidateAvailableNow: () => true,
+  };
+
+  assert.equal(game.hasDueAutomaticSceneTrigger(), false);
+});
+
 test("keeps an automatic scene trigger due through its final valid period", () => {
   const game = Object.create(Game.prototype);
   game.time = { getSnapshot: () => ({ day: 3, periodIndex: 0 }) };
