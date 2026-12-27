@@ -77,7 +77,7 @@ function withSceneChoiceConditionOptions(pack) {
     editorOptions: {
       ...editorOptions,
       conditionCategories: [
-        ...(editorOptions.conditionCategories ?? []).filter((category) => category.id !== "sceneChoices"),
+        ...(editorOptions.conditionCategories ?? []).filter((category) => !["sceneChoices", "sceneVisits"].includes(category.id)),
         { id: "sceneChoices", label: "Past scene choices", properties },
         { id: "sceneVisits", label: "Past scene visits", properties: visitProperties },
       ],
