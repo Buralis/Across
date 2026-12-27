@@ -126,36 +126,43 @@ export class SceneTriggerManager {
       return null;
     }
 
-    const matchedIds = [];
-    let cursor = 0;
-    for (const step of steps) {
+    // Work backwards from the current event. This prefers the most recent
+    // valid occurrence of each step instead of getting stuck on an old one.
+    const matchedEvents = [currentEvent];
+    let cursor = history.findIndex(
+      (entry) => entry.eventId === currentEvent.eventId,
+    ) - 1;
+
+    for (let stepIndex = steps.length - 2; stepIndex >= 0; stepIndex -= 1) {
+      const step = steps[stepIndex];
       let found = null;
-      for (; cursor < history.length; cursor += 1) {
+      for (; cursor >= 0; cursor -= 1) {
         const candidate = history[cursor];
         if (
           candidate.type === step.eventType &&
           matchesPayload(candidate.payload, step.match)
         ) {
           found = candidate;
-          cursor += 1;
+          cursor -= 1;
           break;
         }
       }
       if (!found) return null;
-      matchedIds.push(found.eventId);
+      matchedEvents.unshift(found);
     }
 
-    if (matchedIds.at(-1) !== currentEvent.eventId) return null;
     if (Number.isInteger(trigger.withinPeriods)) {
-      const first = history.find(
-        (entry) => entry.eventId === matchedIds[0],
-      );
-      const start = absolutePeriod(first?.time);
+      const start = absolutePeriod(matchedEvents[0]?.time);
       const end = absolutePeriod(currentEvent.time);
-      if (start === null || end === null || end - start > trigger.withinPeriods) {
+      if (
+        start === null ||
+        end === null ||
+        end < start ||
+        end - start > trigger.withinPeriods
+      ) {
         return null;
       }
     }
-    return matchedIds;
-  }
-}
+
+    return matchedEvents.map((entry) => entry.eventId);
+  }}

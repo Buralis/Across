@@ -77,3 +77,27 @@ test("does not rediscover a sequence unless its last step is the current event",
   assert.equal(manager.evaluate(events[1]).length, 1);
   assert.equal(manager.evaluate(events[2]).length, 0);
 });
+
+test("uses the most recent matching sequence that fits the time window", () => {
+  const events = [
+    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "a" }, time: at(1, 0) },
+    { eventId: "domain_event_2", type: "quest.completed", payload: { questId: "a" }, time: at(2, 2) },
+    { eventId: "domain_event_3", type: "quest.completed", payload: { questId: "b" }, time: at(2, 3) },
+  ];
+  const manager = createManager([{
+    id: "recent_sequence",
+    autoTriggers: [{
+      id: "within_window",
+      withinPeriods: 2,
+      steps: [
+        { eventType: "quest.completed", match: { questId: "a" } },
+        { eventType: "quest.completed", match: { questId: "b" } },
+      ],
+    }],
+  }], events);
+
+  assert.deepEqual(manager.evaluate(events[2])[0]?.matchedEventIds, [
+    "domain_event_2",
+    "domain_event_3",
+  ]);
+});
