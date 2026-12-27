@@ -18,9 +18,32 @@ function isValidSceneBlockVisit(visit, scenesById = null) {
 }
 
 function isValidMarker(marker) {
-  return isRecord(marker) &&
-    Number.isInteger(marker.day) && marker.day >= 1 &&
-    Number.isInteger(marker.periodIndex) && marker.periodIndex >= 0 && marker.periodIndex < 4;
+  if (!isRecord(marker) ||
+    !Number.isInteger(marker.day) || marker.day < 1 ||
+    !Number.isInteger(marker.periodIndex) || marker.periodIndex < 0 || marker.periodIndex >= 4) {
+    return false;
+  }
+  if (marker.minutesConsumed !== undefined &&
+    (!Number.isInteger(marker.minutesConsumed) || marker.minutesConsumed < 0)) return false;
+  if (marker.weekdayIndex !== undefined &&
+    (!Number.isInteger(marker.weekdayIndex) || marker.weekdayIndex < 0 || marker.weekdayIndex >= 7)) return false;
+  if (marker.date !== undefined) {
+    const date = marker.date;
+    const seasons = ["spring", "summer", "autumn", "winter"];
+    if (!isRecord(date) ||
+      !Number.isInteger(date.year) || date.year < 1 ||
+      !seasons.includes(date.season) ||
+      !Number.isInteger(date.dayOfSeason) || date.dayOfSeason < 1 || date.dayOfSeason > 28) return false;
+    const calendarDay = (date.year - 1) * 112 + seasons.indexOf(date.season) * 28 + date.dayOfSeason;
+    if (calendarDay !== marker.day) return false;
+  }
+  return true;
+}
+
+function compareMarkers(left, right) {
+  return left.day - right.day ||
+    left.periodIndex - right.periodIndex ||
+    (left.minutesConsumed ?? 0) - (right.minutesConsumed ?? 0);
 }
 
 function isValidSceneChoice(choice) {
@@ -151,9 +174,7 @@ export function isValidSceneHistoryEntry(entry, context = null) {
   if (entry.startedAt !== undefined && !isValidMarker(entry.startedAt)) return false;
   if (entry.endedAt !== undefined && !isValidMarker(entry.endedAt)) return false;
   if (entry.startedAt && entry.endedAt &&
-    (entry.endedAt.day < entry.startedAt.day ||
-      (entry.endedAt.day === entry.startedAt.day &&
-        entry.endedAt.periodIndex < entry.startedAt.periodIndex))) return false;
+    compareMarkers(entry.endedAt, entry.startedAt) < 0) return false;
 
   if (!isValidSceneSource(entry.source, context)) return false;
   if (entry.source?.type === "npc" && entry.npcId !== undefined &&

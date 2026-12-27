@@ -685,10 +685,7 @@ export class SceneManager {
       checks: structuredClone(session.checks ?? []),
       variables: structuredClone(session.variables),
       startedAt: structuredClone(session.startedAt ?? time),
-      endedAt: {
-        day: time.day,
-        periodIndex: time.periodIndex,
-      },
+      endedAt: structuredClone(time),
     };
     const completedSession = {
       ...session,

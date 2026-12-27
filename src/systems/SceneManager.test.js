@@ -833,3 +833,33 @@ test("does not count scenes from cancelled or failed sessions", () => {
   manager.start("broken");
   assert.deepEqual(getState().sceneVisits, {});
 });
+
+
+test("stores complete calendar timestamps at scene completion", () => {
+  const { manager, getState, setGameState } = createManager([{
+    id: "dated_scene",
+    blocks: [{ id: "start", type: "text", content: "Hello" }],
+  }]);
+  manager.start("dated_scene");
+  const startedAt = getState().scene.startedAt;
+  setGameState({
+    ...getState(),
+    time: {
+      day: 113,
+      periodIndex: 1,
+      periodName: "Day",
+      periodDurationMinutes: 180,
+      minutesConsumed: 35,
+      minutesRemaining: 145,
+      date: { year: 2, season: "spring", dayOfSeason: 1 },
+      weekdayIndex: 0,
+      weekdayName: "Monday",
+    },
+  });
+  manager.end();
+  const entry = getState().scene.history.at(-1);
+  assert.deepEqual(entry.startedAt, startedAt);
+  assert.deepEqual(entry.endedAt.date, { year: 2, season: "spring", dayOfSeason: 1 });
+  assert.equal(entry.endedAt.minutesConsumed, 35);
+  assert.equal(entry.endedAt.weekdayName, "Monday");
+});

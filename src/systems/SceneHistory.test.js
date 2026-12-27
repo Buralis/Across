@@ -148,3 +148,33 @@ test("requires the root and current scene to be present in active visit tracking
 test("keeps legacy scene progress without visit tracking compatible", () => {
   assert.equal(areSceneVisitsConsistent({ sceneId: "intro", choices: [{ sceneId: "older_scene", blockId: "choice", choiceId: "yes" }] }), true);
 });
+
+test("validates full calendar markers while keeping legacy compact markers compatible", () => {
+  const dated = {
+    ...validEntry,
+    startedAt: {
+      day: 112, periodIndex: 3, minutesConsumed: 20,
+      date: { year: 1, season: "winter", dayOfSeason: 28 },
+      weekdayIndex: 6,
+    },
+    endedAt: {
+      day: 113, periodIndex: 0, minutesConsumed: 0,
+      date: { year: 2, season: "spring", dayOfSeason: 1 },
+      weekdayIndex: 0,
+    },
+  };
+  assert.equal(isValidSceneHistoryEntry(dated), true);
+  assert.equal(isValidSceneHistoryEntry(validEntry), true);
+  assert.equal(isValidSceneHistoryEntry({
+    ...dated,
+    endedAt: { ...dated.endedAt, date: { year: 2, season: "summer", dayOfSeason: 1 } },
+  }), false);
+  assert.equal(isValidSceneHistoryEntry({
+    ...dated,
+    endedAt: { ...dated.endedAt, minutesConsumed: -1 },
+  }), false);
+  assert.equal(isValidSceneHistoryEntry({
+    ...dated,
+    endedAt: { ...dated.startedAt, minutesConsumed: 10 },
+  }), false);
+});
