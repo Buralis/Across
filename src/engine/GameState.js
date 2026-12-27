@@ -7,7 +7,7 @@ function isJsonSafeValue(value, ancestors = new Set()) {
   if (Array.isArray(value)) {
     if (prototype !== Array.prototype || Reflect.ownKeys(value).some((key) =>
       typeof key === "symbol" || (key !== "length" &&
-        (!/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length)))) return false;
+        (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length)))) return false;
     ancestors.add(value);
     const valid = value.length === Object.keys(value).length &&
       value.every((entry) => isJsonSafeValue(entry, ancestors));
@@ -398,7 +398,7 @@ export class GameState {
       const event = events[index];
       const match =
         event && typeof event.eventId === "string"
-          ? /^domain_event_([1-9]\\d*)$/.exec(event.eventId)
+          ? /^domain_event_([1-9]\d*)$/.exec(event.eventId)
           : null;
       const sequence = match ? Number(match[1]) : NaN;
       if (
