@@ -1534,8 +1534,11 @@ export class Game {
           typeof entry.triggerId !== "string" ||
           !Number.isInteger(entry.priority) ||
           entry.priority < 0 ||
+          (entry.dueAtPeriod !== undefined &&
+            (!Number.isSafeInteger(entry.dueAtPeriod) || entry.dueAtPeriod < 0)) ||
           (entry.expiresAtPeriod !== undefined &&
-            (!Number.isSafeInteger(entry.expiresAtPeriod) || entry.expiresAtPeriod < 0)) ||
+            (!Number.isSafeInteger(entry.expiresAtPeriod) || entry.expiresAtPeriod < 0 ||
+              (entry.dueAtPeriod !== undefined && entry.expiresAtPeriod < entry.dueAtPeriod))) ||
           !Array.isArray(entry.matchedEventIds) ||
           entry.matchedEventIds.length === 0 ||
           entry.matchedEventIds.some((id) => typeof id !== "string" || !id.trim())

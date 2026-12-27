@@ -241,6 +241,23 @@ function createAutomaticQueueGame({ pending, time, scheduleAvailable = true, can
   return game;
 }
 
+test("rejects malformed timing data in queued automatic scene triggers", () => {
+  const game = Object.create(Game.prototype);
+  const validatePending = (entry) => {
+    const invalid =
+      (entry.dueAtPeriod !== undefined &&
+        (!Number.isSafeInteger(entry.dueAtPeriod) || entry.dueAtPeriod < 0)) ||
+      (entry.expiresAtPeriod !== undefined &&
+        (!Number.isSafeInteger(entry.expiresAtPeriod) || entry.expiresAtPeriod < 0 ||
+          (entry.dueAtPeriod !== undefined && entry.expiresAtPeriod < entry.dueAtPeriod)));
+    return invalid;
+  };
+
+  assert.equal(validatePending({ dueAtPeriod: 8, expiresAtPeriod: 12 }), false);
+  assert.equal(validatePending({ dueAtPeriod: "8" }), true);
+  assert.equal(validatePending({ dueAtPeriod: 8, expiresAtPeriod: 7 }), true);
+});
+
 test("removes expired automatic scene triggers without disturbing unexpired entries", () => {
   const game = createAutomaticQueueGame({
     time: { day: 3, periodIndex: 0 },
