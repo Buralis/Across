@@ -17,6 +17,23 @@ test("accepts a structurally valid automatic trigger", () => {
   assert.deepEqual(result.triggers, [validTrigger]);
 });
 
+test("rejects unsafe integer values in automatic trigger timing fields", () => {
+  for (const field of ["withinPeriods", "delayDays", "validForPeriods", "cooldownPeriods"]) {
+    const result = validateAutoSceneTriggers([{
+      ...validTrigger,
+      [field]: Number.MAX_SAFE_INTEGER + 1,
+    }]);
+    assert.equal(result.triggers.length, 0, field);
+    assert.match(result.errors[0], new RegExp(field));
+  }
+  const priority = validateAutoSceneTriggers([{
+    ...validTrigger,
+    priority: Number.MAX_SAFE_INTEGER + 1,
+  }]);
+  assert.equal(priority.triggers.length, 0);
+  assert.match(priority.errors[0], /priority/);
+});
+
 test("rejects malformed trigger fields without discarding valid siblings", () => {
   const result = validateAutoSceneTriggers([
     validTrigger,

@@ -1070,6 +1070,16 @@ export class Game {
         const dueAtPeriod = matchedPeriod === null
           ? null
           : matchedPeriod + (candidate.delayDays ?? 0) * TimeManager.PERIODS.length;
+        const expiresAtPeriod = dueAtPeriod !== null &&
+          Number.isInteger(candidate.validForPeriods)
+          ? dueAtPeriod + candidate.validForPeriods
+          : null;
+        if (
+          (dueAtPeriod !== null && !Number.isSafeInteger(dueAtPeriod)) ||
+          (expiresAtPeriod !== null && !Number.isSafeInteger(expiresAtPeriod))
+        ) {
+          continue;
+        }
         if (existingIndex >= 0) {
           // Keep the first matched sequence and its original due date. Later
           // matching events must not keep postponing or replacing a queued run.
@@ -1080,9 +1090,7 @@ export class Game {
           key,
           queuedAt: event.eventId,
           ...(dueAtPeriod !== null ? { dueAtPeriod } : {}),
-          ...(dueAtPeriod !== null && Number.isInteger(candidate.validForPeriods)
-            ? { expiresAtPeriod: dueAtPeriod + candidate.validForPeriods }
-            : {}),
+          ...(expiresAtPeriod !== null ? { expiresAtPeriod } : {}),
         });
         changed = true;
       }

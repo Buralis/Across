@@ -37,14 +37,14 @@ export function validateAutoSceneTriggers(value) {
     } else {
       seenIds.add(trigger.id);
     }
-    if (trigger.priority !== undefined && (!Number.isInteger(trigger.priority) || trigger.priority < 0)) {
+    if (trigger.priority !== undefined && (!Number.isSafeInteger(trigger.priority) || trigger.priority < 0)) {
       triggerErrors.push("has an invalid priority");
     }
     if (trigger.repeatable !== undefined && typeof trigger.repeatable !== "boolean") {
       triggerErrors.push("has an invalid repeatable setting");
     }
     for (const field of positiveIntegerFields) {
-      if (trigger[field] !== undefined && (!Number.isInteger(trigger[field]) || trigger[field] < 1)) {
+      if (trigger[field] !== undefined && (!Number.isSafeInteger(trigger[field]) || trigger[field] < 1)) {
         triggerErrors.push("has an invalid " + field);
       }
     }
