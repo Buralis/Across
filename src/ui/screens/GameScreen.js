@@ -356,7 +356,12 @@ function renderActivityCards(state, activityView) {
       </div>
 
       <div class="main-activity-grid">
-        ${activityView.mainActivities.map((option) => {
+        ${[...activityView.mainActivities]
+          .sort((left, right) =>
+            Number(left.activity.type === "pass_time") -
+            Number(right.activity.type === "pass_time"),
+          )
+          .map((option) => {
           const isPassTime = option.activity.type === "pass_time";
 
           return renderVisualCard({
