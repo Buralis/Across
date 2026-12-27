@@ -391,3 +391,29 @@ test("normalizes legacy snapshots without a domain event timeline", () => {
   assert.deepEqual(state.getSnapshot().domainEvents, []);
   assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
 });
+
+
+test("refuses to reserve invalid or exhausted domain event sequences", () => {
+  const state = new GameState();
+  state.state.nextDomainEventSequence = Number.MAX_SAFE_INTEGER;
+  assert.throws(() => state.nextDomainEventId(), /invalid or exhausted/i);
+  assert.equal(state.getSnapshot().nextDomainEventSequence, Number.MAX_SAFE_INTEGER);
+
+  state.state.nextDomainEventSequence = 0;
+  assert.throws(() => state.nextDomainEventId(), /invalid or exhausted/i);
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 0);
+});
+
+test("rejects non-JSON metadata outside the domain event payload", () => {
+  const state = new GameState();
+  const eventId = state.nextDomainEventId();
+  assert.throws(() => state.recordDomainEvent({
+    eventId,
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: { day: 1, periodIndex: 0 },
+    metadata: new Date(),
+  }), /JSON-serializable/i);
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
+  assert.deepEqual(state.getSnapshot().domainEvents, []);
+});

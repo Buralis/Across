@@ -274,6 +274,11 @@ export class GameState {
   }
 
   nextDomainEventId() {
+    if (!Number.isSafeInteger(this.state.nextDomainEventSequence) ||
+        this.state.nextDomainEventSequence < 1 ||
+        this.state.nextDomainEventSequence >= Number.MAX_SAFE_INTEGER) {
+      throw new Error("The next domain event sequence is invalid or exhausted.");
+    }
     const eventId = `domain_event_${this.state.nextDomainEventSequence}`;
     this.state.nextDomainEventSequence += 1;
     return eventId;
@@ -322,7 +327,7 @@ export class GameState {
       // The timeline is part of JSON-based save files. Require actual JSON
       // values instead of accepting JSON.stringify's silent data conversions
       // (for example undefined, non-finite numbers, Date, Map, or Set).
-      if (!isJsonSafeValue(storedEvent.payload)) {
+      if (!isJsonSafeValue(storedEvent)) {
         reject("Domain events must contain JSON-serializable data.");
       }
       JSON.stringify(storedEvent);
