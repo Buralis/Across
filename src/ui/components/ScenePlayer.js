@@ -146,6 +146,7 @@ export class ScenePlayer {
   }) {
     if (!root) throw new Error("ScenePlayer requires a root element.");
     this.root = root;
+    this.eventRoot = root;
     this.mediaElement = null;
     this.mediaKey = null;
     this.actionPending = false;
@@ -154,12 +155,12 @@ export class ScenePlayer {
     this.onResolveCheck = onResolveCheck;
     this.onEnd = onEnd;
     this.onSaveLoad = onSaveLoad;
-    this.eventRoot = root;
+
+    // Listen on the stable application root: this.root is reassigned to the
+    // scene host whenever the game shell is rendered again.
     this.eventRoot.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : null;
-      const button = target?.closest(
-        '[data-scene-action], [data-scene-choice]',
-      );
+      const button = target?.closest('[data-scene-action], [data-scene-choice]');
       if (!button || !this.eventRoot.contains(button)) return;
       if (this.actionPending || button.disabled) return;
 
@@ -173,11 +174,74 @@ export class ScenePlayer {
       } else if (button.matches('[data-scene-action="save-load"]')) {
         action = this.onSaveLoad;
       } else if (button.matches("[data-scene-choice]")) {
-        action = () => this.onChoose(button.dataset.sceneChoice);
+        action = () => this.onChoose?.(button.dataset.sceneChoice);
       }
 
       if (typeof action !== "function") return;
       event.preventDefault();
       this.setActionPending(true);
+      const releasePendingAction = () => this.setActionPending(false);
+      try {
+        const result = action();
+        if (result && typeof result.then === "function") {
+          result.then(releasePendingAction, releasePendingAction);
+        } else {
+          releasePendingAction();
+        }
+      } catch (error) {
+        releasePendingAction();
+        throw error;
+      }
+    });
+  }
+
+  setActionPending(pending) {
+    this.actionPending = pending;
+    this.root.querySelectorAll("button").forEach((button) => {
+      if (pending) {
+        if (!button.disabled) {
+          button.dataset.scenePendingDisabled = "true";
+          button.disabled = true;
+        }
+      } else if (button.dataset.scenePendingDisabled === "true") {
+        button.disabled = false;
+        delete button.dataset.scenePendingDisabled;
+      }
+    });
+  }
+
+  render(view, notice = null) {
+    if (!view?.active || !view.scene || !view.block) {
+      throw new Error("ScenePlayer requires an active scene view.");
     }
+
+    ensureSceneLayout(this.root);
+
+    // Keep the media host independent from the dialogue markup so changing
+    // text or choices never detaches an existing image/video element.
+    const mediaHost = this.root.querySelector("[data-scene-media-host]");
+    const nextMediaKey = view.media ? JSON.stringify(view.media) : null;
+    if (nextMediaKey !== this.mediaKey || (nextMediaKey !== null && (!this.mediaElement?.isConnected || this.mediaElement.parentElement !== mediaHost))) {
+      mediaHost.innerHTML = renderSceneMedia(view.media);
+      this.mediaKey = nextMediaKey;
+      this.mediaElement = mediaHost.querySelector("video, img");
+    }
+
+    this.root.querySelector("[data-scene-identity-host]").innerHTML =
+      renderSceneIdentity(view.npc);
+
+    const block = view.block;
+    this.root.querySelector(".scene-stage").innerHTML = renderSceneBlock(view);
+
+    const feedback = this.root.querySelector("[data-scene-feedback-host]");
+    feedback.innerHTML = `
+      ${view.lastCheckResult ? `<p class="scene-check-feedback" role="status">${escapeHtml(formatCheckFeedback(view.lastCheckResult))}</p>` : ""}
+      ${notice ? `<p class="scene-notice" role="status">${escapeHtml(notice)}</p>` : ""}
+    `;
+
+    this.root.querySelector(".scene-screen__footer").innerHTML =
+      renderSceneFooter(block);
+
+    if (this.actionPending) this.setActionPending(true);
+  }
 }
