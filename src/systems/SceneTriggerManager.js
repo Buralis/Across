@@ -36,8 +36,11 @@ function getActivationRecord(state, sceneId, triggerId) {
 }
 
 function usesFreshEvents(matchedEventIds, activation) {
-  const lastActivationSequence = activation?.lastActivatedEventSequence;
-  if (!Number.isSafeInteger(lastActivationSequence)) return true;
+  if (activation === null || activation === undefined) return true;
+  const lastActivationSequence = activation.lastActivatedEventSequence;
+  if (!Number.isSafeInteger(lastActivationSequence) || lastActivationSequence < 1) {
+    return false;
+  }
   return matchedEventIds.every((eventId) => {
     const sequence = eventSequence(eventId);
     return sequence !== null && sequence > lastActivationSequence;

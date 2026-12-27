@@ -277,3 +277,41 @@ test("rejects queued sequences when persisted event history contains duplicate I
     day: 1, periodIndex: 0, weekdayName: "Monday", periodName: "Morning",
   }), false);
 });
+
+
+test("does not treat malformed activation history as permission to reuse events", () => {
+  const current = event("domain_event_5", "quest.completed", { questId: "intro" });
+  const scene = {
+    id: "follow_up",
+    autoTriggers: [{
+      id: "after_sequence",
+      repeatable: true,
+      steps: [{ eventType: "quest.completed", match: { questId: "intro" } }],
+    }],
+  };
+
+  for (const activation of [
+    { activationCount: 1 },
+    { activationCount: 1, lastActivatedEventSequence: 0 },
+    { activationCount: 1, lastActivatedEventSequence: Number.MAX_SAFE_INTEGER + 1 },
+  ]) {
+    const { manager } = createManager([scene], [current], {
+      autoSceneTriggerHistory: { "follow_up:after_sequence": activation },
+    });
+    assert.deepEqual(manager.evaluate(current), []);
+  }
+});
+
+test("allows a repeatable trigger with no previous activation record", () => {
+  const current = event("domain_event_5", "quest.completed", { questId: "intro" });
+  const { manager } = createManager([{
+    id: "follow_up",
+    autoTriggers: [{
+      id: "after_sequence",
+      repeatable: true,
+      steps: [{ eventType: "quest.completed", match: { questId: "intro" } }],
+    }],
+  }], [current]);
+
+  assert.equal(manager.evaluate(current).length, 1);
+});
