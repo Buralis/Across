@@ -1,3 +1,30 @@
+function isJsonSafeValue(value, ancestors = new Set()) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value) && !Object.is(value, -0);
+  if (typeof value !== "object" || ancestors.has(value)) return false;
+
+  const prototype = Object.getPrototypeOf(value);
+  if (Array.isArray(value)) {
+    if (prototype !== Array.prototype || Reflect.ownKeys(value).some((key) =>
+      typeof key === "symbol" || (key !== "length" &&
+        (!/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length)))) return false;
+    ancestors.add(value);
+    const valid = value.length === Object.keys(value).length &&
+      value.every((entry) => isJsonSafeValue(entry, ancestors));
+    ancestors.delete(value);
+    return valid;
+  }
+  if (prototype !== Object.prototype && prototype !== null) return false;
+  ancestors.add(value);
+  const valid = Reflect.ownKeys(value).every((key) => {
+    if (typeof key !== "string") return false;
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return Boolean(descriptor?.enumerable && "value" in descriptor &&
+      isJsonSafeValue(descriptor.value, ancestors));
+  });
+  ancestors.delete(value);
+  return valid;
+}
 export class GameState {
   constructor() {
     this.state = {
@@ -278,9 +305,12 @@ export class GameState {
     let storedEvent;
     try {
       storedEvent = structuredClone(event);
-      // The timeline is part of JSON-based save files. structuredClone alone
-      // accepts values such as BigInt and circular references that cannot be
-      // persisted by JSON.stringify.
+      // The timeline is part of JSON-based save files. Require actual JSON
+      // values instead of accepting JSON.stringify's silent data conversions
+      // (for example undefined, non-finite numbers, Date, Map, or Set).
+      if (!isJsonSafeValue(storedEvent.payload)) {
+        reject("Domain events must contain JSON-serializable data.");
+      }
       JSON.stringify(storedEvent);
     } catch {
       reject("Domain events must contain JSON-serializable data.");
@@ -362,38 +392,51 @@ export class GameState {
       throw new Error("The stored domain event timeline is invalid.");
     }
 
-    return events
-      .filter((event) => {
-        const match =
-          event && typeof event.eventId === "string"
-            ? /^domain_event_([1-9]\\d*)$/.exec(event.eventId)
-            : null;
-        const sequence = match ? Number(match[1]) : NaN;
-        if (
-          !Number.isSafeInteger(sequence) ||
-          typeof event.type !== "string" ||
-          !event.time ||
-          !Number.isInteger(event.time.day) ||
-          event.time.day < 1 ||
-          !Number.isInteger(event.time.periodIndex) ||
-          event.time.periodIndex < 0 ||
-          event.time.periodIndex >= 4 ||
-          (event.time.minutesConsumed !== undefined &&
-            (!Number.isInteger(event.time.minutesConsumed) ||
-              event.time.minutesConsumed < 0))
-        ) {
-          throw new Error("The stored domain event timeline contains an invalid event.");
-        }
-
-        return (
-          sequence > afterSequence &&
-          sequence <= throughSequence &&
-          (type === null || event.type === type) &&
-          (!fromTime || compareTime(event.time, fromTime) >= 0) &&
-          (!toTime || compareTime(event.time, toTime) <= 0)
-        );
-      })
-      .map((event) => structuredClone(event));
+    const matches = [];
+    let previousTime = null;
+    for (let index = 0; index < events.length; index += 1) {
+      const event = events[index];
+      const match =
+        event && typeof event.eventId === "string"
+          ? /^domain_event_([1-9]\\d*)$/.exec(event.eventId)
+          : null;
+      const sequence = match ? Number(match[1]) : NaN;
+      if (
+        !Number.isSafeInteger(sequence) ||
+        sequence !== index + 1 ||
+        typeof event.type !== "string" ||
+        !event.type.trim() ||
+        !event.payload ||
+        typeof event.payload !== "object" ||
+        Array.isArray(event.payload) ||
+        !isJsonSafeValue(event.payload) ||
+        !event.time ||
+        typeof event.time !== "object" ||
+        Array.isArray(event.time) ||
+        !Number.isInteger(event.time.day) ||
+        event.time.day < 1 ||
+        !Number.isInteger(event.time.periodIndex) ||
+        event.time.periodIndex < 0 ||
+        event.time.periodIndex >= 4 ||
+        (event.time.minutesConsumed !== undefined &&
+          (!Number.isInteger(event.time.minutesConsumed) ||
+            event.time.minutesConsumed < 0)) ||
+        (previousTime && compareTime(event.time, previousTime) < 0)
+      ) {
+        throw new Error("The stored domain event timeline contains an invalid event.");
+      }
+      previousTime = event.time;
+      if (
+        sequence > afterSequence &&
+        sequence <= throughSequence &&
+        (type === null || event.type === type) &&
+        (!fromTime || compareTime(event.time, fromTime) >= 0) &&
+        (!toTime || compareTime(event.time, toTime) <= 0)
+      ) {
+        matches.push(structuredClone(event));
+      }
+    }
+    return matches;
   }
 
   updateNpcRuntimeStates(npcStates) {

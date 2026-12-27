@@ -296,6 +296,58 @@ test("rejects domain events that cannot be persisted in JSON saves", () => {
 });
 
 
+test("rejects domain event payload values that JSON would silently alter", () => {
+  const state = new GameState();
+  const invalidPayloads = [
+    { value: undefined },
+    { value: NaN },
+    { value: Infinity },
+    { value: new Date("2026-01-01T00:00:00.000Z") },
+    { value: new Map([["key", "value"]]) },
+    { value: new Set(["value"]) },
+    { value: [1, , 3] },
+  ];
+
+  for (const payload of invalidPayloads) {
+    const eventId = state.nextDomainEventId();
+    assert.throws(() => state.recordDomainEvent({
+      eventId,
+      type: "scene.started",
+      payload,
+      time: { day: 1, periodIndex: 0 },
+    }), /JSON-serializable data/i);
+    assert.equal(state.getSnapshot().nextDomainEventSequence, Number(eventId.split("_").at(-1)));
+  }
+
+  const validId = state.nextDomainEventId();
+  state.recordDomainEvent({
+    eventId: validId,
+    type: "scene.started",
+    payload: { nested: [null, true, 3, "value"] },
+    time: { day: 1, periodIndex: 0 },
+  });
+  assert.equal(state.getDomainEvents().length, 1);
+});
+
+test("rejects gaps and invalid payloads in the stored domain event timeline", () => {
+  const state = new GameState();
+  state.state.domainEvents = [{
+    eventId: "domain_event_2",
+    type: "scene.started",
+    payload: {},
+    time: { day: 1, periodIndex: 0 },
+  }];
+  assert.throws(() => state.getDomainEvents(), /stored domain event timeline contains an invalid event/i);
+
+  state.state.domainEvents = [{
+    eventId: "domain_event_1",
+    type: "scene.started",
+    payload: { value: undefined },
+    time: { day: 1, periodIndex: 0 },
+  }];
+  assert.throws(() => state.getDomainEvents(), /stored domain event timeline contains an invalid event/i);
+});
+
 test("reports corrupted persisted domain event records clearly when queried", () => {
   const state = new GameState();
   state.state.domainEvents = [{
