@@ -561,3 +561,52 @@ test("rejects non-JSON event metadata during snapshot restoration without replac
   assert.deepEqual(state.getSnapshot().sceneVisits, { preserved: 1 });
   assert.deepEqual(state.getSnapshot().domainEvents, []);
 });
+
+test("rejects appending to a corrupted domain event timeline and releases the reservation", () => {
+  const state = new GameState();
+  state.state.domainEvents = [{
+    eventId: "domain_event_1",
+    type: "scene.started",
+    payload: {},
+    time: { day: 1, periodIndex: 0 },
+  }];
+  state.state.nextDomainEventSequence = 2;
+  const reservedId = state.nextDomainEventId();
+  state.state.domainEvents[0].metadata = new Date("2026-01-01T00:00:00.000Z");
+
+  assert.throws(() => state.recordDomainEvent({
+    eventId: reservedId,
+    type: "scene.completed",
+    payload: {},
+    time: { day: 1, periodIndex: 1 },
+  }), /stored domain event timeline is invalid/i);
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 2);
+
+  delete state.state.domainEvents[0].metadata;
+  const recoveredId = state.nextDomainEventId();
+  assert.equal(recoveredId, reservedId);
+  state.recordDomainEvent({
+    eventId: recoveredId,
+    type: "scene.completed",
+    payload: {},
+    time: { day: 1, periodIndex: 1 },
+  });
+  assert.deepEqual(state.getDomainEvents().map((event) => event.eventId), [
+    "domain_event_1",
+    "domain_event_2",
+  ]);
+});
+
+test("rejects appending when the stored domain event collection is not an array", () => {
+  const state = new GameState();
+  state.state.domainEvents = {};
+  const reservedId = state.nextDomainEventId();
+
+  assert.throws(() => state.recordDomainEvent({
+    eventId: reservedId,
+    type: "scene.started",
+    payload: {},
+    time: { day: 1, periodIndex: 0 },
+  }), /stored domain event timeline is invalid/i);
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
+});

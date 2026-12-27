@@ -351,6 +351,13 @@ export class GameState {
       reject("Domain events must contain JSON-serializable data.");
     }
 
+    try {
+      // Never append to a timeline that was corrupted after restoration.
+      this.getDomainEvents();
+    } catch {
+      reject("The stored domain event timeline is invalid.");
+    }
+
     this.state.domainEvents ??= [];
     const previousEvent = this.state.domainEvents.at(-1);
     if (previousEvent) {
