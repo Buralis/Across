@@ -667,3 +667,37 @@ test("rejects non-function scene completion callbacks before changing state", ()
   assert.match(result.message, /callback must be a function/i);
   assert.equal(getState().scene.active, false);
 });
+test("does not complete or record the same scene session more than once", () => {
+  const { manager, getState, emittedEvents } = createManager([{
+    id: "single_completion",
+    blocks: [{ id: "text", type: "text", content: "Hello" }],
+  }]);
+  let callbackCount = 0;
+  manager.start("single_completion", { onComplete: () => { callbackCount += 1; } });
+
+  const first = manager.end("Finished.");
+  const second = manager.end("Finished again.");
+
+  assert.equal(first.success, true);
+  assert.equal(second.success, false);
+  assert.match(second.message, /no scene is currently active/i);
+  assert.equal(getState().scene.history.length, 1);
+  assert.equal(callbackCount, 1);
+  assert.equal(emittedEvents.filter((event) => event.type === "scene:completed").length, 1);
+});
+
+test("does not emit cancellation after a scene has already completed", () => {
+  const { manager, getState, emittedEvents } = createManager([{
+    id: "complete_then_cancel",
+    blocks: [{ id: "text", type: "text", content: "Hello" }],
+  }]);
+  manager.start("complete_then_cancel");
+  manager.end();
+
+  const cancelled = manager.cancel();
+
+  assert.equal(cancelled.success, false);
+  assert.match(cancelled.message, /no scene is currently active/i);
+  assert.equal(getState().scene.history.length, 1);
+  assert.equal(emittedEvents.filter((event) => event.type === "scene:cancelled").length, 0);
+});

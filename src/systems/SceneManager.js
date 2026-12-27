@@ -610,6 +610,15 @@ export class SceneManager {
 
   complete(completed, message) {
     const session = this.getCurrentSession();
+    if (!session.active) {
+      return {
+        success: false,
+        completed: false,
+        message: "No scene is currently active.",
+        active: false,
+        view: this.getView(),
+      };
+    }
     const time = this.getGameState().time;
     const historyEntry = {
       sceneId: session.rootSceneId ?? session.sceneId,
