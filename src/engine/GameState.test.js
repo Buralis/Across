@@ -689,7 +689,15 @@ test("rejects malformed persisted automatic scene trigger history during restore
   const snapshot = state.getSnapshot();
   snapshot.domainEvents = [
     { eventId: "domain_event_1", type: "quest.completed", payload: {}, time: { day: 1, periodIndex: 0 } },
-    { eventId: "domain_event_2", type: "scene.started", payload: {}, time: { day: 1, periodIndex: 1 } },
+    {
+      eventId: "domain_event_2",
+      type: "scene.started",
+      payload: {
+        sceneId: "follow_up",
+        source: { type: "automatic", triggerId: "after_intro", eventIds: ["domain_event_1"] },
+      },
+      time: { day: 1, periodIndex: 1 },
+    },
   ];
   snapshot.nextDomainEventSequence = 3;
   snapshot.autoSceneTriggerHistory = {
@@ -725,6 +733,72 @@ test("accepts valid persisted automatic scene trigger history during restore", (
 
   state.restoreSnapshot(snapshot);
   assert.deepEqual(state.getSnapshot().autoSceneTriggerHistory, snapshot.autoSceneTriggerHistory);
+});
+
+test("rebuilds stale automatic trigger activation counters from the event timeline", () => {
+  const legacyState = new GameState();
+  const events = [
+    {
+      type: "quest.completed",
+      payload: { questId: "intro" },
+      time: { day: 1, periodIndex: 0 },
+    },
+    {
+      type: "scene.started",
+      payload: {
+        sceneId: "follow_up",
+        source: { type: "automatic", triggerId: "after_intro", eventIds: ["domain_event_1"] },
+      },
+      time: { day: 1, periodIndex: 1 },
+    },
+    {
+      type: "quest.completed",
+      payload: { questId: "second" },
+      time: { day: 1, periodIndex: 2 },
+    },
+    {
+      type: "scene.started",
+      payload: {
+        sceneId: "follow_up",
+        source: { type: "automatic", triggerId: "after_intro", eventIds: ["domain_event_3"] },
+      },
+      time: { day: 1, periodIndex: 3 },
+    },
+  ];
+  for (const entry of events) {
+    const eventId = legacyState.nextDomainEventId();
+    legacyState.recordDomainEvent({ eventId, ...entry });
+  }
+
+  const snapshot = legacyState.getSnapshot();
+  snapshot.autoSceneTriggerHistory = {
+    "follow_up:after_intro": {
+      activationCount: 1,
+      lastActivatedEventSequence: 2,
+      lastMatchedEventIds: ["domain_event_1"],
+      lastActivatedAt: { day: 1, periodIndex: 1 },
+    },
+    "removed_scene:stale_trigger": {
+      activationCount: 1,
+      lastActivatedEventSequence: 2,
+      lastMatchedEventIds: ["domain_event_1"],
+      lastActivatedAt: { day: 1, periodIndex: 1 },
+    },
+  };
+
+  const restored = new GameState();
+  restored.restoreSnapshot(snapshot);
+
+  assert.deepEqual(restored.getSnapshot().autoSceneTriggerHistory["follow_up:after_intro"], {
+    activationCount: 2,
+    lastActivatedEventSequence: 4,
+    lastMatchedEventIds: ["domain_event_3"],
+    lastActivatedAt: { day: 1, periodIndex: 3 },
+  });
+  assert.equal(
+    Object.hasOwn(restored.getSnapshot().autoSceneTriggerHistory, "removed_scene:stale_trigger"),
+    false,
+  );
 });
 
 test("ignores malformed legacy automatic scene activation metadata during migration", () => {

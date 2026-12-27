@@ -212,11 +212,10 @@ export class GameState {
           lastActivatedAt: structuredClone(event.time),
         });
       }
-      for (const [key, activation] of legacyActivations) {
-        if (!this.state.autoSceneTriggerHistory[key]) {
-          this.state.autoSceneTriggerHistory[key] = activation;
-        }
-      }
+      // The event timeline is authoritative. Rebuild the activation index
+      // completely so stale or partially updated counters cannot survive a
+      // save restore and incorrectly block (or allow) repeatable triggers.
+      this.state.autoSceneTriggerHistory = Object.fromEntries(legacyActivations);
       if (!isValidAutomaticSceneTriggerHistory(this.state.autoSceneTriggerHistory, lastSequence)) {
         throw new Error("The migrated automatic scene trigger history is invalid.");
       }
