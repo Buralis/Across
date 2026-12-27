@@ -424,3 +424,70 @@ test("queued trigger availability is rechecked when the scene is about to start"
     periodName: "Evening",
   }), true);
 });
+
+
+test("returns the configured validity window with a delayed automatic trigger", () => {
+  const events = [
+    {
+      eventId: "domain_event_1",
+      type: "quest.completed",
+      payload: { questId: "chapter_one" },
+      time: at(4, 2),
+    },
+  ];
+  const manager = createManager([{
+    id: "time_limited_scene",
+    autoTriggers: [{
+      id: "delayed_window",
+      delayDays: 2,
+      validForPeriods: 4,
+      steps: [{ eventType: "quest.completed", match: { questId: "chapter_one" } }],
+    }],
+  }], events);
+
+  assert.deepEqual(manager.evaluate(events[0])[0], {
+    sceneId: "time_limited_scene",
+    triggerId: "delayed_window",
+    priority: 0,
+    repeatable: false,
+    delayDays: 2,
+    validForPeriods: 4,
+    matchedEventIds: ["domain_event_1"],
+  });
+});
+
+test("keeps a queued automatic trigger valid through its expiry period", () => {
+  const manager = createManager([{
+    id: "limited_scene",
+    autoTriggers: [{
+      id: "limited",
+      steps: [{ eventType: "quest.completed" }],
+    }],
+  }], []);
+
+  const candidate = {
+    sceneId: "limited_scene",
+    triggerId: "limited",
+    expiresAtPeriod: 11,
+  };
+
+  assert.equal(manager.isCandidateValid(candidate, at(3, 3)), true);
+  assert.equal(manager.isCandidateValid(candidate, at(4, 0)), true);
+  assert.equal(manager.isCandidateValid(candidate, at(4, 1)), false);
+});
+
+test("rejects an expiring automatic trigger when the current time is unavailable", () => {
+  const manager = createManager([{
+    id: "limited_scene",
+    autoTriggers: [{
+      id: "limited",
+      steps: [{ eventType: "quest.completed" }],
+    }],
+  }], []);
+
+  assert.equal(manager.isCandidateValid({
+    sceneId: "limited_scene",
+    triggerId: "limited",
+    expiresAtPeriod: 11,
+  }, null), false);
+});
