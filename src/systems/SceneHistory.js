@@ -130,6 +130,19 @@ export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = nul
   if (!(scenesById instanceof Map)) return true;
   if (!blockHistory.every((visit) => isValidSceneBlockVisit(visit, scenesById))) return false;
 
+  // A recorded session must begin at the same entry point the game would
+  // resolve when starting that scene, not at an arbitrary valid block.
+  const firstVisit = blockHistory[0];
+  const rootScene = scenesById.get(firstVisit.sceneId);
+  const rootEntry = rootScene
+    ? analyzeSceneFlow(rootScene.blocks, rootScene.startBlockId ?? "", rootScene.id)
+    : null;
+  if (!rootEntry?.startBlockId ||
+    rootEntry.contentIssues.length > 0 ||
+    rootEntry.invalidDestinations.length > 0 ||
+    rootEntry.startBlockIssues.length > 0 ||
+    firstVisit.blockId !== rootEntry.startBlockId) return false;
+
   for (let index = 1; index < blockHistory.length; index += 1) {
     const previous = blockHistory[index - 1];
     const current = blockHistory[index];

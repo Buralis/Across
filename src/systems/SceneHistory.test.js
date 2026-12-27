@@ -372,13 +372,27 @@ test("validates that cross-scene history follows the jump's exact target", () =>
 });
 
 
-test("validates the first and only block-history visit against the scene registry", () => {
+test("validates the first and only block-history visit against the resolved scene entry", () => {
   const scenes = new Map([
-    ["intro", { id: "intro", blocks: [{ id: "start", type: "text" }] }],
+    ["intro", {
+      id: "intro",
+      startBlockId: "configured_entry",
+      blocks: [
+        { id: "first_in_array", type: "text" },
+        { id: "configured_entry", type: "text" },
+        { id: "later", type: "text" },
+      ],
+    }],
   ]);
   assert.equal(areSceneBlockPathTransitionsValid([
-    { sceneId: "intro", blockId: "start", blockType: "text" },
+    { sceneId: "intro", blockId: "configured_entry", blockType: "text" },
   ], scenes), true);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    { sceneId: "intro", blockId: "first_in_array", blockType: "text" },
+  ], scenes), false);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    { sceneId: "intro", blockId: "later", blockType: "text" },
+  ], scenes), false);
   assert.equal(areSceneBlockPathTransitionsValid([
     { sceneId: "intro", blockId: "missing", blockType: "text" },
   ], scenes), false);
