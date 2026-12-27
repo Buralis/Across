@@ -25,6 +25,7 @@ function createManager(scenes, collections = {}) {
     manager,
     getState: () => state,
     setSceneState: (scene) => { state = { ...state, scene }; },
+    setGameState: (nextState) => { state = nextState; },
     emittedEvents,
   };
 }
