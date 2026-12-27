@@ -200,6 +200,11 @@ test("selected scene choices persist and can gate later scenes", async () => {
   game.restoreSnapshot(snapshot);
   snapshot = game.getSnapshot();
   assert.equal(evaluator.evaluate(condition, snapshot), true);
+
+  const legacySnapshot = structuredClone(snapshot);
+  delete legacySnapshot.sceneChoices;
+  game.restoreSnapshot(legacySnapshot);
+  assert.deepEqual(game.getSnapshot().sceneChoices, {});
 });
 
 test("condition blocks evaluate attributes and jumps can target another scene", async () => {
