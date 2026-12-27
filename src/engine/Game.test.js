@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "./Game.js";
+import { GameState } from "./GameState.js";
 
 function createTerminationGame() {
   const game = Object.create(Game.prototype);
@@ -164,4 +165,51 @@ test("rejects gaps in event IDs after a legacy sequence offset", () => {
   ];
 
   assert.throws(() => game.validateSnapshot(snapshot), /player game state/);
+});
+
+test("persists domain events before dispatch and isolates saved data from listener mutations", () => {
+  const state = new GameState();
+  const time = { day: 2, periodIndex: 1, minutesConsumed: 15 };
+  let dispatchedEvent;
+  const game = Object.create(Game.prototype);
+  game.state = state;
+  game.time = { getSnapshot: () => structuredClone(time) };
+  game.domainEventDeliveryErrors = [];
+  game.events = {
+    emitSafely(eventName, event, options) {
+      assert.equal(eventName, "game:domain-event");
+      assert.deepEqual(options, { clonePayload: true });
+      dispatchedEvent = event;
+      event.payload.sceneId = "listener-mutated";
+      event.time.day = 99;
+      return [new Error("listener failed")];
+    },
+  };
+
+  const emitted = game.emitDomainEvent("scene.started", { sceneId: "intro" });
+  const [stored] = state.getDomainEvents();
+
+  assert.equal(stored.eventId, "domain_event_1");
+  assert.equal(stored.payload.sceneId, "intro");
+  assert.equal(stored.time.day, 2);
+  assert.equal(dispatchedEvent.payload.sceneId, "listener-mutated");
+  assert.equal(emitted.eventId, "domain_event_1");
+  assert.deepEqual(game.getDomainEventDeliveryErrors(), [{
+    eventId: "domain_event_1",
+    type: "scene.started",
+    errors: ["listener failed"],
+  }]);
+});
+
+test("rejects unclonable domain event payloads before reserving a sequence", () => {
+  const state = new GameState();
+  const game = Object.create(Game.prototype);
+  game.state = state;
+  game.time = { getSnapshot: () => ({ day: 1, periodIndex: 0 }) };
+  game.domainEventDeliveryErrors = [];
+  game.events = { emitSafely: () => [] };
+
+  assert.throws(() => game.emitDomainEvent("scene.started", { callback: () => {} }));
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
+  assert.deepEqual(state.getDomainEvents(), []);
 });
