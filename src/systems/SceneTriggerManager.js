@@ -81,16 +81,6 @@ export class SceneTriggerManager {
     const candidates = [];
     for (const scene of this.getScenes()) {
       for (const trigger of scene.autoTriggers ?? []) {
-        // Most domain events are irrelevant to a trigger. Reject them before
-        // cooldown scans and condition evaluation, which may inspect large state.
-        const finalStep = trigger.steps?.at(-1);
-        if (
-          !finalStep ||
-          finalStep.eventType !== event.type ||
-          !matchesPayload(event.payload, finalStep.match)
-        ) {
-          continue;
-        }
         if (
           !trigger.repeatable &&
           (state.sceneVisits?.[scene.id] ?? 0) > 0
@@ -128,7 +118,6 @@ export class SceneTriggerManager {
           trigger,
           history,
           event,
-          currentIndex,
         );
         if (!matched) continue;
         candidates.push({
@@ -174,7 +163,7 @@ export class SceneTriggerManager {
       currentPeriod - previousPeriod < cooldownPeriods;
   }
 
-  matchSequence(trigger, history, currentEvent, currentIndex) {
+  matchSequence(trigger, history, currentEvent) {
     const steps = trigger.steps;
     const finalStep = steps.at(-1);
     if (
@@ -184,7 +173,10 @@ export class SceneTriggerManager {
       return null;
     }
 
-    if (!Number.isInteger(currentIndex) || currentIndex < 0) return null;
+    const currentIndex = history.findIndex(
+      (entry) => entry.eventId === currentEvent.eventId,
+    );
+    if (currentIndex < 0) return null;
 
     const currentPeriod = absolutePeriod(currentEvent.time);
     const minimumPeriod = Number.isInteger(trigger.withinPeriods)
