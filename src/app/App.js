@@ -247,7 +247,10 @@ export class App {
 
     this.game.events.subscribe("scene:started", () => {
       this.screen = "scene";
-      this.render();
+    });
+
+    this.game.events.subscribe("scene:ready", () => {
+      if (this.screen === "scene") this.renderSceneScreen();
     });
 
     this.game.events.subscribe("quest:outcome-failed", ({ message }) => {

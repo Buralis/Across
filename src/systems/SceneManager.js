@@ -182,10 +182,16 @@ export class SceneManager {
     if (!this.getCurrentSession().active) {
       return navigation;
     }
+
+    // The initial started event switches the application to the scene screen.
+    // Publish the playable view only after automatic entry blocks (media,
+    // effects, jumps and conditions) have settled on a player-facing block.
+    const view = this.getView();
+    this.emitEvent("scene:ready", view);
     return {
       success: true,
       active: this.getCurrentSession().active,
-      view: this.getView(),
+      view,
     };
   }
 
