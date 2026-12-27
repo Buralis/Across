@@ -272,27 +272,28 @@ export class SceneTriggerManager {
     );
   }
 
-  hasCandidate(candidate) {
+  getCandidateDefinition(candidate) {
     if (!isRecord(candidate) || typeof candidate.sceneId !== "string" ||
-        typeof candidate.triggerId !== "string") return false;
+        typeof candidate.triggerId !== "string") return null;
     const scene = this.getScenes().find((entry) => entry.id === candidate.sceneId);
-    return Boolean(scene?.autoTriggers?.some((entry) => entry.id === candidate.triggerId));
+    const trigger = scene?.autoTriggers?.find((entry) => entry.id === candidate.triggerId);
+    return trigger ? { scene, trigger } : null;
+  }
+
+  hasCandidate(candidate) {
+    return this.getCandidateDefinition(candidate) !== null;
   }
 
   isCandidateAvailableNow(candidate, evaluationTime = this.getGameState()?.time) {
-    if (!this.hasCandidate(candidate)) return false;
-    const scene = this.getScenes().find((entry) => entry.id === candidate.sceneId);
-    const trigger = scene.autoTriggers.find((entry) => entry.id === candidate.triggerId);
-    return this.isAvailableBySchedule(trigger.availability, evaluationTime);
+    const definition = this.getCandidateDefinition(candidate);
+    if (!definition) return false;
+    return this.isAvailableBySchedule(definition.trigger.availability, evaluationTime);
   }
 
   isCandidateValid(candidate, evaluationTime = this.getGameState()?.time) {
-    if (!isRecord(candidate) || typeof candidate.sceneId !== "string" ||
-        typeof candidate.triggerId !== "string") return false;
-
-    const scene = this.getScenes().find((entry) => entry.id === candidate.sceneId);
-    const trigger = scene?.autoTriggers?.find((entry) => entry.id === candidate.triggerId);
-    if (!trigger) return false;
+    const definition = this.getCandidateDefinition(candidate);
+    if (!definition) return false;
+    const { scene, trigger } = definition;
 
     const state = this.getGameState();
     const activation = getActivationRecord(state, scene.id, trigger.id);

@@ -268,6 +268,43 @@ test("checks allowed days and periods", () => {
   }), false);
 });
 
+test("resolves queued scene candidates with a single scene collection lookup", () => {
+  const scenes = [{
+    id: "existing_scene",
+    autoTriggers: [{ id: "existing_trigger", steps: [{ eventType: "quest.completed", match: {} }] }],
+  }];
+  let sceneLookups = 0;
+  const state = {
+    domainEvents: [event("domain_event_1", "quest.completed")],
+    autoSceneTriggerHistory: {},
+    sceneVisits: {},
+    time: { day: 1, periodIndex: 0, weekdayName: "Monday", periodName: "Morning" },
+  };
+  const manager = new SceneTriggerManager({
+    getScenes: () => {
+      sceneLookups += 1;
+      return scenes;
+    },
+    getGameState: () => state,
+  });
+  const candidate = {
+    sceneId: "existing_scene",
+    triggerId: "existing_trigger",
+    matchedEventIds: ["domain_event_1"],
+  };
+
+  assert.equal(manager.isCandidateAvailableNow(candidate), true);
+  assert.equal(sceneLookups, 1);
+
+  sceneLookups = 0;
+  assert.equal(manager.isCandidateValid(candidate), true);
+  assert.equal(sceneLookups, 1);
+
+  sceneLookups = 0;
+  assert.equal(manager.hasCandidate(candidate), true);
+  assert.equal(sceneLookups, 1);
+});
+
 test("validates queued candidates against current scene and trigger content", () => {
   const { manager } = createManager([{
     id: "existing_scene",
