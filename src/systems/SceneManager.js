@@ -271,13 +271,27 @@ export class SceneManager {
       };
     }
 
-    const effectResult =
-      gameEffects.length > 0
-        ? this.applyEffects(gameEffects, defaultSource)
-        : { success: true, notifications: [] };
+    let effectResult = { success: true, notifications: [] };
+    if (gameEffects.length > 0) {
+      try {
+        effectResult = this.applyEffects(gameEffects, defaultSource);
+      } catch (error) {
+        return {
+          success: false,
+          message: error instanceof Error
+            ? error.message
+            : String(error),
+          notifications: [],
+        };
+      }
+    }
 
-    if (effectResult.success === false) {
-      return effectResult;
+    if (!effectResult || effectResult.success === false) {
+      return effectResult ?? {
+        success: false,
+        message: "Scene effects could not be applied.",
+        notifications: [],
+      };
     }
 
     if (sceneVariableEffects.length > 0) {

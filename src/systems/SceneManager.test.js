@@ -941,3 +941,23 @@ test("keeps a completed scene successful when its completion callback throws", (
   assert.equal(emittedEvents.filter((event) => event.type === "scene:completed").length, 1);
   assert.equal(manager.end().success, false);
 });
+test("turns thrown game-effect errors into a failed scene without leaving it active", () => {
+  const { manager, getState, emittedEvents } = createManager([{
+    id: "throwing_effect",
+    blocks: [
+      { id: "entry", type: "text", content: "Start" },
+      { id: "effect", type: "effect", effects: [{ type: "money", target: "money", value: 5 }] },
+      { id: "after", type: "text", content: "After" },
+    ],
+  }]);
+  manager.applyEffects = () => { throw new Error("effect engine unavailable"); };
+  manager.start("throwing_effect");
+  const result = manager.continue();
+  assert.equal(result.success, false);
+  assert.equal(result.completed, false);
+  assert.equal(result.active, false);
+  assert.match(result.message, /effect engine unavailable/i);
+  assert.equal(getState().scene.active, false);
+  assert.equal(getState().scene.history.length, 1);
+  assert.equal(emittedEvents.filter((event) => event.type === "scene:failed").length, 1);
+});
