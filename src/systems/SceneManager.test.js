@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { SceneManager } from "./SceneManager.js";
 
-function createManager(scenes) {
+function createManager(scenes, collections = {}) {
   let state = {
     time: { day: 1, periodIndex: 0 },
     scene: { active: false, history: [], choices: [] },
@@ -10,7 +10,7 @@ function createManager(scenes) {
   const emittedEvents = [];
   const events = { emit(type, payload) { emittedEvents.push({ type, payload }); } };
   const manager = new SceneManager({
-    contentRegistry: { getCollection: () => scenes },
+    contentRegistry: { getCollection: (name) => name === "scenes" ? scenes : (collections[name] ?? []) },
     getGameState: () => state,
     updateSceneState: (scene) => { state = { ...state, scene }; },
     applyEffects: () => ({ success: true, notifications: [] }),
@@ -592,4 +592,35 @@ test("records a scene only once when navigation reaches its cumulative step limi
   assert.equal(getState().scene.history.length, 1);
   assert.equal(getState().scene.active, false);
   assert.equal(emittedEvents.filter((event) => event.type === "scene:completed").length, 1);
+});
+test("validates NPC, activity and quest sources before starting a scene", () => {
+  const collections = {
+    npcs: [{ id: "maya" }],
+    activities: [
+      { id: "work", type: "main", subActivityIds: ["paperwork"] },
+      { id: "paperwork", type: "sub" },
+      { id: "briefing", type: "sub" },
+    ],
+    quests: [{ id: "intro_quest", stages: [{ id: "meet_contact" }] }],
+  };
+  const scene = [{ id: "scene", blocks: [{ id: "start", type: "text", content: "Hello" }] }];
+  const { manager, getState } = createManager(scene, collections);
+  assert.equal(manager.start("scene", { source: { type: "npc", npcId: "maya" } }).success, true);
+  manager.end();
+  assert.equal(manager.start("scene", { source: { type: "npc", npcId: "missing" } }).success, false);
+  assert.equal(getState().scene.active, false);
+  assert.equal(manager.start("scene", { source: { type: "activity", mainActivityId: "work", subActivityId: "paperwork" } }).success, true);
+  manager.end();
+  assert.equal(manager.start("scene", { source: { type: "activity", mainActivityId: "work", subActivityId: "briefing" } }).success, false);
+  assert.equal(manager.start("scene", { source: { type: "quest", questId: "intro_quest", stageId: "meet_contact" } }).success, true);
+  manager.end();
+  assert.equal(manager.start("scene", { source: { type: "quest", questId: "intro_quest", stageId: "missing" } }).success, false);
+});
+
+test("rejects non-function scene completion callbacks before changing state", () => {
+  const { manager, getState } = createManager([{ id: "scene", blocks: [{ id: "start", type: "text", content: "Hello" }] }]);
+  const result = manager.start("scene", { onComplete: true });
+  assert.equal(result.success, false);
+  assert.match(result.message, /callback must be a function/i);
+  assert.equal(getState().scene.active, false);
 });

@@ -2,6 +2,7 @@ import { ConditionEvaluator } from "./ConditionEvaluator.js";
 import { analyzeSceneFlow } from "./SceneFlowAnalyzer.js";
 import { isValidSceneCheckResult } from "./SceneCheckResult.js";
 import { isValidSceneVariableEntry, isValidSceneVariables } from "./SceneVariables.js";
+import { isValidSceneSource } from "./SceneHistory.js";
 
 const MAX_AUTOMATIC_TRANSITIONS = 100;
 const MAX_SCENE_STEPS = 1000;
@@ -32,6 +33,15 @@ export class SceneManager {
       .find((scene) => scene.id === sceneId);
   }
 
+  getSceneSourceContext() {
+    const activities = this.contentRegistry.getCollection("activities");
+    return {
+      npcsById: new Map(this.contentRegistry.getCollection("npcs").map((npc) => [npc.id, npc])),
+      mainActivitiesById: new Map(activities.filter((activity) => activity.type !== "sub").map((activity) => [activity.id, activity])),
+      subActivitiesById: new Map(activities.filter((activity) => activity.type === "sub").map((activity) => [activity.id, activity])),
+      questsById: new Map(this.contentRegistry.getCollection("quests").map((quest) => [quest.id, quest])),
+    };
+  }
   getCurrentSession() {
     return this.getGameState().scene;
   }
@@ -96,6 +106,12 @@ export class SceneManager {
       };
     }
 
+    if (onComplete !== null && typeof onComplete !== "function") {
+      return { success: false, message: "Scene completion callback must be a function." };
+    }
+    if (!isValidSceneSource(source, this.getSceneSourceContext())) {
+      return { success: false, message: "Scene source does not reference valid content." };
+    }
     if (!isValidSceneVariables(initialVariables)) {
       return {
         success: false,
