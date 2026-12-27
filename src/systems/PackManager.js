@@ -14,7 +14,9 @@ function isValidAutoTriggerPayloadFilters(value) {
     if (expected !== null && typeof expected === "object") {
       return !Array.isArray(expected) && isValidAutoTriggerPayloadFilters(expected);
     }
-    return ["string", "number", "boolean"].includes(typeof expected) ||
+    return typeof expected === "string" ||
+      (typeof expected === "number" && Number.isFinite(expected)) ||
+      typeof expected === "boolean" ||
       expected === null;
   });
 }

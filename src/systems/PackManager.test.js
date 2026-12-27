@@ -68,6 +68,17 @@ test("accepts nested scalar payload filters", () => {
   assert.equal(result.triggers.length, 1);
 });
 
+test("rejects non-finite numeric payload filter values", () => {
+  for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const result = validateAutoSceneTriggers([{
+      ...validTrigger,
+      steps: [{ eventType: "npc.talked", match: { interactionCount: value } }],
+    }]);
+    assert.equal(result.triggers.length, 0);
+    assert.match(result.errors[0], /payload filters/);
+  }
+});
+
 test("rejects payload filter arrays and empty path segments", () => {
   for (const match of [
     { tags: ["friend", "colleague"] },
