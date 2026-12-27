@@ -30,6 +30,21 @@ function getPath(value, path) {
   );
 }
 
+function hasLocationCondition(conditions) {
+  return (conditions ?? []).some(
+    (condition) =>
+      typeof condition?.path === "string" &&
+      condition.path.split(".")[0] === "location",
+  );
+}
+
+function objectiveDependsOnLocation(objective) {
+  return (
+    hasLocationCondition(objective.conditions) ||
+    objective.condition?.path?.split(".")[0] === "location"
+  );
+}
+
 function matchesFilters(value, filters) {
   return Object.entries(filters ?? {}).every(([path, expected]) => {
     const actual = getPath(value, path);
@@ -525,6 +540,16 @@ export class QuestManager {
     for (const objective of availableObjectives) {
       const objectiveState = record.objectives[objective.id];
       if (objectiveState.completed) continue;
+
+      // Location-dependent objectives are evaluated only when the player
+      // actually enters an activity location, never while browsing activities.
+      if (
+        objectiveDependsOnLocation(objective) &&
+        event?.type !== "location.visited"
+      ) {
+        continue;
+      }
+
       const wasCompleted = objectiveState.completed;
       if (
         objective.hidden &&

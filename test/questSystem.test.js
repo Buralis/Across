@@ -599,6 +599,82 @@ test("counter objectives deduplicate events and hidden objectives reveal by cond
   assert.equal(quest.objectives.hidden_observation.completed, true);
 });
 
+test("location-dependent quest objectives are evaluated when an activity is entered", async () => {
+  const game = await createStartedGame();
+  const quest = {
+    id: "quest_location_entry_condition_test",
+    title: "Be at home",
+    description: "The location condition is checked on activity entry.",
+    category: "miscellaneous",
+    priority: 10,
+    startingConditions: [],
+    allowAbandon: true,
+    objectives: [{
+      id: "be_home",
+      title: "Be at home",
+      description: "Enter the apartment.",
+      stageId: "final",
+      type: "condition",
+      condition: {
+        path: "player.firstName",
+        operator: "eq",
+        value: "Alex",
+      },
+      conditions: [{
+        path: "location",
+        operator: "eq",
+        value: "location_apartment",
+      }],
+    }],
+    stages: [{
+      id: "final",
+      title: "Final",
+      objectiveIds: ["be_home"],
+      objectiveMode: "independent",
+      effects: [],
+    }],
+    completionConditions: [],
+    failureConditions: [],
+    rewards: [],
+    consequences: [],
+    abandonConsequences: [],
+  };
+  game.content.registerCollection("quests", [
+    ...game.content.getCollection("quests"),
+    quest,
+  ]);
+
+  assert.equal(game.startQuest(quest.id).success, true);
+  assert.equal(
+    game.getSnapshot().questProgress.quests[quest.id].objectives.be_home.completed,
+    false,
+  );
+
+  // A generic event must not validate the location requirement just because
+  // the current state happens to contain the apartment location.
+  game.emitDomainEvent("time.advanced", {});
+  assert.equal(
+    game.getSnapshot().questProgress.quests[quest.id].status,
+    "active",
+  );
+  assert.equal(
+    game.getSnapshot().questProgress.quests[quest.id].objectives.be_home.completed,
+    false,
+  );
+
+  // The location is set before location.visited is emitted on activity entry.
+  const result = game.selectMainActivity("activity_stay_home");
+  assert.equal(result.success, true);
+  assert.equal(
+    game.getSnapshot().questProgress.quests[quest.id].objectives.be_home.completed,
+    true,
+  );
+  assert.equal(
+    game.getSnapshot().questProgress.quests[quest.id].status,
+    "completed",
+  );
+});
+
 test("deadlines fail quests once, while suspended paused deadlines resume with remaining time", async () => {
   const game = await createStartedGame();
   game.startQuest("quest_professional_report");
