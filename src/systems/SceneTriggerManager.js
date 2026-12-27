@@ -92,6 +92,7 @@ function matchesQueuedEventSequence(trigger, matchedEventIds, history) {
       const matchedPeriod = absolutePeriod(matchedEvent.time);
       if (
         matchedPeriod === null ||
+        matchedPeriod > finalPeriod ||
         matchedPeriod < finalPeriod - trigger.withinPeriods
       ) {
         return false;
@@ -358,7 +359,11 @@ export class SceneTriggerManager {
       const candidate = history[index];
       if (minimumPeriod !== null) {
         const candidatePeriod = absolutePeriod(candidate.time);
-        if (candidatePeriod === null || candidatePeriod < minimumPeriod) {
+        if (
+          candidatePeriod === null ||
+          candidatePeriod > currentPeriod ||
+          candidatePeriod < minimumPeriod
+        ) {
           continue;
         }
       }

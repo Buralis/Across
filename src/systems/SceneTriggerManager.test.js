@@ -66,6 +66,33 @@ test("rejects unsafe day values when applying trigger windows", () => {
   assert.deepEqual(manager.evaluate(history[1]), []);
 });
 
+test("rejects event sequences containing a future-dated earlier event", () => {
+  const future = event("domain_event_1", "quest.completed", { questId: "intro" }, 2, 0);
+  const current = event("domain_event_2", "npc.talked", { npcId: "maya" }, 1, 0);
+  const { manager } = createManager(
+    [{ id: "follow_up", autoTriggers: [trigger({ withinPeriods: 8 })] }],
+    [future, current],
+  );
+
+  assert.deepEqual(manager.evaluate(current), []);
+});
+
+test("rejects queued event sequences whose timestamps run backwards", () => {
+  const future = event("domain_event_1", "quest.completed", { questId: "intro" }, 2, 0);
+  const earlier = event("domain_event_2", "npc.talked", { npcId: "maya" }, 1, 0);
+  const { manager } = createManager([{
+    id: "follow_up",
+    autoTriggers: [trigger({ withinPeriods: 8 })],
+  }], [future, earlier]);
+  const candidate = {
+    sceneId: "follow_up",
+    triggerId: "after_sequence",
+    matchedEventIds: ["domain_event_1", "domain_event_2"],
+  };
+
+  assert.equal(manager.isCandidateValid(candidate), false);
+});
+
 test("matches automatic trigger steps in chronological order", () => {
   const history = [
     event("domain_event_1", "quest.completed", { questId: "intro" }),
