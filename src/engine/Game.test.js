@@ -228,7 +228,12 @@ function createAutomaticQueueGame({ pending, time, scheduleAvailable = true, can
       snapshot.pendingAutoSceneTriggers = structuredClone(entries);
     },
   };
-  game.events = { emit: () => {} };
+  game.stateChangeEvents = [];
+  game.events = {
+    emit: (name, snapshot) => {
+      if (name === "game:state-changed") game.stateChangeEvents.push(snapshot);
+    },
+  };
   game.sceneTriggerManager = {
     hasCandidate: () => candidateExists,
     isCandidateAvailableNow: () => scheduleAvailable,
@@ -289,6 +294,27 @@ test("validates timing data in queued automatic scene triggers", () => {
     ...validEntry,
     repeatable: "yes",
   }), false);
+});
+
+test("emits a state change when duplicate queued triggers are discarded during a queue drain", () => {
+  const entry = {
+    key: "scene:trigger",
+    sceneId: "scene",
+    triggerId: "trigger",
+    priority: 1,
+    matchedEventIds: ["domain_event_1"],
+    dueAtPeriod: 0,
+  };
+  const game = createAutomaticQueueGame({
+    time: { day: 1, periodIndex: 0 },
+    pending: [entry, { ...entry }],
+  });
+
+  game.processPendingAutomaticScenes();
+
+  assert.deepEqual(game.getRemainingQueue(), []);
+  assert.equal(game.stateChangeEvents.length, 2);
+  assert.deepEqual(game.stateChangeEvents.at(-1).pendingAutoSceneTriggers, []);
 });
 
 test("removes expired automatic scene triggers without disturbing unexpired entries", () => {

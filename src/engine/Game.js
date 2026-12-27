@@ -1143,6 +1143,7 @@ export class Game {
           this.state.updatePendingAutoSceneTriggers(
             unexpiredPending.filter((entry) => !processedTriggerKeys.has(entry.key)),
           );
+          this.events.emit("game:state-changed", this.getSnapshot());
         }
         const availablePending = unexpiredPending.filter(
           (entry) => !processedTriggerKeys.has(entry.key),
