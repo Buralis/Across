@@ -440,6 +440,20 @@ test("does not block automatic time passage when a queued trigger's live conditi
   assert.equal(game.hasDueAutomaticSceneTrigger(), false);
 });
 
+test("does not treat automatic scene triggers as due when the current period is unsafe", () => {
+  const game = Object.create(Game.prototype);
+  game.time = {
+    getSnapshot: () => ({ day: Number.MAX_SAFE_INTEGER, periodIndex: 3 }),
+  };
+  game.getSnapshot = () => ({
+    pendingAutoSceneTriggers: [
+      { sceneId: "scene", triggerId: "trigger" },
+    ],
+  });
+
+  assert.equal(game.hasDueAutomaticSceneTrigger(), false);
+});
+
 test("keeps an automatic scene trigger due through its final valid period", () => {
   const game = Object.create(Game.prototype);
   game.time = { getSnapshot: () => ({ day: 3, periodIndex: 0 }) };

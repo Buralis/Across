@@ -96,7 +96,7 @@ const MAX_AUTOMATIC_PASS_TIME_PERIODS =
 function getAbsoluteGamePeriod(time) {
   if (
     !time ||
-    !Number.isInteger(time.day) ||
+    !Number.isSafeInteger(time.day) ||
     time.day < 1 ||
     !Number.isInteger(time.periodIndex) ||
     time.periodIndex < 0 ||
@@ -104,7 +104,8 @@ function getAbsoluteGamePeriod(time) {
   ) {
     return null;
   }
-  return (time.day - 1) * TimeManager.PERIODS.length + time.periodIndex;
+  const period = (time.day - 1) * TimeManager.PERIODS.length + time.periodIndex;
+  return Number.isSafeInteger(period) ? period : null;
 }
 
 export class Game {
