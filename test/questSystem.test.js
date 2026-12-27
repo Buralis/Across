@@ -256,6 +256,61 @@ test("a failed destination stage keeps the quest on its completed previous stage
   assert.equal(requestedTriggers.length, 1);
 });
 
+test("a quest outcome is not published when its effects fail", async () => {
+  const game = await createStartedGame();
+  const quest = {
+    id: "quest_failed_outcome_test",
+    title: "An Unaffordable Reward",
+    description: "Its reward cannot be applied.",
+    category: "miscellaneous",
+    priority: 10,
+    startingConditions: [],
+    allowAbandon: true,
+    objectives: [
+      {
+        id: "complete",
+        title: "Complete",
+        description: "Finish the quest.",
+        stageId: "final",
+        conditions: [],
+      },
+    ],
+    stages: [{ id: "final", title: "Final", objectiveIds: ["complete"] }],
+    completionConditions: [],
+    failureConditions: [],
+    rewards: [{ type: "money", target: "money", value: -999999 }],
+    consequences: [],
+    abandonConsequences: [],
+  };
+  game.content.registerCollection("quests", [
+    ...game.content.getCollection("quests"),
+    quest,
+  ]);
+  assert.equal(game.startQuest(quest.id).success, true);
+
+  const initialMoney = game.getSnapshot().money;
+  const completedEvents = [];
+  game.events.subscribe("quest:completed", (event) => completedEvents.push(event));
+  const failed = game.completeQuest(quest.id);
+  assert.equal(failed.success, false);
+  assert.match(failed.message, /money below zero/i);
+  let record = game.getSnapshot().questProgress.quests[quest.id];
+  assert.equal(record.status, "active");
+  assert.equal(record.outcome, null);
+  assert.equal(record.outcomeEffectsApplied, false);
+  assert.equal(game.getSnapshot().money, initialMoney);
+  assert.equal(completedEvents.length, 0);
+
+  quest.rewards[0].value = 5;
+  const retried = game.completeQuest(quest.id);
+  assert.equal(retried.success, true);
+  record = game.getSnapshot().questProgress.quests[quest.id];
+  assert.equal(record.status, "completed");
+  assert.equal(record.outcomeEffectsApplied, true);
+  assert.equal(game.getSnapshot().money, initialMoney + 5);
+  assert.equal(completedEvents.length, 1);
+});
+
 test("eligible quests auto-start and objectives grant rewards exactly once", async () => {
   const storage = new MemorySaveStorage();
   const game = await createStartedGame(storage);
