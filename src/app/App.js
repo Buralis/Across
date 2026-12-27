@@ -4,7 +4,7 @@ import {
 } from "../ui/screens/GameScreen.js";
 import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
-import { analyzeSceneFlow } from "../systems/SceneFlowAnalyzer.js";
+import { analyzeSceneFlow, analyzeSceneJumpTargets } from "../systems/SceneFlowAnalyzer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
 import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields } from "../ui/screens/ContentPacksScreen.js";
 
@@ -1111,11 +1111,13 @@ export class App {
               const startId = startSelect?.value ?? "";
               const currentSceneId = this.root.querySelector('input[name="id"]')?.value.trim() ?? "";
               const flow = analyzeSceneFlow(draftBlocks, startId, currentSceneId);
+              const sceneDefinitions = (pack.categories?.scenes ?? []).map((item) => item.definition ?? item);
+              const jumpIssues = analyzeSceneJumpTargets(draftBlocks, sceneDefinitions);
               const summary = this.root.querySelector("[data-scene-flow-summary]");
               if (summary) {
                 const reachableCount = flow.reachable.size;
                 const total = draftBlocks.filter((block) => block.id).length;
-                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size + flow.contentIssues.length + flow.startBlockIssues.length + flow.automaticCycles.length + flow.branchFallthroughs.length;
+                const warningCount = flow.unreachable.length + flow.invalidDestinations.length + flow.duplicateIds.size + flow.contentIssues.length + flow.startBlockIssues.length + flow.automaticCycles.length + flow.branchFallthroughs.length + jumpIssues.length;
                 const parts = [reachableCount + " of " + total + " blocks reachable"];
                 if (flow.unreachable.length) parts.push(flow.unreachable.length + " unreachable");
                 if (flow.invalidDestinations.length) parts.push(flow.invalidDestinations.length + " invalid destinations");
@@ -1124,6 +1126,7 @@ export class App {
                 if (flow.startBlockIssues.length) parts.push("invalid start block");
                 if (flow.automaticCycles.length) parts.push(flow.automaticCycles.length + " automatic loops");
                 if (flow.branchFallthroughs.length) parts.push(flow.branchFallthroughs.length + " possible branch fallthroughs");
+                if (jumpIssues.length) parts.push(jumpIssues.length + " invalid scene jumps");
                 parts.push(flow.edgeCount + " links");
                 summary.textContent = parts.join(" · ");
                 summary.dataset.hasWarnings = String(warningCount > 0);
@@ -1135,6 +1138,7 @@ export class App {
                   ...flow.startBlockIssues.map((entry) => entry.message),
                   ...flow.automaticCycles.map((entry) => entry.message),
                   ...flow.branchFallthroughs.map((entry) => entry.message),
+                  ...jumpIssues.map((entry) => entry.blockId + ": " + entry.message),
                 ].join("\n");
               }
               const diagnosticList = this.root.querySelector("[data-scene-flow-diagnostics]");
@@ -1147,6 +1151,7 @@ export class App {
                   ...flow.startBlockIssues.map((entry) => ({ blockId: entry.blockId, message: entry.message })),
                   ...flow.automaticCycles.flatMap((entry) => entry.blockIds.map((id) => ({ blockId: id, message: entry.message }))),
                   ...flow.branchFallthroughs.map((entry) => ({ blockId: entry.from, message: entry.message })),
+                  ...jumpIssues.map((entry) => ({ blockId: entry.blockId, message: entry.message })),
                 ];
                 diagnosticList.replaceChildren();
                 diagnostics.forEach((entry) => {

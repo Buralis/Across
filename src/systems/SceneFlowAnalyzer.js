@@ -272,3 +272,48 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     edgeCount: edges.length,
   };
 }
+
+
+export function analyzeSceneJumpTargets(blocks, scenes) {
+  const sceneById = new Map(
+    (Array.isArray(scenes) ? scenes : [])
+      .filter((scene) => typeof scene?.id === "string" && scene.id)
+      .map((scene) => [scene.id, scene]),
+  );
+  const issues = [];
+
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (block?.type !== "jump" || !block.destination?.sceneId) continue;
+    const targetId = block.destination.sceneId;
+    const target = sceneById.get(targetId);
+
+    if (!target) {
+      issues.push({
+        blockId: block.id ?? "",
+        targetSceneId: targetId,
+        message: 'Jump targets unknown scene "' + targetId + '".',
+      });
+      continue;
+    }
+
+    if (!Array.isArray(target.blocks) || target.blocks.length === 0) {
+      issues.push({
+        blockId: block.id ?? "",
+        targetSceneId: targetId,
+        message: 'Jump target scene "' + targetId + '" has no blocks.',
+      });
+      continue;
+    }
+
+    const entryId = target.startBlockId ?? target.blocks[0]?.id;
+    if (typeof entryId !== "string" || !target.blocks.some((entry) => entry?.id === entryId)) {
+      issues.push({
+        blockId: block.id ?? "",
+        targetSceneId: targetId,
+        message: 'Jump target scene "' + targetId + '" has an invalid entry block.',
+      });
+    }
+  }
+
+  return issues;
+}
