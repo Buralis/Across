@@ -271,3 +271,85 @@ test("matches long overlapping sequences without recursive backtracking", () => 
   assert.equal(result[0].matchedEventIds.length, steps.length);
   assert.equal(result[0].matchedEventIds.at(-1), events.at(-1).eventId);
 });
+
+
+test("blocks a non-repeatable trigger after its own first activation", () => {
+  const events = [
+    { eventId: "domain_event_4", type: "quest.completed", payload: { questId: "intro" }, time: at(2, 0) },
+  ];
+  const manager = createManager([{
+    id: "after_intro",
+    autoTriggers: [{ id: "intro_done", steps: [{ eventType: "quest.completed", match: { questId: "intro" } }] }],
+  }], events, {
+    autoSceneTriggerHistory: {
+      "after_intro:intro_done": {
+        activationCount: 1,
+        lastActivatedEventSequence: 3,
+      },
+    },
+  });
+
+  assert.deepEqual(manager.evaluate(events[0]), []);
+});
+
+test("repeatable triggers require a completely new event sequence after activation", () => {
+  const events = [
+    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "a" }, time: at(1, 0) },
+    { eventId: "domain_event_2", type: "location.visited", payload: { locationId: "home" }, time: at(1, 1) },
+    { eventId: "domain_event_3", type: "quest.completed", payload: { questId: "a" }, time: at(1, 2) },
+    { eventId: "domain_event_4", type: "location.visited", payload: { locationId: "home" }, time: at(1, 3) },
+    { eventId: "domain_event_5", type: "quest.completed", payload: { questId: "a" }, time: at(2, 0) },
+    { eventId: "domain_event_6", type: "location.visited", payload: { locationId: "home" }, time: at(2, 1) },
+  ];
+  const manager = createManager([{
+    id: "repeat_scene",
+    autoTriggers: [{
+      id: "quest_then_home",
+      repeatable: true,
+      steps: [
+        { eventType: "quest.completed", match: { questId: "a" } },
+        { eventType: "location.visited", match: { locationId: "home" } },
+      ],
+    }],
+  }], events, {
+    autoSceneTriggerHistory: {
+      "repeat_scene:quest_then_home": {
+        activationCount: 1,
+        lastActivatedEventSequence: 3,
+      },
+    },
+  });
+
+  assert.deepEqual(manager.evaluate(events[3]), []);
+  assert.deepEqual(manager.evaluate(events[5])[0]?.matchedEventIds, [
+    "domain_event_5",
+    "domain_event_6",
+  ]);
+});
+
+test("revalidates queued repeatable triggers against the last activation sequence", () => {
+  const events = [
+    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "a" }, time: at(1, 0) },
+  ];
+  const manager = createManager([{
+    id: "repeat_scene",
+    autoTriggers: [{
+      id: "repeat",
+      repeatable: true,
+      steps: [{ eventType: "quest.completed", match: { questId: "a" } }],
+    }],
+  }], events, {
+    autoSceneTriggerHistory: {
+      "repeat_scene:repeat": {
+        activationCount: 1,
+        lastActivatedEventSequence: 1,
+      },
+    },
+  });
+
+  assert.equal(manager.isCandidateValid({
+    sceneId: "repeat_scene",
+    triggerId: "repeat",
+    matchedEventIds: ["domain_event_1"],
+  }, at(1, 1)), false);
+});

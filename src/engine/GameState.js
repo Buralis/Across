@@ -87,6 +87,7 @@ export class GameState {
       gameVariables: {},
       sceneChoices: {},
       sceneVisits: {},
+      autoSceneTriggerHistory: {},
       pendingAutoSceneTriggers: [],
       activeEffects: [],
       nextEffectSequence: 1,
@@ -101,6 +102,7 @@ export class GameState {
     const restoredState = structuredClone(snapshot);
     restoredState.domainEvents ??= [];
     restoredState.nextDomainEventSequence ??= 1;
+    restoredState.autoSceneTriggerHistory ??= {};
     const previousState = this.state;
     const previousReservations = this.domainEventReservations;
     this.state = restoredState;
@@ -246,6 +248,41 @@ export class GameState {
 
   updateScene(sceneState) {
     this.state.scene = structuredClone(sceneState);
+  }
+
+  recordAutomaticSceneTriggerActivation({
+    sceneId,
+    triggerId,
+    eventId,
+    matchedEventIds,
+    time,
+  }) {
+    const eventMatch = typeof eventId === "string"
+      ? /^domain_event_([1-9]\\d*)$/.exec(eventId)
+      : null;
+    if (
+      typeof sceneId !== "string" || !sceneId.trim() ||
+      typeof triggerId !== "string" || !triggerId.trim() ||
+      !eventMatch ||
+      !Array.isArray(matchedEventIds) || matchedEventIds.length === 0 ||
+      matchedEventIds.some((id) =>
+        typeof id !== "string" || !/^domain_event_[1-9]\\d*$/.test(id)
+      ) ||
+      !time || !Number.isInteger(time.day) || time.day < 1 ||
+      !Number.isInteger(time.periodIndex) || time.periodIndex < 0 || time.periodIndex >= 4
+    ) {
+      throw new Error("Automatic scene trigger activations require valid event and time data.");
+    }
+
+    this.state.autoSceneTriggerHistory ??= {};
+    const key = sceneId + ":" + triggerId;
+    const previous = this.state.autoSceneTriggerHistory[key];
+    this.state.autoSceneTriggerHistory[key] = {
+      activationCount: (previous?.activationCount ?? 0) + 1,
+      lastActivatedEventSequence: Number(eventMatch[1]),
+      lastMatchedEventIds: [...matchedEventIds],
+      lastActivatedAt: structuredClone(time),
+    };
   }
 
   updatePendingAutoSceneTriggers(triggers) {

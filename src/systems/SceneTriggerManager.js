@@ -22,6 +22,26 @@ function matchesPayload(payload, filters) {
   });
 }
 
+function eventSequence(eventId) {
+  const match = typeof eventId === "string"
+    ? /^domain_event_([1-9]\\d*)$/.exec(eventId)
+    : null;
+  return match ? Number(match[1]) : null;
+}
+
+function getActivationRecord(state, sceneId, triggerId) {
+  return state.autoSceneTriggerHistory?.[sceneId + ":" + triggerId] ?? null;
+}
+
+function usesFreshEvents(matchedEventIds, activation) {
+  const lastActivationSequence = activation?.lastActivatedEventSequence;
+  if (!Number.isSafeInteger(lastActivationSequence)) return true;
+  return matchedEventIds.every((eventId) => {
+    const sequence = eventSequence(eventId);
+    return sequence !== null && sequence > lastActivationSequence;
+  });
+}
+
 function absolutePeriod(time) {
   if (
     !isRecord(time) ||
@@ -81,9 +101,11 @@ export class SceneTriggerManager {
     const candidates = [];
     for (const scene of this.getScenes()) {
       for (const trigger of scene.autoTriggers ?? []) {
+        const activation = getActivationRecord(state, scene.id, trigger.id);
         if (
           !trigger.repeatable &&
-          (state.sceneVisits?.[scene.id] ?? 0) > 0
+          ((activation?.activationCount ?? 0) > 0 ||
+            (state.sceneVisits?.[scene.id] ?? 0) > 0)
         ) {
           continue;
         }
@@ -119,7 +141,7 @@ export class SceneTriggerManager {
           history,
           event,
         );
-        if (!matched) continue;
+        if (!matched || !usesFreshEvents(matched, activation)) continue;
         candidates.push({
           sceneId: scene.id,
           triggerId: trigger.id,
@@ -150,7 +172,15 @@ export class SceneTriggerManager {
     if (!trigger) return false;
 
     const state = this.getGameState();
-    if (!trigger.repeatable && (state.sceneVisits?.[scene.id] ?? 0) > 0) {
+    const activation = getActivationRecord(state, scene.id, trigger.id);
+    if (
+      !trigger.repeatable &&
+      ((activation?.activationCount ?? 0) > 0 ||
+        (state.sceneVisits?.[scene.id] ?? 0) > 0)
+    ) {
+      return false;
+    }
+    if (!usesFreshEvents(candidate.matchedEventIds ?? [], activation)) {
       return false;
     }
     const history = Array.isArray(state.domainEvents) ? state.domainEvents : [];

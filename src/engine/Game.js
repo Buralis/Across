@@ -1018,6 +1018,20 @@ export class Game {
   handleAutomaticSceneEvent(event) {
     if (!this.sceneTriggerManager) return;
     try {
+      // Record the activation from the authoritative scene.started event.
+      // This also covers scenes that complete synchronously during launch.
+      if (
+        event?.type === "scene.started" &&
+        event.payload?.source?.type === "automatic"
+      ) {
+        this.state.recordAutomaticSceneTriggerActivation({
+          sceneId: event.payload.sceneId,
+          triggerId: event.payload.source.triggerId,
+          eventId: event.eventId,
+          matchedEventIds: event.payload.source.eventIds,
+          time: event.time,
+        });
+      }
       const candidates = this.sceneTriggerManager.evaluate(event);
       if (candidates.length === 0) return;
       const snapshot = this.getSnapshot();
@@ -1037,14 +1051,8 @@ export class Game {
           ? null
           : matchedPeriod + (candidate.delayDays ?? 0) * TimeManager.PERIODS.length;
         if (existingIndex >= 0) {
-          const existing = nextPending[existingIndex];
-          nextPending[existingIndex] = {
-            ...candidate,
-            key,
-            queuedAt: existing.queuedAt ?? event.eventId,
-            ...(dueAtPeriod !== null ? { dueAtPeriod } : {}),
-          };
-          changed = true;
+          // Keep the first matched sequence and its original due date. Later
+          // matching events must not keep postponing or replacing a queued run.
           continue;
         }
         nextPending.push({
@@ -1132,9 +1140,21 @@ export class Game {
         if (!result.success) {
           this.events.emit("game:notification", {
             success: false,
-            message: result.message ?? `Automatic scene "${currentMatch.sceneId}" could not be started.`,
+            message: result.message ?? ("Automatic scene \"" + currentMatch.sceneId + "\" could not be started."),
           });
           continue;
+        }
+
+        // Multiple triggers may independently qualify the same scene while
+        // another scene is running. They represent competing reasons to show
+        // that scene, not multiple consecutive copies of it.
+        const queuedAfterStart = this.getSnapshot().pendingAutoSceneTriggers;
+        const remainingPending = queuedAfterStart.filter(
+          (entry) => entry.sceneId !== currentMatch.sceneId,
+        );
+        if (remainingPending.length !== queuedAfterStart.length) {
+          this.state.updatePendingAutoSceneTriggers(remainingPending);
+          this.events.emit("game:state-changed", this.getSnapshot());
         }
         break;
       }
