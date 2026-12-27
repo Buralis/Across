@@ -1008,8 +1008,14 @@ export class Game {
     if (!this.getSnapshot().activity.mainActivityId) {
       this.ensureActivitySelection();
     }
-    const state = this.getSnapshot();
 
+    // A save should normally point at an interactive block. Re-run automatic
+    // navigation on restore as a recovery path for interrupted/older saves.
+    if (this.getSnapshot().scene.active) {
+      this.sceneManager.resume();
+    }
+
+    const state = this.getSnapshot();
     this.events.emit("game:state-restored", state);
     this.events.emit("game:state-changed", state);
     return state;

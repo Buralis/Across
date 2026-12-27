@@ -42,6 +42,27 @@ test("text-only scenes advance in order and notify completion", async () => {
   assert.equal(completion.rootSceneId, "scene_text_only");
 });
 
+test("loading an active scene preserves its current block and media", async () => {
+  const game = await createStartedGame();
+  game.launchScene("scene_image_sequence");
+  game.continueScene();
+
+  const before = game.getSceneView();
+  assert.equal(before.block.id, "image_02_text");
+  assert.equal(before.media.src, "assets/scenes/test/scene_apartment.svg");
+
+  const resumedEvents = [];
+  game.events.subscribe("scene:resumed", (view) => resumedEvents.push(view));
+  const snapshot = game.getSnapshot();
+  game.restoreSnapshot(snapshot);
+
+  const after = game.getSceneView();
+  assert.equal(after.active, true);
+  assert.equal(after.block.id, before.block.id);
+  assert.equal(after.media.src, before.media.src);
+  assert.equal(resumedEvents.length, 1);
+});
+
 test("media blocks persist, replace, and hide scene media", async () => {
   const game = await createStartedGame();
   game.launchScene("scene_image_sequence");

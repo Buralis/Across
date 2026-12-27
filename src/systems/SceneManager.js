@@ -168,6 +168,29 @@ export class SceneManager {
     };
   }
 
+  resume() {
+    const session = this.getCurrentSession();
+    if (!session.active) {
+      return {
+        success: false,
+        message: "No active scene is available to resume.",
+        active: false,
+        view: this.getView(),
+      };
+    }
+
+    const navigation = this.processAutomaticBlocks();
+    if (!navigation.success) return navigation;
+
+    if (this.getCurrentSession().active) {
+      const view = this.getView();
+      this.events.emit("scene:resumed", view);
+      return { ...navigation, resumed: true, view };
+    }
+
+    return { ...navigation, resumed: true, view: this.getView() };
+  }
+
   continue() {
     const session = this.getCurrentSession();
     if (!session.active) {

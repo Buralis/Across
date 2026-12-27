@@ -45,6 +45,53 @@ test("emits scene:started before an automatic entry block can complete the scene
   );
 });
 
+test("resumes an active scene by processing pending automatic blocks", () => {
+  let applied = 0;
+  const { manager, getState, setSceneState, emittedEvents } = createManager([{
+    id: "recoverable",
+    blocks: [
+      { id: "entry", type: "text", content: "Start" },
+      {
+        id: "recover_effect",
+        type: "effect",
+        effects: [{ type: "money", target: "money", value: 5 }],
+      },
+      { id: "continue", type: "text", content: "Continue" },
+    ],
+  }]);
+  manager.applyEffects = () => {
+    applied += 1;
+    return { success: true, notifications: [] };
+  };
+
+  assert.equal(manager.start("recoverable").success, true);
+  const interrupted = getState().scene;
+  setSceneState({ ...interrupted, blockId: "recover_effect" });
+
+  const result = manager.resume();
+
+  assert.equal(result.success, true);
+  assert.equal(result.resumed, true);
+  assert.equal(getState().scene.active, true);
+  assert.equal(getState().scene.blockId, "continue");
+  assert.equal(applied, 1);
+  assert.equal(
+    emittedEvents.filter((event) => event.type === "scene:resumed").length,
+    1,
+  );
+  assert.equal(
+    emittedEvents.filter((event) => event.type === "scene:started").length,
+    1,
+  );
+});
+
+test("does not resume when no scene is active", () => {
+  const { manager } = createManager([]);
+  const result = manager.resume();
+  assert.equal(result.success, false);
+  assert.match(result.message, /No active scene/);
+});
+
 test("refuses to start a scene without blocks", () => {
   const { manager, getState } = createManager([{ id: "empty", blocks: [] }]);
   const result = manager.start("empty");
