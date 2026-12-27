@@ -84,6 +84,28 @@ export function areSceneProgressReferencesValid(choices, checks, scenesById = nu
   return true;
 }
 
+export function areActiveSceneProgressConsistent({
+  sceneId,
+  rootSceneId = sceneId,
+  blockId,
+  visitedSceneIds,
+  blockHistory,
+} = {}) {
+  if (blockHistory === undefined) return true;
+  if (!Array.isArray(blockHistory) || blockHistory.length === 0) return false;
+  const firstVisit = blockHistory[0];
+  const lastVisit = blockHistory.at(-1);
+  if (rootSceneId && firstVisit.sceneId !== rootSceneId) return false;
+  if (lastVisit.sceneId !== sceneId || lastVisit.blockId !== blockId) return false;
+  if (visitedSceneIds !== undefined) {
+    if (!Array.isArray(visitedSceneIds)) return false;
+    const scenesInHistory = [...new Set(blockHistory.map((visit) => visit.sceneId))];
+    if (scenesInHistory.length !== visitedSceneIds.length ||
+      scenesInHistory.some((id, index) => id !== visitedSceneIds[index])) return false;
+  }
+  return true;
+}
+
 export function areSceneVisitsConsistent({
   sceneId,
   rootSceneId = sceneId,

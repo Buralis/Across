@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { areSceneProgressReferencesValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
+import { areSceneProgressReferencesValid, areActiveSceneProgressConsistent, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
 
 const validEntry = {
   sceneId: "intro",
@@ -243,4 +243,26 @@ test("requires visited scene order to match the unique scene path in block histo
     visitedSceneIds: ["intro", "follow_up", "missing"],
     blockHistory,
   }), false);
+});
+
+
+test("validates active scene block paths against their current pointer and visited order", () => {
+  const blockHistory = [
+    { sceneId: "intro", blockId: "start", blockType: "text" },
+    { sceneId: "intro", blockId: "jump", blockType: "jump" },
+    { sceneId: "follow_up", blockId: "entry", blockType: "text" },
+  ];
+  const valid = {
+    sceneId: "follow_up",
+    rootSceneId: "intro",
+    blockId: "entry",
+    visitedSceneIds: ["intro", "follow_up"],
+    blockHistory,
+  };
+  assert.equal(areActiveSceneProgressConsistent(valid), true);
+  assert.equal(areActiveSceneProgressConsistent({ ...valid, blockId: "start" }), false);
+  assert.equal(areActiveSceneProgressConsistent({ ...valid, rootSceneId: "follow_up" }), false);
+  assert.equal(areActiveSceneProgressConsistent({ ...valid, visitedSceneIds: ["follow_up", "intro"] }), false);
+  assert.equal(areActiveSceneProgressConsistent({ ...valid, blockHistory: [] }), false);
+  assert.equal(areActiveSceneProgressConsistent({ sceneId: "intro", blockId: "start" }), true);
 });
