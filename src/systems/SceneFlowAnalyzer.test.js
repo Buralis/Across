@@ -2,6 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences, analyzeSceneVisitReferences } from "./SceneFlowAnalyzer.js";
 
+test("validates optional media presentation properties on hide blocks", () => {
+  const valid = analyzeSceneFlow([
+    { id: "hide", type: "media", action: "hide", alt: "", controls: false, autoplay: false },
+    { id: "end", type: "end" },
+  ]);
+  assert.equal(valid.contentIssues.length, 0);
+
+  const invalid = analyzeSceneFlow([
+    { id: "hide", type: "media", action: "hide", alt: 42, controls: "no", autoplay: 1 },
+    { id: "end", type: "end" },
+  ]);
+  assert.equal(invalid.contentIssues.length, 3);
+  assert.match(invalid.contentIssues[0].message, /alt text/);
+  assert.match(invalid.contentIssues[1].message, /controls/);
+  assert.match(invalid.contentIssues[2].message, /autoplay/);
+});
+
 test("validates waitForContinue on hide media blocks", () => {
   const valid = analyzeSceneFlow([
     { id: "hide", type: "media", action: "hide", waitForContinue: true },

@@ -84,10 +84,10 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
             issue(block, "Image media cannot define video controls or autoplay.");
           }
         }
-        if (block.alt !== undefined && typeof block.alt !== "string") issue(block, "Media alt text must be a string.");
-        if (block.controls !== undefined && typeof block.controls !== "boolean") issue(block, "Media controls must be a boolean.");
-        if (block.autoplay !== undefined && typeof block.autoplay !== "boolean") issue(block, "Media autoplay must be a boolean.");
       }
+      if (block.alt !== undefined && typeof block.alt !== "string") issue(block, "Media alt text must be a string.");
+      if (block.controls !== undefined && typeof block.controls !== "boolean") issue(block, "Media controls must be a boolean.");
+      if (block.autoplay !== undefined && typeof block.autoplay !== "boolean") issue(block, "Media autoplay must be a boolean.");
       if (block.waitForContinue !== undefined && typeof block.waitForContinue !== "boolean") {
         issue(block, "Media waitForContinue must be a boolean.");
       }
