@@ -2800,6 +2800,7 @@ export class App {
     });
   }
   renderSceneScreen({ refreshShell = false } = {}) {
+    const snapshot = this.game.getSnapshot();
     const view = this.game.getSceneView();
     if (!view.active) {
       this.screen = "game";
