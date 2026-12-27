@@ -238,6 +238,16 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     if (!cycleIndexes.has(id)) visitAutomatic(id);
   }
 
+  const startBlockIssues = [];
+  const firstBlockId = entries.find((block) => typeof block?.id === "string" && block.id.trim())?.id ?? "";
+  const start = startBlockId ? (ids.has(startBlockId) ? startBlockId : "") : firstBlockId;
+  if (startBlockId && !ids.has(startBlockId)) {
+    startBlockIssues.push({
+      blockId: startBlockId,
+      message: 'Scene "' + sceneId + '" has an invalid configured start block "' + startBlockId + '".',
+    });
+  }
+
   // Track automatic-only reachability separately from ordinary reachability.
   // A cross-scene loop is only a guaranteed automatic loop when every jump in
   // the route can run without waiting for player input.
@@ -252,15 +262,6 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     automaticPending.push(...(automaticGraph.get(current) ?? []));
   }
 
-  const startBlockIssues = [];
-  const firstBlockId = entries.find((block) => typeof block?.id === "string" && block.id.trim())?.id ?? "";
-  const start = startBlockId ? (ids.has(startBlockId) ? startBlockId : "") : firstBlockId;
-  if (startBlockId && !ids.has(startBlockId)) {
-    startBlockIssues.push({
-      blockId: startBlockId,
-      message: 'Scene "' + sceneId + '" has an invalid configured start block "' + startBlockId + '".',
-    });
-  }
   const reachable = new Set();
   const pending = start ? [start] : [];
   while (pending.length) {
