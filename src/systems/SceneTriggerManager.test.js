@@ -7,7 +7,7 @@ function createManager(scenes, domainEvents = [], stateOverrides = {}) {
     domainEvents,
     autoSceneTriggerHistory: {},
     sceneVisits: {},
-    time: { day: 1, periodIndex: 0, weekdayName: "Monday", periodName: "morning" },
+    time: { day: 1, periodIndex: 0, weekdayName: "Monday", periodName: "Morning" },
     ...stateOverrides,
   };
   const manager = new SceneTriggerManager({
@@ -127,18 +127,22 @@ test("allows a repeatable trigger only with events newer than its previous activ
 
 test("checks allowed days and periods", () => {
   const { manager } = createManager([]);
-  assert.equal(manager.isAvailableBySchedule({ days: ["Monday"], periods: ["evening"] }, {
+  assert.equal(manager.isAvailableBySchedule({ days: ["Monday"], periods: ["Evening"] }, {
     weekdayName: "Monday",
-    periodName: "evening",
+    periodName: "Evening",
   }), true);
   assert.equal(manager.isAvailableBySchedule({ days: ["Tuesday"] }, {
     weekdayName: "Monday",
-    periodName: "morning",
+    periodName: "Morning",
   }), false);
   assert.equal(manager.isAvailableBySchedule({ days: ["*"], periods: ["*"] }, {
     weekdayName: "Monday",
-    periodName: "morning",
+    periodName: "Morning",
   }), true);
+  assert.equal(manager.isAvailableBySchedule({ periods: ["evening"] }, {
+    weekdayName: "Monday",
+    periodName: "Evening",
+  }), false);
 });
 
 test("validates queued candidates against current scene and trigger content", () => {
@@ -164,6 +168,6 @@ test("rejects queued candidates after their validity period expires", () => {
     expiresAtPeriod: 3,
   };
 
-  assert.equal(manager.isCandidateValid(candidate, { day: 2, periodIndex: 0, weekdayName: "Tuesday", periodName: "morning" }), false);
+  assert.equal(manager.isCandidateValid(candidate, { day: 2, periodIndex: 0, weekdayName: "Tuesday", periodName: "Morning" }), false);
   assert.equal(manager.isCandidateValid(candidate, { day: 1, periodIndex: 2, weekdayName: "Monday", periodName: "evening" }), true);
 });
