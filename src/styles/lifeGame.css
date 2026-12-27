@@ -1577,3 +1577,93 @@
 .scene-screen__portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .scene-screen__portrait--fallback span { color: rgb(232 203 169 / 90%); font-family: Georgia, serif; font-size: 1.65rem; }
 .person-activity-card .visual-card__media img { object-position: center 25%; }
+
+/* Scene history inside the journal */
+.journal-group__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.journal-group__heading > span {
+  color: var(--life-muted);
+  font-size: 0.72rem;
+}
+.scene-history-list {
+  display: grid;
+  gap: 0.8rem;
+}
+.scene-history-entry {
+  display: grid;
+  gap: 0.7rem;
+  border: 1px solid var(--life-line);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  background: rgb(255 255 255 / 2%);
+}
+.scene-history-entry__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.scene-history-entry__header h3 {
+  margin: 0.35rem 0 0;
+  color: var(--life-ink);
+  font-size: 1rem;
+}
+.scene-history-entry__status {
+  flex: 0 0 auto;
+  border-radius: 20px;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.scene-history-entry__status.is-completed {
+  color: #8bc4a2;
+  background: rgb(76 148 104 / 14%);
+}
+.scene-history-entry__status.is-interrupted {
+  color: #d7ad7b;
+  background: rgb(185 133 74 / 14%);
+}
+.scene-history-entry__time,
+.scene-history-entry__route p {
+  margin: 0;
+  color: var(--life-muted);
+  font-size: 0.75rem;
+}
+.scene-history-entry__route,
+.scene-history-entry__decisions {
+  display: grid;
+  gap: 0.35rem;
+}
+.scene-history-entry__route > span,
+.scene-history-entry__decisions > strong {
+  color: var(--life-accent-bright);
+  font-size: 0.65rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.scene-history-entry__decisions ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scene-history-entry__decisions li {
+  display: grid;
+  gap: 0.12rem;
+  border-left: 2px solid var(--life-line);
+  padding-left: 0.65rem;
+  color: var(--life-ink);
+  font-size: 0.78rem;
+}
+.scene-history-entry__decisions li span {
+  color: var(--life-muted);
+  font-size: 0.68rem;
+}

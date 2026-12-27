@@ -129,6 +129,20 @@ test("video and mixed media scenes use the unified media block", async () => {
   assert.equal(game.getSceneView().active, false);
 });
 
+test("scene journal view exposes readable scene titles, decisions, and visit routes", async () => {
+  const game = await createStartedGame();
+  game.launchScene("scene_jump_test");
+  game.continueScene();
+  game.continueScene();
+
+  const history = game.getSceneHistoryView();
+  assert.equal(history.length, 1);
+  assert.equal(history[0].title.length > 0, true);
+  assert.equal(history[0].completed, true);
+  assert.ok(history[0].visitedScenes.length >= 2);
+  assert.equal(history[0].sourceLabel.length > 0, true);
+});
+
 test("choices support availability, multiple decisions, and state effects", async () => {
   const game = await createStartedGame();
   const initialMoney = game.getSnapshot().money;

@@ -888,6 +888,70 @@ export class Game {
     return event;
   }
 
+  getSceneHistoryView() {
+    const state = this.getSnapshot();
+    const scenes = new Map(this.content.getCollection("scenes").map((scene) => [scene.id, scene]));
+    const npcs = new Map(this.content.getCollection("npcs").map((npc) => [npc.id, `${npc.firstName} ${npc.lastName}`]));
+    const mainActivities = new Map(this.content.getCollection("mainActivities").map((activity) => [activity.id, activity]));
+    const subActivities = new Map(this.content.getCollection("subActivities").map((activity) => [activity.id, activity]));
+    const quests = new Map(this.content.getCollection("quests").map((quest) => [quest.id, quest]));
+
+    return [...(state.scene.history ?? [])].reverse().map((entry, index) => {
+      const scene = scenes.get(entry.sceneId);
+      const source = entry.source;
+      let sourceLabel = "Free scene";
+      if (source?.type === "npc") sourceLabel = npcs.get(source.npcId) ?? "Unknown person";
+      if (source?.type === "activity") {
+        const main = mainActivities.get(source.mainActivityId);
+        const sub = subActivities.get(source.subActivityId);
+        sourceLabel = [main?.name, sub?.name].filter(Boolean).join(" · ") || "Activity";
+      }
+      if (source?.type === "quest") sourceLabel = quests.get(source.questId)?.title ?? "Quest";
+
+      const visitedSceneIds = entry.visitedSceneIds?.length
+        ? entry.visitedSceneIds
+        : [entry.sceneId];
+      const choices = (entry.choices ?? []).map((choice) => {
+        const choiceScene = scenes.get(choice.sceneId);
+        const block = choiceScene?.blocks?.find((candidate) => candidate.id === choice.blockId);
+        const option = block?.choices?.find((candidate) => candidate.id === choice.choiceId);
+        return {
+          sceneTitle: choiceScene?.interaction?.title ?? choiceScene?.title ?? choice.sceneId,
+          text: option?.text ?? option?.label ?? option?.title ?? choice.choiceId,
+        };
+      });
+      const checks = (entry.checks ?? []).map((check) => ({
+        sceneTitle: scenes.get(check.sceneId)?.interaction?.title ??
+          scenes.get(check.sceneId)?.title ?? check.sceneId,
+        prompt: scenes.get(check.sceneId)?.blocks?.find((block) => block.id === check.blockId)?.prompt ?? "Skill check",
+        roll: check.result?.roll,
+        target: check.result?.target,
+        outcome: check.result?.outcome ?? (check.result?.success ? "success" : "failure"),
+      }));
+      return {
+        id: `${entry.sceneId ?? "scene"}-${entry.startedAt?.day ?? 0}-${entry.startedAt?.periodIndex ?? 0}-${index}`,
+        title: scene?.interaction?.title ?? scene?.title ?? entry.sceneId ?? "Untitled scene",
+        sourceLabel,
+        completed: entry.completed === true,
+        outcomeLabel: entry.completed === true ? "Completed" : "Interrupted",
+        startedAt: entry.startedAt ? {
+          day: entry.startedAt.day,
+          periodName: TimeManager.PERIODS[entry.startedAt.periodIndex],
+        } : null,
+        endedAt: entry.endedAt ? {
+          day: entry.endedAt.day,
+          periodName: TimeManager.PERIODS[entry.endedAt.periodIndex],
+        } : null,
+        visitedScenes: [...new Set(visitedSceneIds)].map((id) => {
+          const visited = scenes.get(id);
+          return visited?.interaction?.title ?? visited?.title ?? id;
+        }),
+        choices,
+        checks,
+      };
+    });
+  }
+
   getQuestJournalView() {
     if (!this.questManager) {
       throw new Error("Game content must be loaded before requesting the quest journal.");

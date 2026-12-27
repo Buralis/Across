@@ -2517,6 +2517,7 @@ export class App {
       this.game.getQuestJournalView(),
       this.game.getInfluenceView(),
       this.game.getPortraitView(),
+      this.game.getSceneHistoryView(),
     );
 
     this.root.querySelectorAll("[data-game-panel]").forEach((control) => {

@@ -125,6 +125,7 @@ export function renderPlayerSidebar(
   locations = [],
   influences = [],
   portrait = null,
+  sceneHistory = [],
 ) {
   const player = state.player ?? {};
   const attributes = player.attributes ?? {};
@@ -433,19 +434,64 @@ function renderQuestCard(quest) {
   `;
 }
 
-function renderJournal(quests) {
+function renderSceneHistory(entries = []) {
+  if (!entries.length) {
+    return '<p class="context-panel__empty">Completed conversations and story scenes will appear here.</p>';
+  }
+
+  return `
+    <div class="scene-history-list">
+      ${entries.map((entry) => `
+        <article class="scene-history-entry">
+          <div class="scene-history-entry__header">
+            <div>
+              <span class="journal-quest__category">${escapeHtml(entry.sourceLabel)}</span>
+              <h3>${escapeHtml(entry.title)}</h3>
+            </div>
+            <span class="scene-history-entry__status ${entry.completed ? "is-completed" : "is-interrupted"}">${escapeHtml(entry.outcomeLabel)}</span>
+          </div>
+          <p class="scene-history-entry__time">
+            ${entry.startedAt ? `Day ${escapeHtml(String(entry.startedAt.day))} · ${escapeHtml(entry.startedAt.periodName)}` : "Date unavailable"}
+            ${entry.endedAt && (entry.endedAt.day !== entry.startedAt?.day || entry.endedAt.periodName !== entry.startedAt?.periodName)
+              ? ` → Day ${escapeHtml(String(entry.endedAt.day))} · ${escapeHtml(entry.endedAt.periodName)}`
+              : ""}
+          </p>
+          ${entry.visitedScenes.length > 1 ? `
+            <div class="scene-history-entry__route">
+              <span>Visited</span>
+              <p>${entry.visitedScenes.map(escapeHtml).join(" → ")}</p>
+            </div>
+          ` : ""}
+          ${entry.choices.length ? `
+            <div class="scene-history-entry__decisions">
+              <strong>Choices made</strong>
+              <ul>${entry.choices.map((choice) => `<li><span>${escapeHtml(choice.sceneTitle)}</span>${escapeHtml(choice.text)}</li>`).join("")}</ul>
+            </div>
+          ` : ""}
+          ${entry.checks.length ? `
+            <div class="scene-history-entry__decisions">
+              <strong>Skill checks</strong>
+              <ul>${entry.checks.map((check) => `
+                <li><span>${escapeHtml(check.prompt)}</span>
+                  ${Number.isInteger(check.roll) ? `D100 ${escapeHtml(String(check.roll))} / ${escapeHtml(String(check.target))} · ${escapeHtml(String(check.outcome).replaceAll("_", " "))}` : escapeHtml(String(check.outcome))}
+                </li>
+              `).join("")}</ul>
+            </div>
+          ` : ""}
+        </article>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderJournal(quests, sceneHistory = []) {
   const journalQuests = (quests ?? []).filter((quest) =>
-    ["active", "suspended", "completed", "failed", "abandoned"].includes(
-      quest.status,
-    ),
+    ["active", "suspended", "completed", "failed", "abandoned"].includes(quest.status),
   );
-  const active = journalQuests.filter((quest) =>
-    ["active", "suspended"].includes(quest.status),
-  );
+  const active = journalQuests.filter((quest) => ["active", "suspended"].includes(quest.status));
   const completed = journalQuests.filter((quest) => quest.status === "completed");
-  const ended = journalQuests.filter((quest) =>
-    ["failed", "abandoned"].includes(quest.status),
-  );
+  const ended = journalQuests.filter((quest) => ["failed", "abandoned"].includes(quest.status));
+
   return `
     <section class="context-panel quest-journal" aria-labelledby="journal-heading">
       <header class="context-panel__header">
@@ -455,8 +501,16 @@ function renderJournal(quests) {
         </div>
         <button type="button" class="text-action" data-game-panel="activities">Back to your day</button>
       </header>
-      ${
-        journalQuests.length
+      <section class="journal-group" aria-labelledby="scene-history-heading">
+        <div class="journal-group__heading">
+          <h3 id="scene-history-heading">Story so far</h3>
+          <span>${sceneHistory.length} ${sceneHistory.length === 1 ? "entry" : "entries"}</span>
+        </div>
+        ${renderSceneHistory(sceneHistory)}
+      </section>
+      <section class="journal-group" aria-labelledby="quest-journal-heading">
+        <h3 id="quest-journal-heading">Quests</h3>
+        ${journalQuests.length
           ? [
               ["In progress", active],
               ["Completed", completed],
@@ -467,19 +521,19 @@ function renderJournal(quests) {
                 <div class="journal-quest-list">${entries.map(renderQuestCard).join("")}</div>
               </section>
             `).join("")
-          : '<p class="context-panel__empty">Nothing new to record yet. Your day is still unfolding.</p>'
-      }
+          : '<p class="context-panel__empty">No active or completed quests yet.</p>'
+        }
+      </section>
     </section>
   `;
 }
-
-function renderMainContent(state, panel, activityView, questView) {
+function renderMainContent(state, panel, activityView, questView, sceneHistory) {
   if (panel === "scene") {
     return '<section class="scene-host" aria-label="Current scene"></section>';
   }
 
   if (panel === "inventory") return renderInventory(state);
-  if (panel === "journal") return renderJournal(questView);
+  if (panel === "journal") return renderJournal(questView, sceneHistory);
 
   return activityView.selectedActivity
     ? renderSelectedActivity(state, activityView)
@@ -525,7 +579,7 @@ const dateLabel = `${formattedSeason} ${dayOfSeason}, Year ${year}`;
           </div>
         </header>
         <div class="life-game__content" aria-label="Game content">
-          ${renderMainContent(state, panel, activityView, questView)}
+          ${renderMainContent(state, panel, activityView, questView, sceneHistory)}
         </div>
       </main>
     </div>
