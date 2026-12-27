@@ -310,9 +310,9 @@ export class GameState {
       !matchedSequences || matchedSequences.length === 0 ||
       matchedSequences.some((sequence, index) =>
         !Number.isSafeInteger(sequence) || sequence < 1 ||
-        (index > 0 && sequence <= matchedSequences[index - 1])
+        (index > 0 && sequence <= matchedSequences[index - 1]) ||
+        sequence >= eventSequence
       ) ||
-      matchedSequences.at(-1) !== eventSequence ||
       absolutePeriod === null || !Number.isSafeInteger(absolutePeriod)
     ) {
       throw new Error("Automatic scene trigger activations require valid event and time data.");

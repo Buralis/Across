@@ -642,7 +642,7 @@ test("records automatic scene trigger activations and increments their count", (
   assert.deepEqual(state.getSnapshot().autoSceneTriggerHistory["scene_after_quest:after_quest"], {
     activationCount: 2,
     lastActivatedEventSequence: 4,
-    lastMatchedEventIds: ["domain_event_3"],
+    lastMatchedEventIds: ["domain_event_3", "domain_event_4"],
     lastActivatedAt: { day: 2, periodIndex: 2 },
   });
 });
@@ -660,8 +660,8 @@ test("rejects malformed automatic trigger activation event sequences", () => {
   for (const invalid of [
     { ...base, eventId: "domain_event_9007199254740992" },
     { ...base, matchedEventIds: ["domain_event_2", "domain_event_1"] },
-    { ...base, matchedEventIds: ["domain_event_1", "domain_event_2"] },
-    { ...base, matchedEventIds: ["domain_event_1", "domain_event_3", "domain_event_3"] },
+    { ...base, matchedEventIds: ["domain_event_1", "domain_event_3"] },
+    { ...base, matchedEventIds: ["domain_event_1", "domain_event_2", "domain_event_2"] },
     { ...base, time: { day: Number.MAX_SAFE_INTEGER, periodIndex: 3 } },
   ]) {
     assert.throws(() => state.recordAutomaticSceneTriggerActivation(invalid));
