@@ -98,3 +98,33 @@ test("domain event listeners cannot mutate events seen by later listeners or cal
   assert.equal(laterPayload.time.day, 1);
   assert.deepEqual(game.getDomainEvents(), [event]);
 });
+
+
+test("rejects domain events timestamped after the saved game clock", () => {
+  const game = createGameForDomainEvents();
+  const snapshot = game.getSnapshot();
+  snapshot.domainEvents = [{
+    eventId: "domain_event_1",
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: { day: 2, periodIndex: 0 },
+  }];
+  snapshot.nextDomainEventSequence = 2;
+  snapshot.time = { day: 1, periodIndex: 3, minutesConsumed: 0 };
+
+  assert.throws(() => game.validateSnapshot(snapshot), /player game state/);
+});
+
+test("accepts domain events at the exact saved game timestamp", () => {
+  const game = createGameForDomainEvents();
+  const snapshot = game.getSnapshot();
+  snapshot.domainEvents = [{
+    eventId: "domain_event_1",
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: structuredClone(snapshot.time),
+  }];
+  snapshot.nextDomainEventSequence = 2;
+
+  assert.doesNotThrow(() => game.validateSnapshot(snapshot));
+});

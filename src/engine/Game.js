@@ -25,6 +25,16 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function compareGameTimeMarkers(left, right) {
+  const leftValues = [left.day, left.periodIndex, left.minutesConsumed ?? 0];
+  const rightValues = [right.day, right.periodIndex, right.minutesConsumed ?? 0];
+  for (let index = 0; index < leftValues.length; index += 1) {
+    if (leftValues[index] !== rightValues[index]) {
+      return leftValues[index] - rightValues[index];
+    }
+  }
+  return 0;
+}
 function validateNumericRecord(value, label) {
   if (
     !isRecord(value) ||
@@ -1227,7 +1237,14 @@ export class Game {
           !Number.isInteger(event.time.periodIndex) ||
           event.time.periodIndex < 0 || event.time.periodIndex >= 4 ||
           (event.time.minutesConsumed !== undefined &&
-            (!Number.isInteger(event.time.minutesConsumed) || event.time.minutesConsumed < 0))
+            (!Number.isInteger(event.time.minutesConsumed) || event.time.minutesConsumed < 0)) ||
+          !isRecord(snapshot.time) ||
+          !Number.isInteger(snapshot.time.day) || snapshot.time.day < 1 ||
+          !Number.isInteger(snapshot.time.periodIndex) ||
+          snapshot.time.periodIndex < 0 || snapshot.time.periodIndex >= 4 ||
+          (snapshot.time.minutesConsumed !== undefined &&
+            (!Number.isInteger(snapshot.time.minutesConsumed) || snapshot.time.minutesConsumed < 0)) ||
+          compareGameTimeMarkers(event.time, snapshot.time) > 0
         ) {
           return true;
         }
