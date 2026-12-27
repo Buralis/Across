@@ -2,6 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GameState } from "./GameState.js";
 
+test("initial scene state defaults media visibility to visible", () => {
+  const state = new GameState().getSnapshot();
+  assert.equal(state.scene.media, null);
+  assert.equal(state.scene.mediaHidden, false);
+});
+
 test("stores scene visit counts and includes them in save snapshots", () => {
   const state = new GameState();
   state.updateSceneVisits(["intro", "follow_up", "intro"]);

@@ -107,6 +107,7 @@ export class GameState {
         stepCount: 0,
         lastCheckResult: null,
         media: null,
+        mediaHidden: false,
         history: [],
         startedAt: null,
       },
