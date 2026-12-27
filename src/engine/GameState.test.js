@@ -646,3 +646,41 @@ test("records automatic scene trigger activations and increments their count", (
     lastActivatedAt: { day: 2, periodIndex: 2 },
   });
 });
+
+
+test("rebuilds automatic trigger activation history when restoring an older save", () => {
+  const legacyState = new GameState();
+  const firstId = legacyState.nextDomainEventId();
+  legacyState.recordDomainEvent({
+    eventId: firstId,
+    type: "quest.completed",
+    payload: { questId: "intro" },
+    time: { day: 1, periodIndex: 0 },
+  });
+  const startId = legacyState.nextDomainEventId();
+  legacyState.recordDomainEvent({
+    eventId: startId,
+    type: "scene.started",
+    payload: {
+      sceneId: "follow_up",
+      source: {
+        type: "automatic",
+        triggerId: "after_intro",
+        eventIds: [firstId],
+      },
+    },
+    time: { day: 1, periodIndex: 1 },
+  });
+  const snapshot = legacyState.getSnapshot();
+  delete snapshot.autoSceneTriggerHistory;
+
+  const restored = new GameState();
+  restored.restoreSnapshot(snapshot);
+
+  assert.deepEqual(restored.getSnapshot().autoSceneTriggerHistory["follow_up:after_intro"], {
+    activationCount: 1,
+    lastActivatedEventSequence: 2,
+    lastMatchedEventIds: ["domain_event_1"],
+    lastActivatedAt: { day: 1, periodIndex: 1 },
+  });
+});

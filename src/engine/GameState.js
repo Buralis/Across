@@ -115,6 +115,36 @@ export class GameState {
           this.state.nextDomainEventSequence <= lastSequence) {
         throw new Error("The stored domain event sequence is invalid.");
       }
+
+      // Older saves predate the dedicated trigger-activation index. Rebuild
+      // missing entries from their authoritative scene.started event records.
+      const legacyActivations = new Map();
+      for (const event of this.state.domainEvents) {
+        const source = event.payload?.source;
+        if (
+          event.type !== "scene.started" ||
+          source?.type !== "automatic" ||
+          typeof event.payload?.sceneId !== "string" ||
+          typeof source.triggerId !== "string" ||
+          !Array.isArray(source.eventIds) ||
+          source.eventIds.length === 0
+        ) {
+          continue;
+        }
+        const key = event.payload.sceneId + ":" + source.triggerId;
+        const previous = legacyActivations.get(key);
+        legacyActivations.set(key, {
+          activationCount: (previous?.activationCount ?? 0) + 1,
+          lastActivatedEventSequence: Number(event.eventId.slice("domain_event_".length)),
+          lastMatchedEventIds: [...source.eventIds],
+          lastActivatedAt: structuredClone(event.time),
+        });
+      }
+      for (const [key, activation] of legacyActivations) {
+        if (!this.state.autoSceneTriggerHistory[key]) {
+          this.state.autoSceneTriggerHistory[key] = activation;
+        }
+      }
     } catch (error) {
       this.state = previousState;
       this.domainEventReservations = previousReservations;
