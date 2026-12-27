@@ -405,3 +405,15 @@ test("uses the current draft when validating references to its own choices", () 
   ]);
   assert.deepEqual(issues, []);
 });
+
+
+test("rejects malformed past-choice condition operators and values", () => {
+  const result = analyzeSceneFlow([
+    { id: "bad_operator", type: "condition", condition: { path: "sceneChoices.origin.ask", operator: "gt", value: 1 }, trueNext: { blockId: "end" }, falseNext: { blockId: "end" } },
+    { id: "bad_value", type: "condition", condition: { path: "sceneChoices.origin.ask", operator: "eq", value: 1 }, trueNext: { blockId: "end" }, falseNext: { blockId: "end" } },
+    { id: "end", type: "end" },
+  ], "bad_operator", "scene");
+  assert.equal(result.contentIssues.length, 2);
+  assert.match(result.contentIssues[0].message, /equals or does not equal/);
+  assert.match(result.contentIssues[1].message, /valid choice ID/);
+});

@@ -1244,7 +1244,7 @@ export class App {
                   ? problems.join(" · ")
                   : "Reachable · " + incoming + " incoming";
                 status.dataset.unreachable = String(!flow.reachable.has(id));
-                status.dataset.invalid = String(flow.duplicateIds.has(id) || flow.invalidByBlock.has(id));
+                status.dataset.invalid = String(flow.duplicateIds.has(id) || flow.invalidByBlock.has(id) || choiceIssues.length > 0);
                 card.dataset.hasIssues = String(problems.length > 0);
                 card.dataset.reachable = String(flow.reachable.has(id));
               });
