@@ -73,6 +73,55 @@ export class ContentRegistry {
       if (!Array.isArray(scene.blocks) || scene.blocks.length === 0) {
         throw new Error(`Scene "${scene.id}" has invalid scene metadata.`);
       }
+      if (scene.autoTriggers !== undefined) {
+        if (!Array.isArray(scene.autoTriggers)) {
+          throw new Error(`Scene "${scene.id}" autoTriggers must be an array.`);
+        }
+        const triggerIds = new Set();
+        for (const trigger of scene.autoTriggers) {
+          if (
+            !isRecord(trigger) ||
+            typeof trigger.id !== "string" ||
+            !/^[a-z][a-z0-9_]*$/.test(trigger.id) ||
+            triggerIds.has(trigger.id) ||
+            !Array.isArray(trigger.steps) ||
+            trigger.steps.length === 0 ||
+            (trigger.priority !== undefined &&
+              (!Number.isInteger(trigger.priority) || trigger.priority < 0)) ||
+            (trigger.repeatable !== undefined &&
+              typeof trigger.repeatable !== "boolean") ||
+            (trigger.withinPeriods !== undefined &&
+              (!Number.isInteger(trigger.withinPeriods) ||
+                trigger.withinPeriods < 1))
+          ) {
+            throw new Error(`Scene "${scene.id}" has an invalid automatic trigger.`);
+          }
+          triggerIds.add(trigger.id);
+          for (const step of trigger.steps) {
+            if (
+              !isRecord(step) ||
+              typeof step.eventType !== "string" ||
+              !/^[a-z][a-z0-9_.-]*$/.test(step.eventType) ||
+              (step.match !== undefined && !isRecord(step.match))
+            ) {
+              throw new Error(
+                `Automatic trigger "${trigger.id}" in scene "${scene.id}" has an invalid event step.`,
+              );
+            }
+          }
+          for (const condition of trigger.conditions ?? []) {
+            conditionEvaluator.validate(condition);
+          }
+          if (
+            trigger.conditions !== undefined &&
+            !Array.isArray(trigger.conditions)
+          ) {
+            throw new Error(
+              `Automatic trigger "${trigger.id}" in scene "${scene.id}" has invalid conditions.`,
+            );
+          }
+        }
+      }
       if (scene.interaction !== undefined) {
         const interaction = scene.interaction;
         const npcIds = new Set(
