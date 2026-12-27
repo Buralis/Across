@@ -164,6 +164,9 @@ export class GameState {
 
       // Older saves predate the dedicated trigger-activation index. Rebuild
       // missing entries from their authoritative scene.started event records.
+      const persistedEventIds = new Set(
+        this.state.domainEvents.map((event) => event.eventId),
+      );
       const legacyActivations = new Map();
       for (const event of this.state.domainEvents) {
         const source = event.payload?.source;
@@ -185,7 +188,8 @@ export class GameState {
             ? /^domain_event_([1-9][0-9]*)$/.exec(eventId)
             : null;
           const sequence = match ? Number(match[1]) : null;
-          if (!Number.isSafeInteger(sequence) || sequence <= previousSequence ||
+          if (!persistedEventIds.has(eventId) ||
+              !Number.isSafeInteger(sequence) || sequence <= previousSequence ||
               sequence >= activationSequence) {
             return false;
           }

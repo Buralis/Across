@@ -847,6 +847,40 @@ test("rejects malformed automatic scene activation metadata during migration", (
   assert.equal(restored.getSnapshot().domainEvents.length, 0);
 });
 
+test("rejects automatic scene activations that reference missing domain events", () => {
+  const snapshot = new GameState().getSnapshot();
+  snapshot.domainEvents = [
+    {
+      eventId: "domain_event_2",
+      type: "quest.completed",
+      payload: { questId: "intro" },
+      time: { day: 1, periodIndex: 0 },
+    },
+    {
+      eventId: "domain_event_3",
+      type: "scene.started",
+      payload: {
+        sceneId: "follow_up",
+        source: {
+          type: "automatic",
+          triggerId: "after_intro",
+          eventIds: ["domain_event_1"],
+        },
+      },
+      time: { day: 1, periodIndex: 1 },
+    },
+  ];
+  snapshot.nextDomainEventSequence = 4;
+  delete snapshot.autoSceneTriggerHistory;
+
+  const restored = new GameState();
+  assert.throws(
+    () => restored.restoreSnapshot(snapshot),
+    /invalid matched events or time data/,
+  );
+  assert.deepEqual(restored.getDomainEvents(), []);
+});
+
 test("rebuilds automatic trigger activation history when restoring an older save", () => {
   const legacyState = new GameState();
   const firstId = legacyState.nextDomainEventId();
