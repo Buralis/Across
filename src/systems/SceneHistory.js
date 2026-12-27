@@ -149,18 +149,34 @@ export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = nul
   if (!(scenesById instanceof Map)) return true;
   if (!blockHistory.every((visit) => isValidSceneBlockVisit(visit, scenesById))) return false;
 
+  // Cache scene entry analysis: a long session can jump between the same
+  // scenes repeatedly, but their entry points do not change during validation.
+  const entryAnalysisBySceneId = new Map();
+  const getEntryAnalysis = (sceneId) => {
+    if (!entryAnalysisBySceneId.has(sceneId)) {
+      const scene = scenesById.get(sceneId);
+      entryAnalysisBySceneId.set(
+        sceneId,
+        scene
+          ? analyzeSceneFlow(scene.blocks, scene.startBlockId ?? "", scene.id)
+          : null,
+      );
+    }
+    return entryAnalysisBySceneId.get(sceneId);
+  };
+  const isValidEntry = (analysis) =>
+    Boolean(analysis?.startBlockId) &&
+    analysis.contentIssues.length === 0 &&
+    analysis.invalidDestinations.length === 0 &&
+    analysis.startBlockIssues.length === 0;
+
   // A recorded session must begin at the same entry point the game would
   // resolve when starting that scene, not at an arbitrary valid block.
   const firstVisit = blockHistory[0];
-  const rootScene = scenesById.get(firstVisit.sceneId);
-  const rootEntry = rootScene
-    ? analyzeSceneFlow(rootScene.blocks, rootScene.startBlockId ?? "", rootScene.id)
-    : null;
-  if (!rootEntry?.startBlockId ||
-    rootEntry.contentIssues.length > 0 ||
-    rootEntry.invalidDestinations.length > 0 ||
-    rootEntry.startBlockIssues.length > 0 ||
-    firstVisit.blockId !== rootEntry.startBlockId) return false;
+  const rootEntry = getEntryAnalysis(firstVisit.sceneId);
+  if (!isValidEntry(rootEntry) || firstVisit.blockId !== rootEntry.startBlockId) {
+    return false;
+  }
 
   for (let index = 1; index < blockHistory.length; index += 1) {
     const previous = blockHistory[index - 1];
@@ -172,16 +188,10 @@ export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = nul
     if (!previousBlock) return false;
 
     if (previous.sceneId !== current.sceneId) {
-      const targetScene = scenesById.get(current.sceneId);
-      const targetEntry = targetScene
-        ? analyzeSceneFlow(targetScene.blocks, targetScene.startBlockId ?? "", targetScene.id)
-        : null;
+      const targetEntry = getEntryAnalysis(current.sceneId);
       if (previousBlock.type !== "jump" ||
         previousBlock.destination?.sceneId !== current.sceneId ||
-        !targetEntry?.startBlockId ||
-        targetEntry.contentIssues.length > 0 ||
-        targetEntry.invalidDestinations.length > 0 ||
-        targetEntry.startBlockIssues.length > 0 ||
+        !isValidEntry(targetEntry) ||
         current.blockId !== targetEntry.startBlockId) return false;
       continue;
     }
