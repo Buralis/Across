@@ -1031,6 +1031,7 @@ export class Game {
           matchedEventIds: event.payload.source.eventIds,
           time: event.time,
         });
+        this.events.emit("game:state-changed", this.getSnapshot());
       }
       const candidates = this.sceneTriggerManager.evaluate(event);
       if (candidates.length === 0) return;

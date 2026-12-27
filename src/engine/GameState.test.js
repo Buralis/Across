@@ -624,12 +624,6 @@ test("rejects domain event timelines with non-JSON array structure", () => {
 
 test("records automatic scene trigger activations and increments their count", () => {
   const state = new GameState();
-  state.recordDomainEvent({
-    eventId: "domain_event_1",
-    type: "scene.started",
-    payload: {},
-    time: { day: 2, periodIndex: 1 },
-  });
   state.recordAutomaticSceneTriggerActivation({
     sceneId: "scene_after_quest",
     triggerId: "after_quest",
