@@ -180,6 +180,24 @@ test("starts a valid scene from its configured entry block", () => {
   assert.equal(getState().scene.blockId, "entry");
 });
 
+test("continues through an implicit next block without precomputed destination validation", () => {
+  const { manager, getState } = createManager([{
+    id: "sequential",
+    blocks: [
+      { id: "first", type: "text", content: "First" },
+      { id: "second", type: "text", content: "Second" },
+      { id: "finish", type: "end" },
+    ],
+  }]);
+
+  assert.equal(manager.start("sequential").success, true);
+  const result = manager.continue();
+
+  assert.equal(result.success, true);
+  assert.equal(result.active, true);
+  assert.equal(getState().scene.blockId, "second");
+});
+
 test("rejects cross-scene jumps that try to select a block directly", () => {
   const { manager } = createManager([
     { id: "current", blocks: [{ id: "here", type: "text", content: "Here" }] },
