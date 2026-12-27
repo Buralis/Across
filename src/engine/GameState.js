@@ -87,6 +87,7 @@ export class GameState {
       gameVariables: {},
       sceneChoices: {},
       sceneVisits: {},
+      pendingAutoSceneTriggers: [],
       activeEffects: [],
       nextEffectSequence: 1,
     };
@@ -245,6 +246,13 @@ export class GameState {
 
   updateScene(sceneState) {
     this.state.scene = structuredClone(sceneState);
+  }
+
+  updatePendingAutoSceneTriggers(triggers) {
+    if (!Array.isArray(triggers)) {
+      throw new Error("Pending automatic scene triggers must be stored as an array.");
+    }
+    this.state.pendingAutoSceneTriggers = structuredClone(triggers);
   }
 
   updateSceneVisits(sceneIds) {

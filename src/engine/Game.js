@@ -7,6 +7,7 @@ import { ActivityManager } from "./ActivityManager.js";
 import { EffectManager } from "./EffectManager.js";
 import { DiceManager } from "./DiceManager.js";
 import { SceneManager } from "../systems/SceneManager.js";
+import { SceneTriggerManager } from "../systems/SceneTriggerManager.js";
 import { SaveManager } from "../systems/SaveManager.js";
 import { ElectronSaveAdapter } from "../systems/ElectronSaveAdapter.js";
 import { NpcManager } from "../systems/NpcManager.js";
@@ -108,6 +109,8 @@ export class Game {
     this.questManager = null;
     this.portraitManager = null;
     this.npcPortraitManager = null;
+    this.sceneTriggerManager = null;
+    this.processingAutomaticSceneQueue = false;
     this.events.subscribe("effect:applied", (entry) => {
       const effect = entry.effect;
       this.emitDomainEvent("effect.applied", {
@@ -294,6 +297,13 @@ export class Game {
       emitDomainEvent: (type, payload) =>
         this.emitDomainEvent(type, payload),
       scheduleTrigger: (trigger) => this.scheduleQuestTrigger(trigger),
+    });
+    this.sceneTriggerManager = new SceneTriggerManager({
+      getScenes: () => this.content.getCollection("scenes"),
+      getGameState: () => this.getSnapshot(),
+    });
+    this.events.subscribe("game:domain-event", (event) => {
+      this.handleAutomaticSceneEvent(event);
     });
     this.portraitManager = new PortraitManager({
       contentRegistry: this.content,
@@ -917,6 +927,9 @@ export class Game {
         result,
       ),
     );
+    this.runSceneTerminationStep("process-automatic-scene-queue", () =>
+      this.processPendingAutomaticScenes(),
+    );
     if (!this.passTimeInProgress) {
       this.runSceneTerminationStep("process-pending-quest-triggers", () =>
         this.processPendingQuestTriggers(),
@@ -981,6 +994,66 @@ export class Game {
     }
 
     return event;
+  }
+
+  handleAutomaticSceneEvent(event) {
+    if (!this.sceneTriggerManager) return;
+    try {
+      const candidates = this.sceneTriggerManager.evaluate(event);
+      if (candidates.length === 0) return;
+      const pending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
+      const knownKeys = new Set(pending.map((entry) => entry.key));
+      const additions = candidates.filter((candidate) => {
+        const key = `${candidate.sceneId}:${candidate.triggerId}:${candidate.matchedEventIds.at(-1)}`;
+        if (knownKeys.has(key)) return false;
+        knownKeys.add(key);
+        return true;
+      }).map((candidate) => ({
+        ...candidate,
+        key: `${candidate.sceneId}:${candidate.triggerId}:${candidate.matchedEventIds.at(-1)}`,
+        queuedAt: event.eventId,
+      }));
+      if (additions.length === 0) return;
+      this.state.updatePendingAutoSceneTriggers([...pending, ...additions]);
+      this.events.emit("game:state-changed", this.getSnapshot());
+      this.processPendingAutomaticScenes();
+    } catch (error) {
+      this.events.emit("game:notification", {
+        success: false,
+        message: `Automatic scene trigger failed: ${error.message}`,
+      });
+    }
+  }
+
+  processPendingAutomaticScenes() {
+    if (this.processingAutomaticSceneQueue || this.getSnapshot().scene.active) return;
+    this.processingAutomaticSceneQueue = true;
+    try {
+      while (!this.getSnapshot().scene.active) {
+        const pending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
+        if (pending.length === 0) break;
+        const next = [...pending].sort((a, b) =>
+          b.priority - a.priority || a.key.localeCompare(b.key),
+        )[0];
+        const result = this.launchScene(next.sceneId, {
+          source: { type: "automatic", triggerId: next.triggerId, eventIds: next.matchedEventIds },
+        });
+        this.state.updatePendingAutoSceneTriggers(
+          pending.filter((entry) => entry.key !== next.key),
+        );
+        this.events.emit("game:state-changed", this.getSnapshot());
+        if (!result.success) {
+          this.events.emit("game:notification", {
+            success: false,
+            message: result.message ?? `Automatic scene "${next.sceneId}" could not be started.`,
+          });
+          continue;
+        }
+        break;
+      }
+    } finally {
+      this.processingAutomaticSceneQueue = false;
+    }
   }
 
   emitDomainEventSafelyFallback(event) {
@@ -1174,6 +1247,7 @@ export class Game {
     const normalizedSnapshot = structuredClone(snapshot);
     normalizedSnapshot.sceneChoices ??= {};
     normalizedSnapshot.sceneVisits ??= {};
+    normalizedSnapshot.pendingAutoSceneTriggers ??= [];
     normalizedSnapshot.domainEvents ??= [];
     this.validateSnapshot(normalizedSnapshot);
 
@@ -1278,6 +1352,21 @@ export class Game {
       !Array.isArray(snapshot.relationshipHistory)
     ) {
       throw new Error("Save data does not contain a player game state.");
+    }
+    if (!Array.isArray(snapshot.pendingAutoSceneTriggers ?? []) ||
+        (snapshot.pendingAutoSceneTriggers ?? []).some((entry) =>
+          !isRecord(entry) ||
+          typeof entry.key !== "string" ||
+          !entry.key.trim() ||
+          typeof entry.sceneId !== "string" ||
+          typeof entry.triggerId !== "string" ||
+          !Number.isInteger(entry.priority) ||
+          entry.priority < 0 ||
+          !Array.isArray(entry.matchedEventIds) ||
+          entry.matchedEventIds.length === 0 ||
+          entry.matchedEventIds.some((id) => typeof id !== "string" || !id.trim())
+        )) {
+      throw new Error("Save data contains invalid pending automatic scenes.");
     }
     const sceneVisits = snapshot.sceneVisits ?? {};
     if (!isRecord(sceneVisits) || Object.entries(sceneVisits).some(([sceneId, count]) =>
