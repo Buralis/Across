@@ -370,3 +370,57 @@ test("validates that cross-scene history follows the jump's exact target", () =>
     { sceneId: "other", blockId: "entry", blockType: "text" },
   ], scenes), false);
 });
+
+
+test("validates the first and only block-history visit against the scene registry", () => {
+  const scenes = new Map([
+    ["intro", { id: "intro", blocks: [{ id: "start", type: "text" }] }],
+  ]);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    { sceneId: "intro", blockId: "start", blockType: "text" },
+  ], scenes), true);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    { sceneId: "intro", blockId: "missing", blockType: "text" },
+  ], scenes), false);
+  assert.equal(areSceneBlockPathTransitionsValid([null], scenes), false);
+});
+
+test("uses the scene flow's resolved entry block for cross-scene jumps", () => {
+  const scenes = new Map([
+    ["intro", {
+      id: "intro",
+      blocks: [
+        { id: "unreachable", type: "text", next: { blockId: "unreachable" } },
+        { id: "entry_jump", type: "jump", destination: { sceneId: "follow_up" } },
+      ],
+    }],
+    ["follow_up", {
+      id: "follow_up",
+      blocks: [
+        { id: "not_entry", type: "text", next: { blockId: "not_entry" } },
+        { id: "actual_entry", type: "text", next: { blockId: "end" } },
+        { id: "end", type: "end" },
+      ],
+    }],
+  ]);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    { sceneId: "intro", blockId: "entry_jump", blockType: "jump" },
+    { sceneId: "follow_up", blockId: "actual_entry", blockType: "text" },
+  ], scenes), true);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    { sceneId: "intro", blockId: "entry_jump", blockType: "jump" },
+    { sceneId: "follow_up", blockId: "not_entry", blockType: "text" },
+  ], scenes), false);
+});
+
+test("rejects explicitly empty block history in completed scene entries", () => {
+  assert.equal(isValidSceneHistoryEntry({
+    sceneId: "intro",
+    completed: true,
+    blockHistory: [],
+  }), false);
+  assert.equal(isValidSceneHistoryEntry({
+    sceneId: "intro",
+    completed: true,
+  }), true);
+});

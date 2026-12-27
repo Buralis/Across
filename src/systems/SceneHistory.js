@@ -1,5 +1,6 @@
 import { isValidSceneCheck } from "./SceneCheckResult.js";
 import { isValidSceneVariables } from "./SceneVariables.js";
+import { analyzeSceneFlow } from "./SceneFlowAnalyzer.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -127,6 +128,7 @@ function getPossibleNextBlockIds(scene, block) {
 export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = null) {
   if (!Array.isArray(blockHistory)) return false;
   if (!(scenesById instanceof Map)) return true;
+  if (!blockHistory.every((visit) => isValidSceneBlockVisit(visit, scenesById))) return false;
 
   for (let index = 1; index < blockHistory.length; index += 1) {
     const previous = blockHistory[index - 1];
@@ -139,10 +141,16 @@ export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = nul
 
     if (previous.sceneId !== current.sceneId) {
       const targetScene = scenesById.get(current.sceneId);
-      const targetEntryId = targetScene?.startBlockId ?? targetScene?.blocks?.[0]?.id;
+      const targetEntry = targetScene
+        ? analyzeSceneFlow(targetScene.blocks, targetScene.startBlockId ?? "", targetScene.id)
+        : null;
       if (previousBlock.type !== "jump" ||
         previousBlock.destination?.sceneId !== current.sceneId ||
-        current.blockId !== targetEntryId) return false;
+        !targetEntry?.startBlockId ||
+        targetEntry.contentIssues.length > 0 ||
+        targetEntry.invalidDestinations.length > 0 ||
+        targetEntry.startBlockIssues.length > 0 ||
+        current.blockId !== targetEntry.startBlockId) return false;
       continue;
     }
 
@@ -265,8 +273,9 @@ export function isValidSceneHistoryEntry(entry, context = null) {
     choices: entry.choices ?? [],
     checks: entry.checks ?? [],
   })) return false;
-  if (entry.blockHistory?.length) {
-    if (!areSceneBlockPathTransitionsValid(entry.blockHistory, scenesById)) return false;
+  if (entry.blockHistory !== undefined) {
+    if (entry.blockHistory.length === 0 ||
+      !areSceneBlockPathTransitionsValid(entry.blockHistory, scenesById)) return false;
     const firstVisit = entry.blockHistory[0];
     const lastVisit = entry.blockHistory.at(-1);
     if (entry.sceneId && firstVisit.sceneId !== entry.sceneId) return false;
