@@ -176,8 +176,11 @@ export function isValidSceneHistoryEntry(entry, context = null) {
     const firstVisit = entry.blockHistory[0];
     const lastVisit = entry.blockHistory.at(-1);
     if (entry.sceneId && firstVisit.sceneId !== entry.sceneId) return false;
-    if (entry.visitedSceneIds &&
-      entry.blockHistory.some((visit) => !entry.visitedSceneIds.includes(visit.sceneId))) return false;
+    if (entry.visitedSceneIds) {
+      const scenesInBlockHistory = [...new Set(entry.blockHistory.map((visit) => visit.sceneId))];
+      if (scenesInBlockHistory.length !== entry.visitedSceneIds.length ||
+        scenesInBlockHistory.some((sceneId, index) => sceneId !== entry.visitedSceneIds[index])) return false;
+    }
     if (entry.currentSceneId !== undefined &&
       (lastVisit.sceneId !== entry.currentSceneId || lastVisit.blockId !== entry.currentBlockId)) return false;
   }

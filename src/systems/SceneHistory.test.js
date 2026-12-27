@@ -214,3 +214,33 @@ test("validates detailed time marker fields and their internal consistency", () 
     startedAt: { ...marker, weekdayIndex: 1 },
   }), false);
 });
+
+
+test("requires visited scene order to match the unique scene path in block history", () => {
+  const blockHistory = [
+    { sceneId: "intro", blockId: "start", blockType: "text" },
+    { sceneId: "intro", blockId: "jump", blockType: "jump" },
+    { sceneId: "follow_up", blockId: "entry", blockType: "text" },
+    { sceneId: "intro", blockId: "return", blockType: "text" },
+  ];
+  assert.equal(isValidSceneHistoryEntry({
+    ...validEntry,
+    visitedSceneIds: ["intro", "follow_up"],
+    blockHistory,
+  }), true);
+  assert.equal(isValidSceneHistoryEntry({
+    ...validEntry,
+    visitedSceneIds: ["intro"],
+    blockHistory,
+  }), false);
+  assert.equal(isValidSceneHistoryEntry({
+    ...validEntry,
+    visitedSceneIds: ["follow_up", "intro"],
+    blockHistory,
+  }), false);
+  assert.equal(isValidSceneHistoryEntry({
+    ...validEntry,
+    visitedSceneIds: ["intro", "follow_up", "missing"],
+    blockHistory,
+  }), false);
+});
