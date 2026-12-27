@@ -321,6 +321,7 @@ export class SceneManager {
     }
 
     const currentSession = this.getCurrentSession();
+    const at = structuredClone(this.getGameState().time);
     this.updateSceneState({
       ...currentSession,
       choices: [
@@ -329,7 +330,7 @@ export class SceneManager {
           sceneId: currentSession.sceneId,
           blockId: currentSession.blockId,
           choiceId: choice.id,
-          at: structuredClone(this.getGameState().time),
+          at,
         },
       ],
     });
@@ -340,6 +341,7 @@ export class SceneManager {
       choiceId: choice.id,
       source: currentSession.source,
       npcId: currentSession.source?.type === "npc" ? currentSession.source.npcId : null,
+      at: structuredClone(at),
     });
 
     return this.navigateTo(choice.destination);
@@ -376,6 +378,7 @@ export class SceneManager {
     if (!this.validateDestination(destination).success) {
       return this.navigateTo(destination);
     }
+    const at = structuredClone(this.getGameState().time);
     this.updateSceneState({
       ...session,
       checks: [
@@ -384,10 +387,18 @@ export class SceneManager {
           sceneId: session.sceneId,
           blockId: block.id,
           result: structuredClone(checkResult),
-          at: structuredClone(this.getGameState().time),
+          at,
         },
       ],
       lastCheckResult: checkResult,
+    });
+    this.events.emit("scene:check-resolved", {
+      sceneId: session.sceneId,
+      blockId: block.id,
+      result: structuredClone(checkResult),
+      source: session.source,
+      npcId: session.source?.type === "npc" ? session.source.npcId : null,
+      at: structuredClone(at),
     });
     return {
       ...this.navigateTo(destination),

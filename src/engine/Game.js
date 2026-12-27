@@ -157,12 +157,10 @@ export class Game {
       });
     });
     this.events.subscribe("scene:choice-selected", (entry) => {
-      const source = this.getSnapshot().scene.source;
-      this.emitDomainEvent("scene.choice-selected", {
-        ...entry,
-        npcId: source?.type === "npc" ? source.npcId : null,
-        source: source ?? null,
-      });
+      this.emitDomainEvent("scene.choice-selected", entry);
+    });
+    this.events.subscribe("scene:check-resolved", (entry) => {
+      this.emitDomainEvent("scene.check-resolved", entry);
     });
     this.pendingContentReload = false;
     const handleSceneTermination = (result) => {

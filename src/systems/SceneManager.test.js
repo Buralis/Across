@@ -863,3 +863,60 @@ test("stores complete calendar timestamps at scene completion", () => {
   assert.equal(entry.endedAt.minutesConsumed, 35);
   assert.equal(entry.endedAt.weekdayName, "Monday");
 });
+
+
+test("emits timestamped scene choice events with their original source", () => {
+  const { manager, emittedEvents } = createManager([{
+    id: "choice_event_scene",
+    blocks: [
+      { id: "decision", type: "choice", choices: [
+        { id: "accept", text: "Accept", destination: { blockId: "end" } },
+      ] },
+      { id: "end", type: "end" },
+    ],
+  }]);
+  const source = { type: "npc", npcId: "npc_maya" };
+  manager.start("choice_event_scene", { source });
+  manager.choose("accept");
+
+  const event = emittedEvents.find((entry) => entry.type === "scene:choice-selected");
+  assert.deepEqual(event.payload, {
+    sceneId: "choice_event_scene",
+    blockId: "decision",
+    choiceId: "accept",
+    source,
+    npcId: "npc_maya",
+    at: { day: 1, periodIndex: 0 },
+  });
+});
+
+test("emits timestamped scene check events before navigating away from the check", () => {
+  const { manager, emittedEvents } = createManager([{
+    id: "check_event_scene",
+    blocks: [
+      { id: "skill_check", type: "check", check: {
+        attributeId: "strength",
+        difficulty: 10,
+        successNext: { blockId: "success" },
+        failureNext: { blockId: "failure" },
+      } },
+      { id: "success", type: "text", content: "Success" },
+      { id: "failure", type: "text", content: "Failure" },
+    ],
+  }]);
+  const source = { type: "npc", npcId: "npc_maya" };
+  manager.start("check_event_scene", { source });
+  const result = manager.resolveCurrentCheck();
+
+  assert.equal(result.success, true);
+  const event = emittedEvents.find((entry) => entry.type === "scene:check-resolved");
+  assert.deepEqual(event.payload, {
+    sceneId: "check_event_scene",
+    blockId: "skill_check",
+    result: { success: true },
+    source,
+    npcId: "npc_maya",
+    at: { day: 1, periodIndex: 0 },
+  });
+  assert.equal(manager.getView().block.id, "success");
+});
