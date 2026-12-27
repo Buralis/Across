@@ -222,6 +222,7 @@ export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = nul
     Boolean(analysis?.startBlockId) &&
     analysis.contentIssues.length === 0 &&
     analysis.invalidDestinations.length === 0 &&
+    analysis.automaticCycles.length === 0 &&
     analysis.startBlockIssues.length === 0;
 
   // A recorded session must begin at the same entry point the game would

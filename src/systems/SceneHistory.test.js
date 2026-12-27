@@ -605,3 +605,27 @@ test("rejects empty scene block histories without throwing", () => {
   assert.equal(areSceneBlockPathTransitionsValid([]), false);
   assert.equal(areSceneBlockPathTransitionsValid(null, new Map()), false);
 });
+
+
+test("rejects cross-scene history entering a scene with an automatic cycle", () => {
+  const scenes = new Map([
+    ["intro", {
+      id: "intro",
+      blocks: [
+        { id: "entry_jump", type: "jump", destination: { sceneId: "follow_up" } },
+      ],
+    }],
+    ["follow_up", {
+      id: "follow_up",
+      blocks: [
+        { id: "entry", type: "jump", destination: { blockId: "loop" } },
+        { id: "loop", type: "jump", destination: { blockId: "loop" } },
+      ],
+    }],
+  ]);
+
+  assert.equal(areSceneBlockPathTransitionsValid([
+    { sceneId: "intro", blockId: "entry_jump", blockType: "jump" },
+    { sceneId: "follow_up", blockId: "entry", blockType: "jump" },
+  ], scenes), false);
+});
