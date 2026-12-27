@@ -113,6 +113,69 @@ test("version 4 saves migrate to the quest schema and restore eligible quests", 
   );
 });
 
+test("a quest whose opening stage effects fail is rolled back and can be retried", async () => {
+  const game = await createStartedGame();
+  const failingQuest = {
+    id: "quest_failed_start_test",
+    title: "A Costly Beginning",
+    description: "Its opening effect cannot be paid.",
+    category: "miscellaneous",
+    priority: 10,
+    startingConditions: [],
+    allowAbandon: false,
+    objectives: [
+      {
+        id: "continue",
+        title: "Continue",
+        description: "The quest has started.",
+        stageId: "opening",
+        conditions: [],
+      },
+    ],
+    stages: [
+      {
+        id: "opening",
+        title: "Opening",
+        objectiveIds: ["continue"],
+        effects: [{ type: "money", target: "money", value: -999999 }],
+      },
+    ],
+    completionConditions: [],
+    failureConditions: [],
+    rewards: [],
+    consequences: [],
+  };
+  game.content.registerCollection("quests", [
+    ...game.content.getCollection("quests"),
+    failingQuest,
+  ]);
+
+  const initialMoney = game.getSnapshot().money;
+  const startedEvents = [];
+  game.events.subscribe("quest:started", (event) => startedEvents.push(event));
+
+  const failed = game.startQuest(failingQuest.id);
+  assert.equal(failed.success, false);
+  assert.match(failed.message, /money below zero/i);
+  assert.equal(
+    Object.hasOwn(game.getSnapshot().questProgress.quests, failingQuest.id),
+    false,
+  );
+  assert.equal(game.getSnapshot().questProgress.pendingTriggers.length, 0);
+  assert.equal(game.getSnapshot().money, initialMoney);
+  assert.equal(startedEvents.length, 0);
+
+  failingQuest.stages[0].effects[0].value = -1;
+  const retried = game.startQuest(failingQuest.id);
+  assert.equal(retried.success, true);
+  assert.equal(
+    game.getSnapshot().questProgress.quests[failingQuest.id].status,
+    "active",
+  );
+  assert.equal(game.getSnapshot().money, initialMoney - 1);
+  assert.equal(startedEvents.length, 1);
+});
+
 test("eligible quests auto-start and objectives grant rewards exactly once", async () => {
   const storage = new MemorySaveStorage();
   const game = await createStartedGame(storage);

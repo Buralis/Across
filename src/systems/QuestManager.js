@@ -288,8 +288,22 @@ export class QuestManager {
       outcome: null,
     };
     progress.quests[questId] = record;
+    const previousProgress = structuredClone(this.getProgress());
     this.commit(progress);
-    this.enterStage(questId, initialStageId);
+
+    try {
+      this.enterStage(questId, initialStageId);
+    } catch (error) {
+      // A quest whose opening stage cannot be entered must not remain active.
+      // EffectManager applies batches atomically, so a rejected stage effect
+      // leaves gameplay state untouched; restore the complete quest record too.
+      this.commit(previousProgress);
+      return {
+        success: false,
+        message: error.message || "The quest could not be started.",
+      };
+    }
+
     this.events.emit("quest:started", {
       questId,
       title: definition.title,
