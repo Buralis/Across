@@ -1,4 +1,104 @@
 
+import { ConditionEvaluator } from "./ConditionEvaluator.js";
+
+const AUTO_TRIGGER_ID_PATTERN = /^[a-z][a-z0-9_]*$/;
+const AUTO_TRIGGER_EVENT_PATTERN = /^[a-z][a-z0-9_.-]*$/;
+const autoTriggerConditionEvaluator = new ConditionEvaluator();
+
+/** Validate trigger definitions before they enter the runtime scene registry. */
+export function validateAutoSceneTriggers(value) {
+  if (value === undefined) return { triggers: [], errors: [] };
+  if (!Array.isArray(value)) {
+    return { triggers: [], errors: ["autoTriggers must be an array."] };
+  }
+
+  const triggers = [];
+  const errors = [];
+  const seenIds = new Set();
+  const positiveIntegerFields = [
+    "withinPeriods",
+    "delayDays",
+    "validForPeriods",
+    "cooldownPeriods",
+  ];
+
+  value.forEach((trigger, index) => {
+    const label = "Automatic trigger " + (index + 1);
+    const triggerErrors = [];
+    if (!trigger || typeof trigger !== "object" || Array.isArray(trigger)) {
+      errors.push(label + " must be an object.");
+      return;
+    }
+    if (typeof trigger.id !== "string" || !AUTO_TRIGGER_ID_PATTERN.test(trigger.id)) {
+      triggerErrors.push("needs a valid ID");
+    } else if (seenIds.has(trigger.id)) {
+      triggerErrors.push('duplicates ID "' + trigger.id + '"');
+    } else {
+      seenIds.add(trigger.id);
+    }
+    if (trigger.priority !== undefined && (!Number.isInteger(trigger.priority) || trigger.priority < 0)) {
+      triggerErrors.push("has an invalid priority");
+    }
+    if (trigger.repeatable !== undefined && typeof trigger.repeatable !== "boolean") {
+      triggerErrors.push("has an invalid repeatable setting");
+    }
+    for (const field of positiveIntegerFields) {
+      if (trigger[field] !== undefined && (!Number.isInteger(trigger[field]) || trigger[field] < 1)) {
+        triggerErrors.push("has an invalid " + field);
+      }
+    }
+    if (!Array.isArray(trigger.steps) || trigger.steps.length === 0) {
+      triggerErrors.push("must contain at least one event step");
+    } else {
+      trigger.steps.forEach((step, stepIndex) => {
+        if (!step || typeof step !== "object" || Array.isArray(step) ||
+            typeof step.eventType !== "string" || !AUTO_TRIGGER_EVENT_PATTERN.test(step.eventType)) {
+          triggerErrors.push("has an invalid event step " + (stepIndex + 1));
+          return;
+        }
+        if (step.match !== undefined && (!step.match || typeof step.match !== "object" || Array.isArray(step.match))) {
+          triggerErrors.push("has invalid payload filters in event step " + (stepIndex + 1));
+        }
+      });
+    }
+    if (trigger.conditions !== undefined) {
+      if (!Array.isArray(trigger.conditions)) {
+        triggerErrors.push("conditions must be an array");
+      } else {
+        trigger.conditions.forEach((condition, conditionIndex) => {
+          try {
+            autoTriggerConditionEvaluator.validate(condition);
+          } catch (error) {
+            triggerErrors.push("has an invalid condition " + (conditionIndex + 1) + ": " + error.message);
+          }
+        });
+      }
+    }
+    if (trigger.availability !== undefined) {
+      const availability = trigger.availability;
+      if (!availability || typeof availability !== "object" || Array.isArray(availability)) {
+        triggerErrors.push("has invalid availability settings");
+      } else {
+        for (const field of ["days", "periods"]) {
+          if (availability[field] !== undefined &&
+              (!Array.isArray(availability[field]) || availability[field].length === 0 ||
+               availability[field].some((entry) => typeof entry !== "string" || !entry.trim()))) {
+            triggerErrors.push("has invalid availability " + field);
+          }
+        }
+      }
+    }
+    if (triggerErrors.length) {
+      const id = typeof trigger.id === "string" ? ' "' + trigger.id + '"' : "";
+      errors.push(label + id + ": " + triggerErrors.join("; ") + ".");
+    } else {
+      triggers.push(trigger);
+    }
+  });
+
+  return { triggers, errors };
+}
+
 function parseVersion(version) {
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
     return null;
@@ -256,8 +356,15 @@ export class PackManager {
               continue;
             }
 
+            const triggerValidation = validateAutoSceneTriggers(scene.autoTriggers);
+            for (const error of triggerValidation.errors) {
+              pack.errors.push(`Scene "${scene.id}" (${file.filename}): ${error}`);
+            }
             sceneEntries.push({
               ...scene,
+              ...(scene.autoTriggers !== undefined
+                ? { autoTriggers: triggerValidation.triggers }
+                : {}),
               source: {
                 packId: pack.manifest.id,
                 packName: pack.manifest.name,

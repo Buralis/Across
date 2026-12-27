@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateAutoSceneTriggers } from "./PackManager.js";
+
+const validTrigger = {
+  id: "after_intro",
+  priority: 2,
+  repeatable: false,
+  steps: [{ eventType: "quest.completed", match: { questId: "intro" } }],
+  conditions: [{ path: "money", operator: "gte", value: 0 }],
+  availability: { days: ["Monday"], periods: ["evening"] },
+};
+
+test("accepts a structurally valid automatic trigger", () => {
+  const result = validateAutoSceneTriggers([validTrigger]);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.triggers, [validTrigger]);
+});
+
+test("rejects malformed trigger fields without discarding valid siblings", () => {
+  const result = validateAutoSceneTriggers([
+    validTrigger,
+    { ...validTrigger, id: "bad_trigger", delayDays: 0 },
+  ]);
+  assert.equal(result.triggers.length, 1);
+  assert.equal(result.triggers[0].id, "after_intro");
+  assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0], /delayDays/);
+});
+
+test("rejects duplicate IDs, invalid conditions, and empty schedules", () => {
+  const result = validateAutoSceneTriggers([
+    validTrigger,
+    { ...validTrigger },
+    { ...validTrigger, id: "invalid_condition", conditions: [{ path: "unknown.path", operator: "eq", value: 1 }] },
+    { ...validTrigger, id: "empty_schedule", availability: { days: [], periods: ["morning"] } },
+  ]);
+  assert.equal(result.triggers.length, 1);
+  assert.equal(result.errors.length, 3);
+});
+
+test("accepts scenes without automatic triggers", () => {
+  assert.deepEqual(validateAutoSceneTriggers(undefined), { triggers: [], errors: [] });
+});

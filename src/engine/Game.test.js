@@ -214,7 +214,7 @@ test("rejects unclonable domain event payloads before reserving a sequence", () 
   assert.deepEqual(state.getDomainEvents(), []);
 });
 
-function createAutomaticQueueGame({ pending, time, scheduleAvailable = true }) {
+function createAutomaticQueueGame({ pending, time, scheduleAvailable = true, candidateExists = true }) {
   const snapshot = {
     scene: { active: false },
     pendingAutoSceneTriggers: structuredClone(pending),
@@ -230,6 +230,7 @@ function createAutomaticQueueGame({ pending, time, scheduleAvailable = true }) {
   };
   game.events = { emit: () => {} };
   game.sceneTriggerManager = {
+    hasCandidate: () => candidateExists,
     isCandidateAvailableNow: () => scheduleAvailable,
     isCandidateValid: () => false,
   };
@@ -258,6 +259,19 @@ test("removes expired automatic scene triggers without disturbing unexpired entr
     expiresAtPeriod: 9,
     dueAtPeriod: 10,
   }]);
+  assert.equal(game.processingAutomaticSceneQueue, false);
+});
+
+test("removes queued automatic triggers whose scene or trigger was deleted", () => {
+  const game = createAutomaticQueueGame({
+    time: { day: 2, periodIndex: 1 },
+    candidateExists: false,
+    pending: [{ key: "orphaned", sceneId: "removed_scene", triggerId: "removed_trigger" }],
+  });
+
+  game.processPendingAutomaticScenes();
+
+  assert.deepEqual(game.getRemainingQueue(), []);
   assert.equal(game.processingAutomaticSceneQueue, false);
 });
 
