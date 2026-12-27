@@ -353,3 +353,74 @@ test("revalidates queued repeatable triggers against the last activation sequenc
     matchedEventIds: ["domain_event_1"],
   }, at(1, 1)), false);
 });
+
+
+test("automatic triggers can be restricted to weekdays and periods", () => {
+  const events = [
+    { eventId: "domain_event_1", type: "quest.completed", payload: { questId: "intro" }, time: { ...at(1, 0), weekdayName: "Monday", periodName: "Morning" } },
+  ];
+  const manager = createManager([{
+    id: "evening_scene",
+    autoTriggers: [{
+      id: "evening_only",
+      availability: { days: ["Monday", "Wednesday"], periods: ["Evening"] },
+      steps: [{ eventType: "quest.completed", match: { questId: "intro" } }],
+    }],
+  }], events);
+
+  const candidate = manager.evaluate(events[0])[0];
+  assert.ok(candidate, "the matching event should be queued even outside its launch window");
+  assert.equal(manager.isCandidateAvailableNow(candidate, {
+    weekdayName: "Monday",
+    periodName: "Morning",
+  }), false);
+  assert.equal(manager.isCandidateAvailableNow(candidate, {
+    weekdayName: "Monday",
+    periodName: "Evening",
+  }), true);
+  assert.equal(manager.isCandidateAvailableNow(candidate, {
+    weekdayName: "Tuesday",
+    periodName: "Evening",
+  }), false);
+});
+
+test("wildcard trigger availability dimensions accept every matching calendar value", () => {
+  const manager = createManager([{
+    id: "scheduled_scene",
+    autoTriggers: [{
+      id: "weekend_any_period",
+      availability: { days: ["Saturday", "Sunday"], periods: ["*"] },
+      steps: [{ eventType: "quest.completed" }],
+    }],
+  }], []);
+
+  assert.equal(manager.isCandidateAvailableNow({
+    sceneId: "scheduled_scene",
+    triggerId: "weekend_any_period",
+  }, { weekdayName: "Sunday", periodName: "Night" }), true);
+  assert.equal(manager.isCandidateAvailableNow({
+    sceneId: "scheduled_scene",
+    triggerId: "weekend_any_period",
+  }, { weekdayName: "Monday", periodName: "Night" }), false);
+});
+
+test("queued trigger availability is rechecked when the scene is about to start", () => {
+  const manager = createManager([{
+    id: "scheduled_scene",
+    autoTriggers: [{
+      id: "evening_only",
+      availability: { periods: ["Evening"] },
+      steps: [{ eventType: "quest.completed" }],
+    }],
+  }], []);
+
+  const candidate = { sceneId: "scheduled_scene", triggerId: "evening_only" };
+  assert.equal(manager.isCandidateValid(candidate, {
+    weekdayName: "Friday",
+    periodName: "Day",
+  }), false);
+  assert.equal(manager.isCandidateValid(candidate, {
+    weekdayName: "Friday",
+    periodName: "Evening",
+  }), true);
+});

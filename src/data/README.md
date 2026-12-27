@@ -217,3 +217,19 @@ serialization and format migrations are separate modules.
 Scene definitions, check branches, and effect declarations are validated by
 `ContentRegistry` during initialization and again by `EffectManager` when
 effects are applied.
+
+
+## Automatic scene triggers
+
+A scene may define an `autoTriggers` array. Each trigger matches an ordered
+sequence of domain events and may also define `withinPeriods`,
+`cooldownPeriods`, `delayDays`, `priority`, `repeatable`, and state
+`conditions`.
+
+An optional `availability` object restricts when a matched trigger may launch:
+`days` accepts weekday names and `periods` accepts `Morning`, `Day`,
+`Evening`, or `Night`. Either dimension may be omitted, and `["*"]`
+matches every value. A matching event is retained in the pending queue until
+its delay has elapsed and its configured weekday/period window is reached.
+Existing condition paths such as `location` can be combined with this schedule,
+for example to launch a scene only in the evening while the player is at home.

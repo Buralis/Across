@@ -163,6 +163,29 @@ export class SceneTriggerManager {
     );
   }
 
+  isAvailableBySchedule(availability, time) {
+    if (!availability) return true;
+    if (!isRecord(time)) return false;
+
+    const matches = (allowedValues, currentValue) =>
+      !allowedValues ||
+      allowedValues.includes("*") ||
+      allowedValues.includes(currentValue);
+
+    return (
+      matches(availability.days, time.weekdayName) &&
+      matches(availability.periods, time.periodName)
+    );
+  }
+
+  isCandidateAvailableNow(candidate, evaluationTime = this.getGameState()?.time) {
+    if (!isRecord(candidate)) return false;
+    const scene = this.getScenes().find((entry) => entry.id === candidate.sceneId);
+    const trigger = scene?.autoTriggers?.find((entry) => entry.id === candidate.triggerId);
+    return Boolean(trigger) &&
+      this.isAvailableBySchedule(trigger.availability, evaluationTime);
+  }
+
   isCandidateValid(candidate, evaluationTime = this.getGameState()?.time) {
     if (!isRecord(candidate) || typeof candidate.sceneId !== "string" ||
         typeof candidate.triggerId !== "string") return false;
@@ -181,6 +204,9 @@ export class SceneTriggerManager {
       return false;
     }
     if (!usesFreshEvents(candidate.matchedEventIds ?? [], activation)) {
+      return false;
+    }
+    if (!this.isAvailableBySchedule(trigger.availability, evaluationTime)) {
       return false;
     }
     const history = Array.isArray(state.domainEvents) ? state.domainEvents : [];

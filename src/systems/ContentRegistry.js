@@ -21,6 +21,24 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function isValidTriggerAvailability(availability) {
+  if (!isRecord(availability)) return false;
+  const validDimensions = {
+    days: TimeManager.WEEKDAYS,
+    periods: TimeManager.PERIODS,
+  };
+
+  return Object.entries(availability).every(([dimension, values]) =>
+    Object.hasOwn(validDimensions, dimension) &&
+    Array.isArray(values) &&
+    values.length > 0 &&
+    values.every((value) =>
+      typeof value === "string" &&
+      (value === "*" || validDimensions[dimension].includes(value))
+    )
+  );
+}
+
 function isEmbeddedImageDataUrl(value) {
   return typeof value === "string" && value.length <= 11 * 1024 * 1024 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
 }
@@ -97,7 +115,9 @@ export class ContentRegistry {
               (!Number.isInteger(trigger.cooldownPeriods) ||
                 trigger.cooldownPeriods < 1)) ||
             (trigger.delayDays !== undefined &&
-              (!Number.isInteger(trigger.delayDays) || trigger.delayDays < 1))
+              (!Number.isInteger(trigger.delayDays) || trigger.delayDays < 1)) ||
+            (trigger.availability !== undefined &&
+              !isValidTriggerAvailability(trigger.availability))
           ) {
             throw new Error(`Scene "${scene.id}" has an invalid automatic trigger.`);
           }

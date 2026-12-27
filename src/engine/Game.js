@@ -1106,11 +1106,20 @@ export class Game {
             (currentPeriod !== null && entry.dueAtPeriod <= currentPeriod),
         );
         if (duePending.length === 0) break;
+
+        // A due trigger may wait for its configured weekday/period window.
+        // Keep it queued rather than discarding it when the current schedule
+        // does not yet allow the scene to start.
+        const currentTime = this.time.getSnapshot();
+        const scheduledPending = duePending.filter((entry) =>
+          this.sceneTriggerManager?.isCandidateAvailableNow(entry, currentTime) ?? true,
+        );
+        if (scheduledPending.length === 0) break;
         const getQueueSequence = (entry) => {
           const match = /^domain_event_(\d+)$/.exec(entry.queuedAt ?? "");
           return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
         };
-        const next = [...duePending].sort((left, right) =>
+        const next = [...scheduledPending].sort((left, right) =>
           (right.priority ?? 0) - (left.priority ?? 0) ||
           getQueueSequence(left) - getQueueSequence(right) ||
           left.key.localeCompare(right.key),
