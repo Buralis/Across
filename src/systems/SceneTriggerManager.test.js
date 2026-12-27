@@ -40,6 +40,32 @@ function trigger(overrides = {}) {
   };
 }
 
+test("rejects malformed event time markers when applying trigger windows", () => {
+  const history = [
+    event("domain_event_1", "quest.completed", { questId: "intro" }, 1, 0),
+    event("domain_event_2", "npc.talked", { npcId: "maya" }, 1, 4),
+  ];
+  const { manager } = createManager(
+    [{ id: "follow_up", autoTriggers: [trigger({ withinPeriods: 2 })] }],
+    history,
+  );
+
+  assert.deepEqual(manager.evaluate(history[1]), []);
+});
+
+test("rejects unsafe day values when applying trigger windows", () => {
+  const history = [
+    event("domain_event_1", "quest.completed", { questId: "intro" }, 1, 0),
+    event("domain_event_2", "npc.talked", { npcId: "maya" }, Number.MAX_SAFE_INTEGER, 0),
+  ];
+  const { manager } = createManager(
+    [{ id: "follow_up", autoTriggers: [trigger({ withinPeriods: 2 })] }],
+    history,
+  );
+
+  assert.deepEqual(manager.evaluate(history[1]), []);
+});
+
 test("matches automatic trigger steps in chronological order", () => {
   const history = [
     event("domain_event_1", "quest.completed", { questId: "intro" }),

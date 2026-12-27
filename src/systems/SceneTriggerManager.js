@@ -45,14 +45,16 @@ function usesFreshEvents(matchedEventIds, activation) {
 function absolutePeriod(time) {
   if (
     !isRecord(time) ||
-    !Number.isInteger(time.day) ||
+    !Number.isSafeInteger(time.day) ||
     time.day < 1 ||
     !Number.isInteger(time.periodIndex) ||
-    time.periodIndex < 0
+    time.periodIndex < 0 ||
+    time.periodIndex >= 4
   ) {
     return null;
   }
-  return (time.day - 1) * 4 + time.periodIndex;
+  const period = (time.day - 1) * 4 + time.periodIndex;
+  return Number.isSafeInteger(period) ? period : null;
 }
 
 /**
