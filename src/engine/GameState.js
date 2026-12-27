@@ -103,8 +103,10 @@ export class GameState {
     this.state = restoredState;
     try {
       this.getDomainEvents();
+      const lastEventId = this.state.domainEvents.at(-1)?.eventId;
+      const lastSequence = lastEventId ? Number(lastEventId.slice("domain_event_".length)) : 0;
       if (!Number.isSafeInteger(this.state.nextDomainEventSequence) ||
-          this.state.nextDomainEventSequence < this.state.domainEvents.length + 1) {
+          this.state.nextDomainEventSequence <= lastSequence) {
         throw new Error("The stored domain event sequence is invalid.");
       }
     } catch (error) {
@@ -413,6 +415,7 @@ export class GameState {
 
     const matches = [];
     let previousTime = null;
+    let previousSequence = null;
     for (let index = 0; index < events.length; index += 1) {
       const event = events[index];
       const match =
@@ -422,7 +425,7 @@ export class GameState {
       const sequence = match ? Number(match[1]) : NaN;
       if (
         !Number.isSafeInteger(sequence) ||
-        sequence !== index + 1 ||
+        (previousSequence === null ? sequence < 1 : sequence !== previousSequence + 1) ||
         typeof event.type !== "string" ||
         !event.type.trim() ||
         !event.payload ||
@@ -445,6 +448,7 @@ export class GameState {
         throw new Error("The stored domain event timeline contains an invalid event.");
       }
       previousTime = event.time;
+      previousSequence = sequence;
       if (
         sequence > afterSequence &&
         sequence <= throughSequence &&

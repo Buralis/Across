@@ -417,3 +417,34 @@ test("rejects non-JSON metadata outside the domain event payload", () => {
   assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
   assert.deepEqual(state.getSnapshot().domainEvents, []);
 });
+
+
+test("continues a legacy event sequence when its earlier history was not persisted", () => {
+  const state = new GameState();
+  const snapshot = state.getSnapshot();
+  snapshot.nextDomainEventSequence = 12;
+  snapshot.domainEvents = [];
+  state.restoreSnapshot(snapshot);
+
+  const event = {
+    eventId: state.nextDomainEventId(),
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: { day: 1, periodIndex: 0 },
+  };
+  state.recordDomainEvent(event);
+  assert.deepEqual(state.getDomainEvents(), [event]);
+  assert.deepEqual(state.getDomainEvents({ afterSequence: 11 }).map((entry) => entry.eventId), ["domain_event_12"]);
+});
+
+test("requires persisted event IDs to remain contiguous after a legacy sequence offset", () => {
+  const state = new GameState();
+  const snapshot = state.getSnapshot();
+  snapshot.nextDomainEventSequence = 14;
+  snapshot.domainEvents = [
+    { eventId: "domain_event_12", type: "scene.started", payload: {}, time: { day: 1, periodIndex: 0 } },
+    { eventId: "domain_event_13", type: "scene.completed", payload: {}, time: { day: 1, periodIndex: 1 } },
+  ];
+  state.restoreSnapshot(snapshot);
+  assert.deepEqual(state.getDomainEvents().map((entry) => entry.eventId), ["domain_event_12", "domain_event_13"]);
+});
