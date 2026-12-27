@@ -278,8 +278,12 @@ export class GameState {
     let storedEvent;
     try {
       storedEvent = structuredClone(event);
+      // The timeline is part of JSON-based save files. structuredClone alone
+      // accepts values such as BigInt and circular references that cannot be
+      // persisted by JSON.stringify.
+      JSON.stringify(storedEvent);
     } catch {
-      reject("Domain events must contain cloneable data.");
+      reject("Domain events must contain JSON-serializable data.");
     }
 
     this.state.domainEvents ??= [];

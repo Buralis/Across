@@ -260,3 +260,37 @@ test("releases a reserved domain event ID when its payload cannot be cloned", ()
   });
   assert.equal(state.getDomainEvents().length, 1);
 });
+
+
+test("rejects domain events that cannot be persisted in JSON saves", () => {
+  const state = new GameState();
+  const invalidPayloads = [
+    { amount: 1n },
+    (() => {
+      const payload = {};
+      payload.self = payload;
+      return payload;
+    })(),
+  ];
+
+  for (const payload of invalidPayloads) {
+    const reservedId = state.nextDomainEventId();
+    assert.throws(() => state.recordDomainEvent({
+      eventId: reservedId,
+      type: "scene.started",
+      payload,
+      time: { day: 1, periodIndex: 0 },
+    }), /JSON-serializable data/i);
+    assert.equal(state.getSnapshot().nextDomainEventSequence, Number(reservedId.split("_").at(-1)));
+    assert.equal(state.getDomainEvents().length, 0);
+  }
+
+  const validId = state.nextDomainEventId();
+  state.recordDomainEvent({
+    eventId: validId,
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: { day: 1, periodIndex: 0 },
+  });
+  assert.equal(state.getDomainEvents().length, 1);
+});
