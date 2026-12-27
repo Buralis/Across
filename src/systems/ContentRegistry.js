@@ -95,7 +95,9 @@ export class ContentRegistry {
                 trigger.withinPeriods < 1)) ||
             (trigger.cooldownPeriods !== undefined &&
               (!Number.isInteger(trigger.cooldownPeriods) ||
-                trigger.cooldownPeriods < 1))
+                trigger.cooldownPeriods < 1)) ||
+            (trigger.delayDays !== undefined &&
+              (!Number.isInteger(trigger.delayDays) || trigger.delayDays < 1))
           ) {
             throw new Error(`Scene "${scene.id}" has an invalid automatic trigger.`);
           }

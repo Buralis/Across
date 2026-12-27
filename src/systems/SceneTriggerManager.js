@@ -59,7 +59,7 @@ export class SceneTriggerManager {
     this.conditionEvaluator = conditionEvaluator;
   }
 
-  evaluate(event) {
+  evaluate(event, { evaluationTime = event?.time } = {}) {
     if (
       !isRecord(event) ||
       typeof event.eventId !== "string" ||
@@ -92,7 +92,7 @@ export class SceneTriggerManager {
             scene.id,
             trigger.id,
             history,
-            event,
+            { time: evaluationTime },
             trigger.cooldownPeriods,
           )
         ) {
@@ -115,6 +115,9 @@ export class SceneTriggerManager {
           triggerId: trigger.id,
           priority: trigger.priority ?? 0,
           repeatable: trigger.repeatable === true,
+          ...(Number.isInteger(trigger.delayDays) && trigger.delayDays > 0
+            ? { delayDays: trigger.delayDays }
+            : {}),
           matchedEventIds: matched,
         });
       }

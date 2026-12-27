@@ -166,3 +166,57 @@ test("enforces automatic trigger cooldown using its previous activation time", (
   assert.equal(manager.evaluate(events[1]).length, 0);
   assert.equal(manager.evaluate(events[2]).length, 1);
 });
+
+
+test("returns a delayed activation duration for automatic scene triggers", () => {
+  const events = [
+    {
+      eventId: "domain_event_1",
+      type: "quest.completed",
+      payload: { questId: "chapter_one" },
+      time: at(4, 2),
+    },
+  ];
+  const manager = createManager([{
+    id: "delayed_scene",
+    autoTriggers: [{
+      id: "three_days_later",
+      delayDays: 3,
+      steps: [{ eventType: "quest.completed", match: { questId: "chapter_one" } }],
+    }],
+  }], events);
+
+  assert.equal(manager.evaluate(events[0])[0]?.delayDays, 3);
+});
+
+test("rechecks cooldown against the current game time when validating a queued trigger", () => {
+  const events = [
+    {
+      eventId: "domain_event_1",
+      type: "scene.started",
+      payload: {
+        sceneId: "delayed_scene",
+        source: { type: "automatic", triggerId: "after_quest" },
+      },
+      time: at(4, 0),
+    },
+    {
+      eventId: "domain_event_2",
+      type: "quest.completed",
+      payload: { questId: "chapter_two" },
+      time: at(4, 1),
+    },
+  ];
+  const manager = createManager([{
+    id: "delayed_scene",
+    autoTriggers: [{
+      id: "after_quest",
+      repeatable: true,
+      cooldownPeriods: 5,
+      steps: [{ eventType: "quest.completed", match: { questId: "chapter_two" } }],
+    }],
+  }], events);
+
+  assert.equal(manager.evaluate(events[1]).length, 0);
+  assert.equal(manager.evaluate(events[1], { evaluationTime: at(6, 0) }).length, 1);
+});

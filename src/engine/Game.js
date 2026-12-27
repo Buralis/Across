@@ -68,6 +68,20 @@ const CORE_ATTRIBUTE_IDS = [
 const MAX_AUTOMATIC_PASS_TIME_PERIODS =
   TimeManager.PERIODS.length * TimeManager.WEEKDAYS.length;
 
+function getAbsoluteGamePeriod(time) {
+  if (
+    !time ||
+    !Number.isInteger(time.day) ||
+    time.day < 1 ||
+    !Number.isInteger(time.periodIndex) ||
+    time.periodIndex < 0 ||
+    time.periodIndex >= TimeManager.PERIODS.length
+  ) {
+    return null;
+  }
+  return (time.day - 1) * TimeManager.PERIODS.length + time.periodIndex;
+}
+
 export class Game {
   constructor({
     random = Math.random,
@@ -1009,17 +1023,30 @@ export class Game {
         const existingIndex = nextPending.findIndex((entry) =>
           entry.sceneId === candidate.sceneId && entry.triggerId === candidate.triggerId,
         );
+        const matchedEvent = this.getSnapshot().domainEvents?.find(
+          (entry) => entry.eventId === candidate.matchedEventIds.at(-1),
+        );
+        const matchedPeriod = getAbsoluteGamePeriod(matchedEvent?.time);
+        const dueAtPeriod = matchedPeriod === null
+          ? null
+          : matchedPeriod + (candidate.delayDays ?? 0) * TimeManager.PERIODS.length;
         if (existingIndex >= 0) {
           const existing = nextPending[existingIndex];
           nextPending[existingIndex] = {
             ...candidate,
             key,
             queuedAt: existing.queuedAt ?? event.eventId,
+            ...(dueAtPeriod !== null ? { dueAtPeriod } : {}),
           };
           changed = true;
           continue;
         }
-        nextPending.push({ ...candidate, key, queuedAt: event.eventId });
+        nextPending.push({
+          ...candidate,
+          key,
+          queuedAt: event.eventId,
+          ...(dueAtPeriod !== null ? { dueAtPeriod } : {}),
+        });
         changed = true;
       }
       if (!changed) return;
@@ -1041,11 +1068,18 @@ export class Game {
       while (!this.getSnapshot().scene.active) {
         const pending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
         if (pending.length === 0) break;
+        const currentPeriod = getAbsoluteGamePeriod(this.time.getSnapshot());
+        const duePending = pending.filter(
+          (entry) =>
+            !Number.isInteger(entry.dueAtPeriod) ||
+            (currentPeriod !== null && entry.dueAtPeriod <= currentPeriod),
+        );
+        if (duePending.length === 0) break;
         const getQueueSequence = (entry) => {
           const match = /^domain_event_(\d+)$/.exec(entry.queuedAt ?? "");
           return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
         };
-        const next = [...pending].sort((left, right) =>
+        const next = [...duePending].sort((left, right) =>
           (right.priority ?? 0) - (left.priority ?? 0) ||
           getQueueSequence(left) - getQueueSequence(right) ||
           left.key.localeCompare(right.key),
@@ -1060,7 +1094,9 @@ export class Game {
           (entry) => entry.eventId === matchedEventId,
         );
         const currentMatch = matchedEvent
-          ? this.sceneTriggerManager?.evaluate(matchedEvent).find(
+          ? this.sceneTriggerManager?.evaluate(matchedEvent, {
+              evaluationTime: this.time.getSnapshot(),
+            }).find(
               (candidate) => candidate.sceneId === next.sceneId && candidate.triggerId === next.triggerId,
             )
           : null;
@@ -2201,6 +2237,16 @@ export class Game {
     );
   }
 
+  hasDueAutomaticSceneTrigger() {
+    const currentPeriod = getAbsoluteGamePeriod(this.time.getSnapshot());
+    if (currentPeriod === null) return false;
+    return (this.getSnapshot().pendingAutoSceneTriggers ?? []).some(
+      (trigger) =>
+        !Number.isInteger(trigger.dueAtPeriod) ||
+        trigger.dueAtPeriod <= currentPeriod,
+    );
+  }
+
   ensureActivitySelection() {
     const state = this.getSnapshot();
     if (
@@ -2281,6 +2327,7 @@ export class Game {
       while (
         !this.hasAvailableOrdinaryMainActivity() &&
         !this.hasPendingSceneQuestTrigger() &&
+        !this.hasDueAutomaticSceneTrigger() &&
         automaticPasses < MAX_AUTOMATIC_PASS_TIME_PERIODS
       ) {
         this.advanceOnePeriod("automatic_pass_time");
@@ -2289,6 +2336,7 @@ export class Game {
     } finally {
       this.periodTransitionInProgress = false;
     }
+    this.processPendingAutomaticScenes();
     return this.getSnapshot();
   }
 
@@ -2550,6 +2598,7 @@ export class Game {
         source: "sleep",
       });
     }
+    this.processPendingAutomaticScenes();
     this.ensureActivitySelection();
     this.emitStateChange("time:slept");
 

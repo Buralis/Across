@@ -1954,6 +1954,12 @@ export class App {
                     if (!Number.isInteger(withinPeriods) || withinPeriods < 1) throw new Error("Trigger " + triggerId + " has an invalid time window.");
                     trigger.withinPeriods = withinPeriods;
                   }
+                  const delayRaw = entry.querySelector("[data-auto-trigger-delay]")?.value.trim() ?? "";
+                  if (delayRaw) {
+                    const delayDays = Number(delayRaw);
+                    if (!Number.isInteger(delayDays) || delayDays < 1) throw new Error("Trigger " + triggerId + " has an invalid launch delay.");
+                    trigger.delayDays = delayDays;
+                  }
                   const cooldownRaw = entry.querySelector("[data-auto-trigger-cooldown]")?.value.trim() ?? "";
                   if (cooldownRaw) {
                     const cooldownPeriods = Number(cooldownRaw);
