@@ -171,7 +171,7 @@ export class ScenePlayer {
     });
   }
 
-  render(view, notice = null, showPassTime = false) {
+  render(view, notice = null) {
     if (!view?.active || !view.scene || !view.block) {
       throw new Error("ScenePlayer requires an active scene view.");
     }
