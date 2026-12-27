@@ -275,6 +275,13 @@ export class GameState {
       reject("A valid, newly sequenced domain event is required.");
     }
 
+    let storedEvent;
+    try {
+      storedEvent = structuredClone(event);
+    } catch {
+      reject("Domain events must contain cloneable data.");
+    }
+
     this.state.domainEvents ??= [];
     const previousEvent = this.state.domainEvents.at(-1);
     if (previousEvent) {
@@ -298,8 +305,8 @@ export class GameState {
       }
     }
 
-    this.state.domainEvents.push(structuredClone(event));
-    return event;
+    this.state.domainEvents.push(storedEvent);
+    return structuredClone(storedEvent);
   }
 
   getDomainEvents({

@@ -235,3 +235,28 @@ test("releases a reserved event ID when event validation fails", () => {
   });
   assert.equal(state.getSnapshot().domainEvents.length, 1);
 });
+
+
+test("releases a reserved domain event ID when its payload cannot be cloned", () => {
+  const state = new GameState();
+  const invalidId = state.nextDomainEventId();
+
+  assert.throws(() => state.recordDomainEvent({
+    eventId: invalidId,
+    type: "scene.started",
+    payload: { callback: () => {} },
+    time: { day: 1, periodIndex: 0 },
+  }), /cloneable data/i);
+  assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
+  assert.deepEqual(state.getDomainEvents(), []);
+
+  const validId = state.nextDomainEventId();
+  assert.equal(validId, invalidId);
+  state.recordDomainEvent({
+    eventId: validId,
+    type: "scene.started",
+    payload: { sceneId: "intro" },
+    time: { day: 1, periodIndex: 0 },
+  });
+  assert.equal(state.getDomainEvents().length, 1);
+});
