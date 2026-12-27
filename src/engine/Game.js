@@ -1038,8 +1038,9 @@ export class Game {
         const result = this.launchScene(next.sceneId, {
           source: { type: "automatic", triggerId: next.triggerId, eventIds: next.matchedEventIds },
         });
+        const latestPending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
         this.state.updatePendingAutoSceneTriggers(
-          pending.filter((entry) => entry.key !== next.key),
+          latestPending.filter((entry) => entry.key !== next.key),
         );
         this.events.emit("game:state-changed", this.getSnapshot());
         if (!result.success) {
@@ -1277,7 +1278,10 @@ export class Game {
     const state = this.getSnapshot();
     this.events.emit("game:state-restored", state);
     this.events.emit("game:state-changed", state);
-    return state;
+    if (!state.scene.active) {
+      this.processPendingAutomaticScenes();
+    }
+    return this.getSnapshot();
   }
 
   validateSnapshot(snapshot) {
