@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { areSceneProgressReferencesValid, areActiveSceneProgressConsistent, areSceneBlockPathTransitionsValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
+import { areSceneHistoryEntriesChronological, areSceneProgressReferencesValid, areActiveSceneProgressConsistent, areSceneBlockPathTransitionsValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "./SceneHistory.js";
 
 const validEntry = {
   sceneId: "intro",
@@ -423,4 +423,30 @@ test("rejects explicitly empty block history in completed scene entries", () => 
     sceneId: "intro",
     completed: true,
   }), true);
+});
+
+
+test("requires timestamped scene history entries to remain chronological", () => {
+  const first = {
+    sceneId: "intro",
+    completed: true,
+    startedAt: { day: 1, periodIndex: 0, minutesConsumed: 10 },
+    endedAt: { day: 1, periodIndex: 0, minutesConsumed: 40 },
+  };
+  const second = {
+    sceneId: "follow_up",
+    completed: true,
+    startedAt: { day: 1, periodIndex: 0, minutesConsumed: 40 },
+    endedAt: { day: 1, periodIndex: 1, minutesConsumed: 15 },
+  };
+  assert.equal(areSceneHistoryEntriesChronological([first, second]), true);
+  assert.equal(areSceneHistoryEntriesChronological([
+    first,
+    { ...second, startedAt: { ...second.startedAt, minutesConsumed: 39 } },
+  ]), false);
+  assert.equal(areSceneHistoryEntriesChronological([
+    { sceneId: "legacy", completed: true },
+    second,
+  ]), true);
+  assert.equal(areSceneHistoryEntriesChronological([first, null]), false);
 });

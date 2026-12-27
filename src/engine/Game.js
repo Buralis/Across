@@ -19,7 +19,7 @@ import { PackManager } from "../systems/PackManager.js";
 import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
 import { isValidSceneCheckResult, isValidSceneCheck } from "../systems/SceneCheckResult.js";
 import { isValidSceneVariables } from "../systems/SceneVariables.js";
-import { areActiveSceneProgressConsistent, areSceneBlockPathTransitionsValid, areSceneProgressReferencesValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "../systems/SceneHistory.js";
+import { areSceneHistoryEntriesChronological, areActiveSceneProgressConsistent, areSceneBlockPathTransitionsValid, areSceneProgressReferencesValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "../systems/SceneHistory.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -1335,6 +1335,7 @@ export class Game {
       typeof snapshot.scene.completed !== "boolean" ||
       !Array.isArray(snapshot.scene.choices) ||
       !Array.isArray(snapshot.scene.history) ||
+      !areSceneHistoryEntriesChronological(snapshot.scene.history) ||
       (snapshot.scene.checks !== undefined && !Array.isArray(snapshot.scene.checks)) ||
       !isValidSceneVariables(snapshot.scene.variables) ||
       !Number.isInteger(snapshot.scene.stepCount) ||

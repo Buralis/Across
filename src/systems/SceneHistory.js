@@ -250,6 +250,18 @@ export function isValidSceneSource(source, context = null) {
   return Boolean(quest?.stages?.some((stage) => stage.id === source.stageId));
 }
 
+export function areSceneHistoryEntriesChronological(entries) {
+  if (!Array.isArray(entries)) return false;
+  for (let index = 1; index < entries.length; index += 1) {
+    const previous = entries[index - 1];
+    const current = entries[index];
+    if (!isRecord(previous) || !isRecord(current)) return false;
+    if (previous.endedAt && current.startedAt &&
+      compareMarkers(current.startedAt, previous.endedAt) < 0) return false;
+  }
+  return true;
+}
+
 export function isValidSceneHistoryEntry(entry, context = null) {
   const scenesById = context instanceof Map ? context : context?.scenesById ?? null;
   if (!isRecord(entry)) return false;
