@@ -994,7 +994,7 @@ export class App {
             });
             this.root.querySelector("[data-auto-trigger-add]")?.addEventListener("click", () => {
               const wrapper = document.createElement("div");
-              wrapper.innerHTML = renderAutoTriggerEntry({ steps: [{ eventType: "quest.completed", match: {} }] }, autoTriggerEntries.querySelectorAll("[data-auto-trigger]").length);
+              wrapper.innerHTML = renderAutoTriggerEntry({ steps: [{ eventType: "quest.completed", match: {} }] }, autoTriggerEntries.querySelectorAll("[data-auto-trigger]").length, pack.editorOptions);
               if (wrapper.firstElementChild) autoTriggerEntries.append(wrapper.firstElementChild);
             });
             autoTriggerEntries?.addEventListener("click", (event) => {
