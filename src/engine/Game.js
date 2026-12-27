@@ -65,6 +65,24 @@ export function isValidPendingAutomaticSceneTrigger(entry) {
     entry.queuedAt === entry.matchedEventIds.at(-1);
 }
 
+export function areValidPendingAutomaticSceneTriggers(entries, domainEvents) {
+  if (!Array.isArray(entries) || !Array.isArray(domainEvents)) return false;
+  const eventIds = new Set(domainEvents.map((event) => event?.eventId));
+  const triggerKeys = new Set();
+
+  return entries.every((entry) => {
+    if (
+      !isValidPendingAutomaticSceneTrigger(entry) ||
+      triggerKeys.has(entry.key) ||
+      entry.matchedEventIds.some((eventId) => !eventIds.has(eventId))
+    ) {
+      return false;
+    }
+    triggerKeys.add(entry.key);
+    return true;
+  });
+}
+
 function compareGameTimeMarkers(left, right) {
   const leftValues = [left.day, left.periodIndex, left.minutesConsumed ?? 0];
   const rightValues = [right.day, right.periodIndex, right.minutesConsumed ?? 0];
@@ -1574,10 +1592,10 @@ export class Game {
     ) {
       throw new Error("Save data does not contain a player game state.");
     }
-    if (!Array.isArray(snapshot.pendingAutoSceneTriggers ?? []) ||
-        (snapshot.pendingAutoSceneTriggers ?? []).some(
-          (entry) => !isValidPendingAutomaticSceneTrigger(entry),
-        )) {
+    if (!areValidPendingAutomaticSceneTriggers(
+      snapshot.pendingAutoSceneTriggers ?? [],
+      snapshot.domainEvents,
+    )) {
       throw new Error("Save data contains invalid pending automatic scenes.");
     }
     const sceneVisits = snapshot.sceneVisits ?? {};

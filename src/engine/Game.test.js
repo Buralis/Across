@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, isValidPendingAutomaticSceneTrigger } from "./Game.js";
+import { Game, isValidPendingAutomaticSceneTrigger, areValidPendingAutomaticSceneTriggers } from "./Game.js";
 import { GameState } from "./GameState.js";
 
 function createTerminationGame() {
@@ -314,6 +314,30 @@ test("validates timing data in queued automatic scene triggers", () => {
     matchedEventIds: ["not-an-event"],
     queuedAt: "not-an-event",
   }), false);
+});
+
+test("validates pending automatic trigger uniqueness and event references", () => {
+  const entry = {
+    key: "scene:trigger",
+    sceneId: "scene",
+    triggerId: "trigger",
+    priority: 0,
+    matchedEventIds: ["domain_event_1", "domain_event_2"],
+    queuedAt: "domain_event_2",
+  };
+  const events = [
+    { eventId: "domain_event_1" },
+    { eventId: "domain_event_2" },
+  ];
+
+  assert.equal(areValidPendingAutomaticSceneTriggers([entry], events), true);
+  assert.equal(areValidPendingAutomaticSceneTriggers([entry, { ...entry }], events), false);
+  assert.equal(areValidPendingAutomaticSceneTriggers([{
+    ...entry,
+    matchedEventIds: ["domain_event_1", "domain_event_3"],
+    queuedAt: "domain_event_3",
+  }], events), false);
+  assert.equal(areValidPendingAutomaticSceneTriggers([entry], []), false);
 });
 
 test("emits a state change when duplicate queued triggers are discarded during a queue drain", () => {
