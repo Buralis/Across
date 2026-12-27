@@ -221,4 +221,5 @@ export class SceneTriggerManager {
     return matchedPrefix
       ? [...matchedPrefix, currentEvent.eventId]
       : null;
-  }}
+  }
+}
