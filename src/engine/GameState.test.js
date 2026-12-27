@@ -719,7 +719,19 @@ test("accepts valid persisted automatic scene trigger history during restore", (
   const snapshot = state.getSnapshot();
   snapshot.domainEvents = [
     { eventId: "domain_event_1", type: "quest.completed", payload: {}, time: { day: 1, periodIndex: 0 } },
-    { eventId: "domain_event_2", type: "scene.started", payload: {}, time: { day: 1, periodIndex: 1 } },
+    {
+      eventId: "domain_event_2",
+      type: "scene.started",
+      payload: {
+        sceneId: "follow_up",
+        source: {
+          type: "automatic",
+          triggerId: "after_intro",
+          eventIds: ["domain_event_1"],
+        },
+      },
+      time: { day: 1, periodIndex: 1 },
+    },
   ];
   snapshot.nextDomainEventSequence = 3;
   snapshot.autoSceneTriggerHistory = {
