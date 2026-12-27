@@ -238,6 +238,20 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
     if (!cycleIndexes.has(id)) visitAutomatic(id);
   }
 
+  // Track automatic-only reachability separately from ordinary reachability.
+  // A cross-scene loop is only a guaranteed automatic loop when every jump in
+  // the route can run without waiting for player input.
+  const automaticReachable = new Set();
+  const automaticPending = automaticIds.has(startBlockId ? start : firstBlockId)
+    ? [startBlockId ? start : firstBlockId]
+    : [];
+  while (automaticPending.length) {
+    const current = automaticPending.pop();
+    if (automaticReachable.has(current)) continue;
+    automaticReachable.add(current);
+    automaticPending.push(...(automaticGraph.get(current) ?? []));
+  }
+
   const startBlockIssues = [];
   const firstBlockId = entries.find((block) => typeof block?.id === "string" && block.id.trim())?.id ?? "";
   const start = startBlockId ? (ids.has(startBlockId) ? startBlockId : "") : firstBlockId;
@@ -258,6 +272,7 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
 
   return {
     reachable,
+    automaticReachable,
     unreachable: entries.map((block) => block?.id).filter((id) => id && !reachable.has(id)),
     incoming,
     explicitIncoming,
@@ -303,7 +318,7 @@ export function analyzeSceneJumpTargets(blocks, scenes, currentSceneId = "", cur
     if (!Array.isArray(scene.blocks) || scene.blocks.length === 0) continue;
     const flow = getFlow(scene);
     for (const block of scene.blocks) {
-      if (block?.type !== "jump" || !flow.reachable.has(block.id) || !block.destination?.sceneId) continue;
+      if (block?.type !== "jump" || !flow.automaticReachable.has(block.id) || !block.destination?.sceneId) continue;
       const targetId = block.destination.sceneId;
       if (!sceneById.has(targetId)) continue;
       if (!graph.has(scene.id)) graph.set(scene.id, []);
@@ -347,7 +362,7 @@ export function analyzeSceneJumpTargets(blocks, scenes, currentSceneId = "", cur
       });
     }
 
-    if (currentSceneId && currentFlow?.reachable.has(block.id)) {
+    if (currentSceneId && currentFlow?.automaticReachable.has(block.id)) {
       const pending = [targetId];
       const visited = new Set();
       let returnsToSource = false;

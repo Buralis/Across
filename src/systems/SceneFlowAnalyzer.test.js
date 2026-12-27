@@ -365,3 +365,15 @@ test("accepts acyclic cross-scene navigation", () => {
   const issues = analyzeSceneJumpTargets(scenes[0].blocks, scenes, "scene_a");
   assert.equal(issues.length, 0);
 });
+
+test("does not classify cross-scene routes separated by player input as automatic loops", () => {
+  const scenes = [
+    { id: "scene_a", blocks: [
+      { id: "start", type: "text", content: "Continue", next: { blockId: "to_b" } },
+      { id: "to_b", type: "jump", destination: { sceneId: "scene_b" } },
+    ] },
+    { id: "scene_b", blocks: [{ id: "to_a", type: "jump", destination: { sceneId: "scene_a" } }] },
+  ];
+  const issues = analyzeSceneJumpTargets(scenes[0].blocks, scenes, "scene_a");
+  assert.equal(issues.length, 0);
+});
