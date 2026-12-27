@@ -265,16 +265,48 @@ export class GameState {
     return event;
   }
 
-  getDomainEvents({ type = null, afterSequence = 0, throughSequence = Infinity } = {}) {
+  getDomainEvents({
+    type = null,
+    afterSequence = 0,
+    throughSequence = Infinity,
+    fromTime = null,
+    toTime = null,
+  } = {}) {
+    const isValidTimeFilter = (marker) =>
+      marker === null ||
+      (marker &&
+        typeof marker === "object" &&
+        !Array.isArray(marker) &&
+        Number.isInteger(marker.day) &&
+        marker.day >= 1 &&
+        Number.isInteger(marker.periodIndex) &&
+        marker.periodIndex >= 0 &&
+        marker.periodIndex < 4 &&
+        (marker.minutesConsumed === undefined ||
+          (Number.isInteger(marker.minutesConsumed) && marker.minutesConsumed >= 0)));
+    const compareTime = (left, right) => {
+      const leftValues = [left.day, left.periodIndex, left.minutesConsumed ?? 0];
+      const rightValues = [right.day, right.periodIndex, right.minutesConsumed ?? 0];
+      for (let index = 0; index < leftValues.length; index += 1) {
+        if (leftValues[index] !== rightValues[index]) {
+          return leftValues[index] - rightValues[index];
+        }
+      }
+      return 0;
+    };
+
     if (
       (type !== null && (typeof type !== "string" || !type.trim())) ||
       !Number.isInteger(afterSequence) ||
       afterSequence < 0 ||
       !(throughSequence === Infinity ||
         (Number.isInteger(throughSequence) && throughSequence >= 1)) ||
-      throughSequence <= afterSequence
+      throughSequence <= afterSequence ||
+      !isValidTimeFilter(fromTime) ||
+      !isValidTimeFilter(toTime) ||
+      (fromTime && toTime && compareTime(fromTime, toTime) > 0)
     ) {
-      throw new Error("Domain event queries require valid type and sequence filters.");
+      throw new Error("Domain event queries require valid type, sequence, and time filters.");
     }
 
     return (this.state.domainEvents ?? [])
@@ -283,7 +315,9 @@ export class GameState {
         return (
           sequence > afterSequence &&
           sequence <= throughSequence &&
-          (type === null || event.type === type)
+          (type === null || event.type === type) &&
+          (!fromTime || compareTime(event.time, fromTime) >= 0) &&
+          (!toTime || compareTime(event.time, toTime) <= 0)
         );
       })
       .map((event) => structuredClone(event));

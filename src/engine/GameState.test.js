@@ -124,3 +124,44 @@ test("legacy saves can retain an event sequence without a persisted event histor
   assert.equal(restored.getSnapshot().nextDomainEventSequence, 12);
   assert.deepEqual(restored.getDomainEvents(), []);
 });
+
+
+test("queries domain events inside an inclusive in-game time window", () => {
+  const state = new GameState();
+  const markers = [
+    { day: 1, periodIndex: 0, minutesConsumed: 20 },
+    { day: 1, periodIndex: 1, minutesConsumed: 5 },
+    { day: 1, periodIndex: 2, minutesConsumed: 10 },
+    { day: 2, periodIndex: 0, minutesConsumed: 0 },
+  ];
+  for (const [index, time] of markers.entries()) {
+    state.recordDomainEvent({
+      eventId: state.nextDomainEventId(),
+      type: index === 1 ? "scene.choice-selected" : "location.visited",
+      payload: { index },
+      time,
+    });
+  }
+
+  const matching = state.getDomainEvents({
+    fromTime: { day: 1, periodIndex: 1 },
+    toTime: { day: 1, periodIndex: 2, minutesConsumed: 10 },
+  });
+  assert.deepEqual(matching.map((event) => event.payload.index), [1, 2]);
+  assert.deepEqual(
+    state.getDomainEvents({
+      type: "location.visited",
+      fromTime: { day: 1, periodIndex: 2 },
+    }).map((event) => event.payload.index),
+    [2, 3],
+  );
+});
+
+test("rejects invalid or reversed domain event time windows", () => {
+  const state = new GameState();
+  assert.throws(() => state.getDomainEvents({ fromTime: { day: 0, periodIndex: 0 } }), /valid type, sequence, and time filters/i);
+  assert.throws(() => state.getDomainEvents({
+    fromTime: { day: 3, periodIndex: 0 },
+    toTime: { day: 2, periodIndex: 3 },
+  }), /valid type, sequence, and time filters/i);
+});
