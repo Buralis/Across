@@ -180,41 +180,45 @@ export class SceneTriggerManager {
       return null;
     }
 
-    // Search backwards with backtracking: the nearest match for a later step
-    // may not have a valid predecessor, while an earlier match does.
-    const findPrevious = (stepIndex, beforeIndex, matched) => {
-      if (stepIndex < 0) return matched;
-      const step = steps[stepIndex];
+    // Dynamic programming keeps the newest valid chain for each step.
+    // The previous recursive backtracking could explore an exponential number
+    // of combinations when the event history contained many repeated matches.
+    const precedingSteps = steps.length - 1;
+    if (precedingSteps === 0) return [currentEvent.eventId];
 
-      for (let index = beforeIndex; index >= 0; index -= 1) {
-        const candidate = history[index];
+    const bestChains = Array(precedingSteps).fill(null);
+    for (let index = 0; index < currentIndex; index += 1) {
+      const candidate = history[index];
+      if (minimumPeriod !== null) {
+        const candidatePeriod = absolutePeriod(candidate.time);
+        if (candidatePeriod === null || candidatePeriod < minimumPeriod) {
+          continue;
+        }
+      }
+
+      // Descending order ensures one event cannot satisfy multiple steps.
+      for (let stepIndex = precedingSteps - 1; stepIndex >= 0; stepIndex -= 1) {
+        const step = steps[stepIndex];
         if (
           candidate.type !== step.eventType ||
           !matchesPayload(candidate.payload, step.match)
         ) {
           continue;
         }
-        if (minimumPeriod !== null) {
-          const candidatePeriod = absolutePeriod(candidate.time);
-          if (candidatePeriod === null || candidatePeriod < minimumPeriod) {
-            continue;
-          }
-        }
-        const result = findPrevious(
-          stepIndex - 1,
-          index - 1,
-          [candidate, ...matched],
-        );
-        if (result) return result;
-      }
-      return null;
-    };
 
-    const matched = findPrevious(
-      steps.length - 2,
-      currentIndex - 1,
-      [currentEvent],
-    );
-    return matched ? matched.map((entry) => entry.eventId) : null;
-  }
-}
+        if (stepIndex === 0) {
+          bestChains[0] = [candidate.eventId];
+        } else if (bestChains[stepIndex - 1]) {
+          bestChains[stepIndex] = [
+            ...bestChains[stepIndex - 1],
+            candidate.eventId,
+          ];
+        }
+      }
+    }
+
+    const matchedPrefix = bestChains[precedingSteps - 1];
+    return matchedPrefix
+      ? [...matchedPrefix, currentEvent.eventId]
+      : null;
+  }}

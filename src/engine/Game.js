@@ -1015,7 +1015,8 @@ export class Game {
     try {
       const candidates = this.sceneTriggerManager.evaluate(event);
       if (candidates.length === 0) return;
-      const pending = this.getSnapshot().pendingAutoSceneTriggers ?? [];
+      const snapshot = this.getSnapshot();
+      const pending = snapshot.pendingAutoSceneTriggers ?? [];
       const nextPending = [...pending];
       let changed = false;
       for (const candidate of candidates) {
@@ -1023,9 +1024,9 @@ export class Game {
         const existingIndex = nextPending.findIndex((entry) =>
           entry.sceneId === candidate.sceneId && entry.triggerId === candidate.triggerId,
         );
-        const matchedEvent = this.getSnapshot().domainEvents?.find(
-          (entry) => entry.eventId === candidate.matchedEventIds.at(-1),
-        );
+        // The last matched event is always the event currently being evaluated.
+        // Reuse it instead of cloning and rescanning the full game snapshot.
+        const matchedEvent = event;
         const matchedPeriod = getAbsoluteGamePeriod(matchedEvent?.time);
         const dueAtPeriod = matchedPeriod === null
           ? null

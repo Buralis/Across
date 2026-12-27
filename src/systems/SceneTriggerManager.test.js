@@ -245,3 +245,29 @@ test("does not let a scene retrigger itself from its own automatic lifecycle eve
 
   assert.equal(manager.evaluate(events[0]).length, 0);
 });
+
+
+test("matches long overlapping sequences without recursive backtracking", () => {
+  const events = [];
+  for (let index = 0; index < 1200; index += 1) {
+    events.push({
+      eventId: `domain_event_${index + 1}`,
+      type: "step.event",
+      payload: { stage: index % 5 },
+      time: at(1 + Math.floor(index / 4), index % 4),
+    });
+  }
+  const steps = Array.from({ length: 7 }, (_, index) => ({
+    eventType: "step.event",
+    match: { stage: index % 5 },
+  }));
+  const manager = createManager([{
+    id: "long_sequence",
+    autoTriggers: [{ id: "many_matches", steps }],
+  }], events);
+
+  const result = manager.evaluate(events.at(-1));
+  assert.equal(result.length, 1);
+  assert.equal(result[0].matchedEventIds.length, steps.length);
+  assert.equal(result[0].matchedEventIds.at(-1), events.at(-1).eventId);
+});
