@@ -598,3 +598,10 @@ test("validates saved choices against cached choice identifiers", () => {
     { sceneId: "choices", blockId: "question", choiceId: "missing" },
   ], [], scenes), false);
 });
+
+
+test("rejects empty scene block histories without throwing", () => {
+  assert.equal(areSceneBlockPathTransitionsValid([], new Map()), false);
+  assert.equal(areSceneBlockPathTransitionsValid([]), false);
+  assert.equal(areSceneBlockPathTransitionsValid(null, new Map()), false);
+});

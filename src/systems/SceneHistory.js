@@ -166,7 +166,8 @@ function getPossibleNextBlockIds(scene, block) {
 }
 
 export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = null) {
-  if (!Array.isArray(blockHistory)) return false;
+  // A scene path must contain at least its entry block.
+  if (!Array.isArray(blockHistory) || blockHistory.length === 0) return false;
   if (!(scenesById instanceof Map)) return true;
   // Build each scene's block lookup and transition table once. Histories can
   // contain many visits to the same scene, so repeatedly scanning its block
