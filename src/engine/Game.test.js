@@ -213,3 +213,70 @@ test("rejects unclonable domain event payloads before reserving a sequence", () 
   assert.equal(state.getSnapshot().nextDomainEventSequence, 1);
   assert.deepEqual(state.getDomainEvents(), []);
 });
+
+function createAutomaticQueueGame({ pending, time, scheduleAvailable = true }) {
+  const snapshot = {
+    scene: { active: false },
+    pendingAutoSceneTriggers: structuredClone(pending),
+  };
+  const game = Object.create(Game.prototype);
+  game.processingAutomaticSceneQueue = false;
+  game.time = { getSnapshot: () => structuredClone(time) };
+  game.getSnapshot = () => structuredClone(snapshot);
+  game.state = {
+    updatePendingAutoSceneTriggers(entries) {
+      snapshot.pendingAutoSceneTriggers = structuredClone(entries);
+    },
+  };
+  game.events = { emit: () => {} };
+  game.sceneTriggerManager = {
+    isCandidateAvailableNow: () => scheduleAvailable,
+    isCandidateValid: () => false,
+  };
+  game.launchScene = () => {
+    throw new Error("No scene should launch in this test.");
+  };
+  game.getRemainingQueue = () => structuredClone(snapshot.pendingAutoSceneTriggers);
+  return game;
+}
+
+test("removes expired automatic scene triggers without disturbing unexpired entries", () => {
+  const game = createAutomaticQueueGame({
+    time: { day: 3, periodIndex: 0 },
+    pending: [
+      { key: "expired", sceneId: "old_scene", triggerId: "old", expiresAtPeriod: 7 },
+      { key: "still_valid", sceneId: "later_scene", triggerId: "later", expiresAtPeriod: 9, dueAtPeriod: 10 },
+    ],
+  });
+
+  game.processPendingAutomaticScenes();
+
+  assert.deepEqual(game.getRemainingQueue(), [{
+    key: "still_valid",
+    sceneId: "later_scene",
+    triggerId: "later",
+    expiresAtPeriod: 9,
+    dueAtPeriod: 10,
+  }]);
+  assert.equal(game.processingAutomaticSceneQueue, false);
+});
+
+test("keeps a due automatic trigger queued when its schedule does not match", () => {
+  const pending = [{
+    key: "scheduled",
+    sceneId: "evening_scene",
+    triggerId: "evening_only",
+    dueAtPeriod: 8,
+    expiresAtPeriod: 12,
+  }];
+  const game = createAutomaticQueueGame({
+    time: { day: 3, periodIndex: 0 },
+    pending,
+    scheduleAvailable: false,
+  });
+
+  game.processPendingAutomaticScenes();
+
+  assert.deepEqual(game.getRemainingQueue(), pending);
+  assert.equal(game.processingAutomaticSceneQueue, false);
+});
