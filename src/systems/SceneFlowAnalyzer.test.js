@@ -328,6 +328,6 @@ test("validates the full target scene before allowing a cross-scene jump", async
   assert.match(issues[0].message, /unknown scene/);
   assert.match(issues[1].message, /has no blocks/);
   assert.match(issues[2].message, /invalid configured start block/);
-  assert.match(issues[3].message, /must contain some text/);
+  assert.match(issues[3].message, /Text block has no content/);
   assert.match(issues[4].message, /automatic navigation cycle/i);
 });
