@@ -136,9 +136,6 @@ export class ContentRegistry {
               );
             }
           }
-          for (const condition of trigger.conditions ?? []) {
-            conditionEvaluator.validate(condition);
-          }
           if (
             trigger.conditions !== undefined &&
             !Array.isArray(trigger.conditions)
@@ -146,6 +143,9 @@ export class ContentRegistry {
             throw new Error(
               `Automatic trigger "${trigger.id}" in scene "${scene.id}" has invalid conditions.`,
             );
+          }
+          for (const condition of trigger.conditions ?? []) {
+            conditionEvaluator.validate(condition);
           }
         }
       }
