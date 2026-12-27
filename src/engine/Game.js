@@ -894,6 +894,7 @@ export class Game {
       payload: structuredClone(payload),
       time: this.time.getSnapshot(),
     };
+    this.state.recordDomainEvent(event);
     this.events.emit("game:domain-event", event);
     return event;
   }
@@ -1072,6 +1073,7 @@ export class Game {
     const normalizedSnapshot = structuredClone(snapshot);
     normalizedSnapshot.sceneChoices ??= {};
     normalizedSnapshot.sceneVisits ??= {};
+    normalizedSnapshot.domainEvents ??= [];
     this.validateSnapshot(normalizedSnapshot);
 
     const restoredSnapshot = this.npcManager
@@ -1122,6 +1124,18 @@ export class Game {
       !isRecord(snapshot.questProgress) ||
       !Number.isInteger(snapshot.nextDomainEventSequence) ||
       snapshot.nextDomainEventSequence < 1 ||
+      !Array.isArray(snapshot.domainEvents) ||
+      snapshot.domainEvents.some((event, index) =>
+        !isRecord(event) ||
+        event.eventId !== `domain_event_${index + 1}` ||
+        typeof event.type !== "string" || !event.type.trim() ||
+        !isRecord(event.payload) ||
+        !isRecord(event.time) ||
+        !Number.isInteger(event.time.day) || event.time.day < 1 ||
+        !Number.isInteger(event.time.periodIndex) ||
+        event.time.periodIndex < 0 || event.time.periodIndex >= 4
+      ) ||
+      snapshot.domainEvents.length >= snapshot.nextDomainEventSequence ||
       !Array.isArray(snapshot.activeEffects) ||
       !isRecord(snapshot.npcStates) ||
       !isRecord(snapshot.relationshipStatuses) ||

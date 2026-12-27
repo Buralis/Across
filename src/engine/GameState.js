@@ -54,6 +54,7 @@ export class GameState {
         pendingTriggers: [],
       },
       nextDomainEventSequence: 1,
+      domainEvents: [],
       storyFlags: {},
       gameVariables: {},
       sceneChoices: {},
@@ -235,6 +236,28 @@ export class GameState {
     const eventId = `domain_event_${this.state.nextDomainEventSequence}`;
     this.state.nextDomainEventSequence += 1;
     return eventId;
+  }
+
+  recordDomainEvent(event) {
+    if (
+      !event ||
+      typeof event !== "object" ||
+      Array.isArray(event) ||
+      event.eventId !== `domain_event_${this.state.nextDomainEventSequence - 1}` ||
+      typeof event.type !== "string" ||
+      !event.type.trim() ||
+      !event.payload ||
+      typeof event.payload !== "object" ||
+      Array.isArray(event.payload) ||
+      !event.time ||
+      typeof event.time !== "object" ||
+      Array.isArray(event.time)
+    ) {
+      throw new Error("A valid, newly sequenced domain event is required.");
+    }
+    this.state.domainEvents ??= [];
+    this.state.domainEvents.push(structuredClone(event));
+    return event;
   }
 
   updateNpcRuntimeStates(npcStates) {
