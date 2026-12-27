@@ -577,3 +577,24 @@ test("reuses scene block lookups when validating repeated decisions", () => {
     scenes,
   ), false);
 });
+
+
+test("validates saved choices against cached choice identifiers", () => {
+  const scenes = new Map([
+    ["choices", {
+      id: "choices",
+      blocks: [{
+        id: "question",
+        type: "choice",
+        choices: [{ id: "first" }, { id: "second" }],
+      }],
+    }],
+  ]);
+  assert.equal(areSceneProgressReferencesValid([
+    { sceneId: "choices", blockId: "question", choiceId: "first" },
+    { sceneId: "choices", blockId: "question", choiceId: "second" },
+  ], [], scenes), true);
+  assert.equal(areSceneProgressReferencesValid([
+    { sceneId: "choices", blockId: "question", choiceId: "missing" },
+  ], [], scenes), false);
+});

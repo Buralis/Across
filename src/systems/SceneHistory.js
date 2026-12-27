@@ -99,7 +99,17 @@ export function areSceneProgressReferencesValid(choices, checks, scenesById = nu
       const scene = scenesById.get(sceneId);
       blocksBySceneId.set(
         sceneId,
-        scene ? new Map((scene.blocks ?? []).map((block) => [block.id, block])) : null,
+        scene
+          ? new Map((scene.blocks ?? []).map((block) => [
+            block.id,
+            {
+              type: block.type,
+              choiceIds: block.type === "choice" && Array.isArray(block.choices)
+                ? new Set(block.choices.map((choice) => choice?.id))
+                : null,
+            },
+          ]))
+          : null,
       );
     }
     return blocksBySceneId.get(sceneId);
@@ -107,8 +117,7 @@ export function areSceneProgressReferencesValid(choices, checks, scenesById = nu
 
   for (const choice of choices) {
     const block = getBlocksById(choice.sceneId)?.get(choice.blockId);
-    if (block?.type !== "choice" || !Array.isArray(block.choices) ||
-      !block.choices.some((candidate) => candidate?.id === choice.choiceId)) return false;
+    if (block?.type !== "choice" || !block.choiceIds?.has(choice.choiceId)) return false;
   }
   for (const check of checks) {
     if (getBlocksById(check.sceneId)?.get(check.blockId)?.type !== "check") return false;
