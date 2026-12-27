@@ -163,6 +163,11 @@ export class Game {
         this.processPendingQuestTriggers();
       }
     });
+    this.events.subscribe("scene:cancelled", (result) => {
+      // Cancelled activity scenes must release their pending action without
+      // applying the deferred activity effects.
+      this.completePendingSubActivity(result);
+    });
     this.events.subscribe("scene:completed", () => {
       if (!this.pendingContentReload) return;
       this.pendingContentReload = false;

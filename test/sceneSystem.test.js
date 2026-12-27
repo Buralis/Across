@@ -243,6 +243,25 @@ test("activity scenes defer and apply activity effects once after completion", a
   assert.equal(completed.player.mood, initial.player.mood);
 });
 
+test("cancelling an activity scene releases its pending sub-activity without applying it", async () => {
+  const game = await createStartedGame();
+  game.selectMainActivity("activity_stay_home");
+  const initial = game.getSnapshot();
+  const start = game.performSubActivity("sub_activity_take_shower");
+
+  assert.equal(start.sceneStarted, true);
+  assert.equal(game.getSnapshot().activity.pendingSubActivityId, "sub_activity_take_shower");
+
+  const cancelled = game.sceneManager.cancel("Player left the scene.");
+  const state = game.getSnapshot();
+
+  assert.equal(cancelled.cancelled, true);
+  assert.equal(state.scene.active, false);
+  assert.equal(state.activity.pendingSubActivityId, null);
+  assert.equal(state.time.minutesConsumed, initial.time.minutesConsumed);
+  assert.equal(state.player.hygiene, initial.player.hygiene);
+});
+
 test("scene footer keeps Pass Time available alongside every active block action", () => {
   for (const block of [
     { type: "text" },
