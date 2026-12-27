@@ -34,12 +34,19 @@ export class SceneManager {
   }
 
   getSceneSourceContext() {
-    const activities = this.contentRegistry.getCollection("activities");
+    const activities = this.contentRegistry.getCollection("activities") ?? {};
+    const mainActivities = Array.isArray(activities)
+      ? activities.filter((activity) => activity.type !== "sub")
+      : activities.mainActivities ?? [];
+    const subActivities = Array.isArray(activities)
+      ? activities.filter((activity) => activity.type === "sub")
+      : activities.subActivities ?? [];
+
     return {
-      npcsById: new Map(this.contentRegistry.getCollection("npcs").map((npc) => [npc.id, npc])),
-      mainActivitiesById: new Map(activities.filter((activity) => activity.type !== "sub").map((activity) => [activity.id, activity])),
-      subActivitiesById: new Map(activities.filter((activity) => activity.type === "sub").map((activity) => [activity.id, activity])),
-      questsById: new Map(this.contentRegistry.getCollection("quests").map((quest) => [quest.id, quest])),
+      npcsById: new Map((this.contentRegistry.getCollection("npcs") ?? []).map((npc) => [npc.id, npc])),
+      mainActivitiesById: new Map(mainActivities.map((activity) => [activity.id, activity])),
+      subActivitiesById: new Map(subActivities.map((activity) => [activity.id, activity])),
+      questsById: new Map((this.contentRegistry.getCollection("quests") ?? []).map((quest) => [quest.id, quest])),
     };
   }
   getCurrentSession() {

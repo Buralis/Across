@@ -593,14 +593,37 @@ test("records a scene only once when navigation reaches its cumulative step limi
   assert.equal(getState().scene.active, false);
   assert.equal(emittedEvents.filter((event) => event.type === "scene:completed").length, 1);
 });
+test("uses the content registry activity collections when validating scene sources", () => {
+  const { manager, getState } = createManager(
+    [{ id: "scene", blocks: [{ id: "start", type: "text", content: "Hello" }] }],
+    {
+      activities: {
+        mainActivities: [{ id: "work", subActivityIds: ["paperwork"] }],
+        subActivities: [{ id: "paperwork" }],
+      },
+      npcs: [],
+      quests: [],
+    },
+  );
+
+  const result = manager.start("scene", {
+    source: { type: "activity", mainActivityId: "work", subActivityId: "paperwork" },
+  });
+
+  assert.equal(result.success, true);
+  assert.equal(getState().scene.active, true);
+});
+
 test("validates NPC, activity and quest sources before starting a scene", () => {
   const collections = {
     npcs: [{ id: "maya" }],
-    activities: [
-      { id: "work", type: "main", subActivityIds: ["paperwork"] },
-      { id: "paperwork", type: "sub" },
-      { id: "briefing", type: "sub" },
-    ],
+    activities: {
+      mainActivities: [{ id: "work", subActivityIds: ["paperwork"] }],
+      subActivities: [
+        { id: "paperwork" },
+        { id: "briefing" },
+      ],
+    },
     quests: [{ id: "intro_quest", stages: [{ id: "meet_contact" }] }],
   };
   const scene = [{ id: "scene", blocks: [{ id: "start", type: "text", content: "Hello" }] }];
