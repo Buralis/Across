@@ -107,6 +107,8 @@ test("Pass Time fallback skips a period with no available ordinary activity", as
 
 test("the active activity screen keeps Pass Time available and has no stop controls", async () => {
   const game = await createStartedGame();
+  game.passTime();
+  game.passTime();
   game.selectMainActivity("activity_stay_home");
 
   const markup = renderGameScreen(

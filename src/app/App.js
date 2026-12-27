@@ -2808,7 +2808,6 @@ export class App {
       return;
     }
 
-    const snapshot = this.game.getSnapshot();
     let sceneHost = refreshShell ? null : this.root.querySelector(".scene-host");
 
     // Keep the game shell and its media DOM alive while moving between scene
