@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeSceneFlow } from "./SceneFlowAnalyzer.js";
+import { analyzeSceneFlow, analyzeSceneJumpTargets } from "./SceneFlowAnalyzer.js";
 
 test("follows sequential blocks and explicit branches from the configured start", () => {
   const result = analyzeSceneFlow([
@@ -330,4 +330,38 @@ test("validates the full target scene before allowing a cross-scene jump", async
   assert.match(issues[2].message, /invalid configured start block/);
   assert.match(issues[3].message, /Text block has no content/);
   assert.match(issues[4].message, /automatic navigation cycle/i);
+});
+
+test("detects automatic loops that span multiple scenes", () => {
+  const scenes = [
+    { id: "scene_a", blocks: [{ id: "to_b", type: "jump", destination: { sceneId: "scene_b" } }] },
+    { id: "scene_b", blocks: [{ id: "to_c", type: "jump", destination: { sceneId: "scene_c" } }] },
+    { id: "scene_c", blocks: [{ id: "to_a", type: "jump", destination: { sceneId: "scene_a" } }] },
+  ];
+  const issues = analyzeSceneJumpTargets(scenes[0].blocks, scenes, "scene_a");
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].blockId, "to_b");
+  assert.match(issues[0].message, /automatic loop/);
+});
+
+test("does not report cross-scene loops through unreachable jump blocks", () => {
+  const scenes = [
+    { id: "scene_a", blocks: [
+      { id: "start", type: "text", content: "Visible", next: { blockId: "end" } },
+      { id: "unused_jump", type: "jump", destination: { sceneId: "scene_b" } },
+      { id: "end", type: "end" },
+    ] },
+    { id: "scene_b", blocks: [{ id: "to_a", type: "jump", destination: { sceneId: "scene_a" } }] },
+  ];
+  const issues = analyzeSceneJumpTargets(scenes[0].blocks, scenes, "scene_a");
+  assert.equal(issues.length, 0);
+});
+
+test("accepts acyclic cross-scene navigation", () => {
+  const scenes = [
+    { id: "scene_a", blocks: [{ id: "to_b", type: "jump", destination: { sceneId: "scene_b" } }] },
+    { id: "scene_b", blocks: [{ id: "text", type: "text", content: "Reached destination" }] },
+  ];
+  const issues = analyzeSceneJumpTargets(scenes[0].blocks, scenes, "scene_a");
+  assert.equal(issues.length, 0);
 });

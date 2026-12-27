@@ -274,14 +274,39 @@ export function analyzeSceneFlow(blocks, startBlockId = "", sceneId = "") {
 }
 
 
-export function analyzeSceneJumpTargets(blocks, scenes) {
+export function analyzeSceneJumpTargets(blocks, scenes, currentSceneId = "") {
   const sceneById = new Map(
     (Array.isArray(scenes) ? scenes : [])
       .filter((scene) => typeof scene?.id === "string" && scene.id)
       .map((scene) => [scene.id, scene]),
   );
+  if (currentSceneId) {
+    sceneById.set(currentSceneId, { id: currentSceneId, blocks });
+  }
+
   const issues = [];
   const validationCache = new Map();
+  const flowCache = new Map();
+  const graph = new Map();
+
+  const getFlow = (scene) => {
+    if (!flowCache.has(scene.id)) {
+      flowCache.set(scene.id, analyzeSceneFlow(scene.blocks, scene.startBlockId ?? "", scene.id));
+    }
+    return flowCache.get(scene.id);
+  };
+
+  for (const scene of sceneById.values()) {
+    if (!Array.isArray(scene.blocks) || scene.blocks.length === 0) continue;
+    const flow = getFlow(scene);
+    for (const block of scene.blocks) {
+      if (block?.type !== "jump" || !flow.reachable.has(block.id) || !block.destination?.sceneId) continue;
+      const targetId = block.destination.sceneId;
+      if (!sceneById.has(targetId)) continue;
+      if (!graph.has(scene.id)) graph.set(scene.id, []);
+      graph.get(scene.id).push({ targetId, blockId: block.id });
+    }
+  }
 
   for (const block of Array.isArray(blocks) ? blocks : []) {
     if (block?.type !== "jump" || !block.destination?.sceneId) continue;
@@ -301,7 +326,7 @@ export function analyzeSceneJumpTargets(blocks, scenes) {
       if (!Array.isArray(target.blocks) || target.blocks.length === 0) {
         validationCache.set(targetId, ['Scene "' + targetId + '" has no blocks.']);
       } else {
-        const flow = analyzeSceneFlow(target.blocks, target.startBlockId ?? "", targetId);
+        const flow = getFlow(target);
         validationCache.set(targetId, [
           ...flow.contentIssues.map((entry) => entry.message),
           ...flow.invalidDestinations.map((entry) => entry.reason),
@@ -317,6 +342,29 @@ export function analyzeSceneJumpTargets(blocks, scenes) {
         targetSceneId: targetId,
         message: 'Jump target scene "' + targetId + '" is invalid: ' + message,
       });
+    }
+
+    if (currentSceneId && Array.isArray(blocks)) {
+      const pending = [targetId];
+      const visited = new Set();
+      let returnsToSource = false;
+      while (pending.length && !returnsToSource) {
+        const sceneId = pending.shift();
+        if (sceneId === currentSceneId) {
+          returnsToSource = true;
+          break;
+        }
+        if (visited.has(sceneId)) continue;
+        visited.add(sceneId);
+        pending.push(...(graph.get(sceneId) ?? []).map((edge) => edge.targetId));
+      }
+      if (returnsToSource) {
+        issues.push({
+          blockId: block.id ?? "",
+          targetSceneId: targetId,
+          message: 'Cross-scene jump can create an automatic loop returning to scene "' + currentSceneId + '".',
+        });
+      }
     }
   }
 
