@@ -40,15 +40,24 @@ function parseQuestConditionCard(card, index) {
 }
 
 function withSceneChoiceConditionOptions(pack) {
-  const properties = [];
+  if (!pack) return pack;
+  const scenesById = new Map();
+  for (const scene of pack.references?.scenes ?? []) {
+    if (scene?.id && Array.isArray(scene.blocks)) scenesById.set(scene.id, scene);
+  }
   for (const item of pack.categories?.scenes ?? []) {
     const scene = item.definition ?? item;
-    if (!scene?.id || !Array.isArray(scene.blocks)) continue;
+    if (scene?.id && Array.isArray(scene.blocks)) {
+      scenesById.set(scene.id, { ...scene, editorLabel: item.title || scene.title || scene.id });
+    }
+  }
+  const properties = [];
+  for (const scene of scenesById.values()) {
     for (const block of scene.blocks) {
       if (block?.type !== "choice" || !Array.isArray(block.choices) || block.choices.length === 0) continue;
       properties.push({
         path: scene.id + "." + block.id,
-        label: (item.title || scene.title || scene.id) + " — " + block.id,
+        label: (scene.editorLabel || scene.title || scene.id) + " — " + block.id,
         valueType: "string",
         values: block.choices.filter((choice) => choice?.id).map((choice) => ({
           value: choice.id,
