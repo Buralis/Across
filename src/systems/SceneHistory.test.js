@@ -496,3 +496,36 @@ test("validates optional timestamps on historical scene choices and checks", () 
     result: { success: true, roll: 20, target: 60, outcome: "success" },
   }], scenes), true);
 });
+
+test("keeps timestamped scene decisions inside their session and in order", () => {
+  const choices = [
+    { sceneId: "intro", blockId: "question", choiceId: "yes", at: { day: 1, periodIndex: 0, minutesConsumed: 15 } },
+    { sceneId: "intro", blockId: "question", choiceId: "yes", at: { day: 1, periodIndex: 0, minutesConsumed: 25 } },
+  ];
+  const checks = [{
+    sceneId: "intro",
+    blockId: "test",
+    result: { success: true, roll: 20, target: 60, outcome: "success" },
+    at: { day: 1, periodIndex: 0, minutesConsumed: 30 },
+  }];
+  const session = {
+    ...validEntry,
+    startedAt: { day: 1, periodIndex: 0, minutesConsumed: 10 },
+    endedAt: { day: 1, periodIndex: 0, minutesConsumed: 40 },
+    choices,
+    checks,
+  };
+  assert.equal(isValidSceneHistoryEntry(session), true);
+  assert.equal(isValidSceneHistoryEntry({
+    ...session,
+    choices: [{ ...choices[0], at: { day: 1, periodIndex: 0, minutesConsumed: 9 } }],
+  }), false);
+  assert.equal(isValidSceneHistoryEntry({
+    ...session,
+    checks: [{ ...checks[0], at: { day: 1, periodIndex: 1, minutesConsumed: 0 } }],
+  }), false);
+  assert.equal(isValidSceneHistoryEntry({
+    ...session,
+    choices: [choices[1], choices[0]],
+  }), false);
+});

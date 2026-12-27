@@ -19,7 +19,7 @@ import { PackManager } from "../systems/PackManager.js";
 import { ElectronPackStorage } from "../systems/ElectronPackStorage.js";
 import { isValidSceneCheckResult, isValidSceneCheck } from "../systems/SceneCheckResult.js";
 import { isValidSceneVariables } from "../systems/SceneVariables.js";
-import { areSceneHistoryEntriesChronological, areActiveSceneProgressConsistent, areSceneBlockPathTransitionsValid, areSceneProgressReferencesValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "../systems/SceneHistory.js";
+import { areSceneHistoryEntriesChronological, areSceneDecisionsWithinTimeRange, areActiveSceneProgressConsistent, areSceneBlockPathTransitionsValid, areSceneProgressReferencesValid, areSceneVisitsConsistent, createSceneSourceContext, isValidSceneHistoryEntry, isValidSceneSource } from "../systems/SceneHistory.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -1378,6 +1378,11 @@ export class Game {
     }
     if (
       !areSceneProgressReferencesValid(snapshot.scene.choices, snapshot.scene.checks ?? [], scenesById) ||
+      (snapshot.scene.active && !areSceneDecisionsWithinTimeRange(
+        snapshot.scene.choices,
+        snapshot.scene.checks ?? [],
+        snapshot.scene.startedAt ?? null,
+      )) ||
       (snapshot.scene.active && !areActiveSceneProgressConsistent({
         sceneId: snapshot.scene.sceneId,
         rootSceneId: snapshot.scene.rootSceneId,

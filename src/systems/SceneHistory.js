@@ -60,6 +60,22 @@ function compareMarkers(left, right) {
     (left.minutesConsumed ?? 0) - (right.minutesConsumed ?? 0);
 }
 
+export function areSceneDecisionsWithinTimeRange(choices, checks, startedAt = null, endedAt = null) {
+  if (!Array.isArray(choices) || !Array.isArray(checks)) return false;
+  const decisionGroups = [choices, checks];
+  for (const decisions of decisionGroups) {
+    let previousAt = null;
+    for (const decision of decisions) {
+      if (decision?.at === undefined) continue;
+      if (!isValidMarker(decision.at)) return false;
+      if (startedAt && compareMarkers(decision.at, startedAt) < 0) return false;
+      if (endedAt && compareMarkers(decision.at, endedAt) > 0) return false;
+      if (previousAt && compareMarkers(decision.at, previousAt) < 0) return false;
+      previousAt = decision.at;
+    }
+  }
+  return true;
+}
 function isValidSceneChoice(choice) {
   return isRecord(choice) &&
     typeof choice.sceneId === "string" && choice.sceneId.trim().length > 0 &&
@@ -322,6 +338,12 @@ export function isValidSceneHistoryEntry(entry, context = null) {
   if (entry.endedAt !== undefined && !isValidMarker(entry.endedAt)) return false;
   if (entry.startedAt && entry.endedAt &&
     compareMarkers(entry.endedAt, entry.startedAt) < 0) return false;
+  if (!areSceneDecisionsWithinTimeRange(
+    entry.choices ?? [],
+    entry.checks ?? [],
+    entry.startedAt ?? null,
+    entry.endedAt ?? null,
+  )) return false;
 
   if (!isValidSceneSource(entry.source, context)) return false;
   if (entry.source?.type === "npc" && entry.npcId !== undefined &&
