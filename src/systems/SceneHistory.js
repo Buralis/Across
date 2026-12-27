@@ -147,7 +147,38 @@ function getPossibleNextBlockIds(scene, block) {
 export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = null) {
   if (!Array.isArray(blockHistory)) return false;
   if (!(scenesById instanceof Map)) return true;
-  if (!blockHistory.every((visit) => isValidSceneBlockVisit(visit, scenesById))) return false;
+  // Build each scene's block lookup and transition table once. Histories can
+  // contain many visits to the same scene, so repeatedly scanning its block
+  // array for every visit would make restore validation unnecessarily costly.
+  const sceneAnalysisById = new Map();
+  const getSceneAnalysis = (sceneId) => {
+    if (!sceneAnalysisById.has(sceneId)) {
+      const scene = scenesById.get(sceneId);
+      if (!scene) {
+        sceneAnalysisById.set(sceneId, null);
+      } else {
+        const blocksByKey = new Map();
+        for (const block of scene.blocks ?? []) {
+          blocksByKey.set(`${block.id}\u0000${block.type}`, block);
+        }
+        const nextBlockIdsByKey = new Map();
+        for (const [key, block] of blocksByKey) {
+          nextBlockIdsByKey.set(key, getPossibleNextBlockIds(scene, block));
+        }
+        sceneAnalysisById.set(sceneId, { blocksByKey, nextBlockIdsByKey });
+      }
+    }
+    return sceneAnalysisById.get(sceneId);
+  };
+  if (!blockHistory.every((visit) => {
+    if (!isRecord(visit) ||
+      typeof visit.sceneId !== "string" || !visit.sceneId.trim() ||
+      typeof visit.blockId !== "string" || !visit.blockId.trim() ||
+      typeof visit.blockType !== "string" || !visit.blockType.trim()) return false;
+    return getSceneAnalysis(visit.sceneId)?.blocksByKey.has(
+      `${visit.blockId}\u0000${visit.blockType}`,
+    ) === true;
+  })) return false;
 
   // Cache scene entry analysis: a long session can jump between the same
   // scenes repeatedly, but their entry points do not change during validation.
@@ -181,10 +212,9 @@ export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = nul
   for (let index = 1; index < blockHistory.length; index += 1) {
     const previous = blockHistory[index - 1];
     const current = blockHistory[index];
-    const previousScene = scenesById.get(previous.sceneId);
-    const previousBlock = previousScene?.blocks?.find((block) =>
-      block.id === previous.blockId && block.type === previous.blockType
-    );
+    const previousAnalysis = getSceneAnalysis(previous.sceneId);
+    const previousKey = `${previous.blockId}\u0000${previous.blockType}`;
+    const previousBlock = previousAnalysis?.blocksByKey.get(previousKey);
     if (!previousBlock) return false;
 
     if (previous.sceneId !== current.sceneId) {
@@ -196,7 +226,7 @@ export function areSceneBlockPathTransitionsValid(blockHistory, scenesById = nul
       continue;
     }
 
-    if (!getPossibleNextBlockIds(previousScene, previousBlock).includes(current.blockId)) {
+    if (!previousAnalysis.nextBlockIdsByKey.get(previousKey)?.includes(current.blockId)) {
       return false;
     }
   }

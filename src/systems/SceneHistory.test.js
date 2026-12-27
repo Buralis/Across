@@ -313,6 +313,29 @@ test("requires cross-scene block transitions to originate from jumps and enter a
 });
 
 
+test("reuses scene transition analysis when a history revisits the same scene", () => {
+  const scenes = new Map([
+    ["loop", {
+      id: "loop",
+      blocks: [
+        { id: "start", type: "text", next: { blockId: "again" } },
+        { id: "again", type: "text", next: { blockId: "finish" } },
+        { id: "finish", type: "end" },
+      ],
+    }],
+  ]);
+  const visit = (blockId, blockType) => ({ sceneId: "loop", blockId, blockType });
+  assert.equal(areSceneBlockPathTransitionsValid([
+    visit("start", "text"),
+    visit("again", "text"),
+    visit("finish", "end"),
+  ], scenes), true);
+  assert.equal(areSceneBlockPathTransitionsValid([
+    visit("start", "text"),
+    visit("finish", "end"),
+  ], scenes), false);
+});
+
 test("validates every same-scene transition against the previous block's possible destinations", () => {
   const scenes = new Map([
     ["branching", {
