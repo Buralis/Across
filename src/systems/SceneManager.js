@@ -348,8 +348,9 @@ export class SceneManager {
     if (!choice?.destination?.blockId) {
       return { success: false, message: "That choice has no valid destination." };
     }
-    if (!this.validateDestination(choice.destination).success) {
-      return this.navigateTo(choice.destination);
+    const destinationValidation = this.validateDestination(choice.destination);
+    if (!destinationValidation.success) {
+      return this.navigateTo(choice.destination, destinationValidation);
     }
 
     const currentSession = this.getCurrentSession();
@@ -376,7 +377,7 @@ export class SceneManager {
       at: structuredClone(at),
     });
 
-    return this.navigateTo(choice.destination);
+    return this.navigateTo(choice.destination, destinationValidation);
   }
 
   resolveCurrentCheck() {
@@ -407,8 +408,9 @@ export class SceneManager {
     const destination = checkResult.success
       ? block.check.successNext
       : block.check.failureNext;
-    if (!this.validateDestination(destination).success) {
-      return this.navigateTo(destination);
+    const destinationValidation = this.validateDestination(destination);
+    if (!destinationValidation.success) {
+      return this.navigateTo(destination, destinationValidation);
     }
     const at = structuredClone(this.getGameState().time);
     this.updateSceneState({
@@ -433,7 +435,7 @@ export class SceneManager {
       at: structuredClone(at),
     });
     return {
-      ...this.navigateTo(destination),
+      ...this.navigateTo(destination, destinationValidation),
       checkResult,
     };
   }
@@ -523,8 +525,8 @@ export class SceneManager {
       : this.getSequentialDestination(scene, block);
   }
 
-  navigateTo(destination) {
-    const navigation = this.moveTo(destination);
+  navigateTo(destination, validation = null) {
+    const navigation = this.moveTo(destination, validation);
     if (!navigation.success) {
       return this.complete(false, navigation.message);
     }
@@ -564,9 +566,8 @@ export class SceneManager {
     return { success: true, targetSceneId, targetBlockId };
   }
 
-  moveTo(destination) {
+  moveTo(destination, validation = this.validateDestination(destination)) {
     const session = this.getCurrentSession();
-    const validation = this.validateDestination(destination);
     if (!validation.success) return validation;
     const { targetSceneId, targetBlockId } = validation;
     const stepCount = session.stepCount + 1;
