@@ -610,6 +610,8 @@ test("pending quest triggers are scheduled only once and resume in order", async
   };
 
   assert.equal(game.startQuest(triggerQuest.id).success, true);
+  assert.equal(game.createSave("quest_trigger_resume").success, true);
+  assert.equal(game.loadSave("quest_trigger_resume").success, true);
   const queued = game.getSnapshot().questProgress.pendingTriggers;
   assert.deepEqual(
     queued.map((trigger) => trigger.id),
