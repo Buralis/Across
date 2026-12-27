@@ -27,6 +27,7 @@ function isJsonSafeValue(value, ancestors = new Set()) {
 }
 export class GameState {
   constructor() {
+    this.domainEventReservations = [];
     this.state = {
       player: null,
       time: {
@@ -101,6 +102,7 @@ export class GameState {
     restoredState.nextDomainEventSequence ??= 1;
     const previousState = this.state;
     this.state = restoredState;
+    this.domainEventReservations = [];
     try {
       this.getDomainEvents();
       const lastEventId = this.state.domainEvents.at(-1)?.eventId;
@@ -283,22 +285,16 @@ export class GameState {
     }
     const eventId = `domain_event_${this.state.nextDomainEventSequence}`;
     this.state.nextDomainEventSequence += 1;
+    this.domainEventReservations.push(eventId);
     return eventId;
   }
 
   recordDomainEvent(event) {
-    const previousEvent = this.state.domainEvents?.at(-1);
-    const previousMatch = previousEvent && typeof previousEvent.eventId === "string"
-      ? /^domain_event_([1-9]\\d*)$/.exec(previousEvent.eventId)
+    const expectedEventId = this.domainEventReservations[0];
+    const expectedMatch = typeof expectedEventId === "string"
+      ? /^domain_event_([1-9]\d*)$/.exec(expectedEventId)
       : null;
-    const expectedSequence = previousMatch
-      ? Number(previousMatch[1]) + 1
-      : this.state.domainEvents?.length
-        ? NaN
-        : this.state.nextDomainEventSequence > 1
-          ? this.state.nextDomainEventSequence - 1
-          : 1;
-    const expectedEventId = `domain_event_${expectedSequence}`;
+    const expectedSequence = expectedMatch ? Number(expectedMatch[1]) : NaN;
     const hasNextReservation =
       event?.eventId === expectedEventId &&
       Number.isSafeInteger(expectedSequence) &&
@@ -306,10 +302,11 @@ export class GameState {
       Number.isSafeInteger(this.state.nextDomainEventSequence) &&
       expectedSequence < this.state.nextDomainEventSequence;
     const reject = (message) => {
-      // A rejected next event invalidates it and every later outstanding
-      // reservation, preventing an unfillable gap in the persisted timeline.
+      // Rejecting the next reservation invalidates it and every later
+      // reservation, so a failed event can never leave a permanent ID gap.
       if (hasNextReservation) {
         this.state.nextDomainEventSequence = expectedSequence;
+        this.domainEventReservations = [];
       }
       throw new Error(message);
     };
@@ -353,12 +350,12 @@ export class GameState {
     }
 
     this.state.domainEvents ??= [];
-    const lastRecordedEvent = this.state.domainEvents.at(-1);
-    if (lastRecordedEvent) {
+    const previousEvent = this.state.domainEvents.at(-1);
+    if (previousEvent) {
       const previousTime = [
-        lastRecordedEvent.time.day,
-        lastRecordedEvent.time.periodIndex,
-        lastRecordedEvent.time.minutesConsumed ?? 0,
+        previousEvent.time.day,
+        previousEvent.time.periodIndex,
+        previousEvent.time.minutesConsumed ?? 0,
       ];
       const nextTime = [
         event.time.day,
@@ -376,6 +373,7 @@ export class GameState {
     }
 
     this.state.domainEvents.push(storedEvent);
+    this.domainEventReservations.shift();
     return structuredClone(storedEvent);
   }
 
