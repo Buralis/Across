@@ -980,3 +980,21 @@ test("keeps scene completion and callback intact when an event listener throws",
   assert.equal(getState().scene.history.length, 1);
   assert.equal(emittedEvents.filter((event) => event.type === "scene:completed").length, 1);
 });
+test("continues starting a scene when a started-event listener throws", () => {
+  const { manager, getState } = createManager([{ id: "listener_failure_on_start", blocks: [{ id: "text", type: "text", content: "Hello" }] }]);
+  manager.events.emitSafely = (type) => { if (type === "scene:started") throw new Error("started listener failed"); return []; };
+  const result = manager.start("listener_failure_on_start");
+  assert.equal(result.success, true);
+  assert.equal(result.active, true);
+  assert.equal(getState().scene.active, true);
+});
+
+test("continues scene navigation when a block-changed listener throws", () => {
+  const { manager, getState } = createManager([{ id: "listener_failure_on_navigation", blocks: [{ id: "first", type: "text", content: "First" }, { id: "second", type: "text", content: "Second" }] }]);
+  manager.events.emitSafely = (type) => { if (type === "scene:block-changed") throw new Error("block listener failed"); return []; };
+  manager.start("listener_failure_on_navigation");
+  const result = manager.continue();
+  assert.equal(result.success, true);
+  assert.equal(manager.getView().block.id, "second");
+  assert.equal(getState().scene.active, true);
+});

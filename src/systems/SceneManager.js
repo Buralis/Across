@@ -31,6 +31,18 @@ export class SceneManager {
     this.completionCallback = null;
   }
 
+  emitEvent(eventName, payload) {
+    if (typeof this.events.emitSafely === "function") {
+      return this.events.emitSafely(eventName, payload) ?? [];
+    }
+    try {
+      this.events.emit(eventName, payload);
+      return [];
+    } catch (error) {
+      return [error];
+    }
+  }
+
   getScene(sceneId) {
     return this.contentRegistry
       .getCollection("scenes")
@@ -161,7 +173,7 @@ export class SceneManager {
 
     // Announce the session before processing automatic blocks. A scene may
     // immediately jump, apply effects, or complete without presenting input.
-    this.events.emit("scene:started", this.getView());
+    this.emitEvent("scene:started", this.getView());
 
     const navigation = this.processAutomaticBlocks();
     if (!navigation.success) {
@@ -193,7 +205,7 @@ export class SceneManager {
 
     if (this.getCurrentSession().active) {
       const view = this.getView();
-      this.events.emit("scene:resumed", view);
+      this.emitEvent("scene:resumed", view);
       return { ...navigation, resumed: true, view };
     }
 
@@ -349,7 +361,7 @@ export class SceneManager {
       ],
     });
     this.recordSceneChoice(currentSession.sceneId, currentSession.blockId, choice.id);
-    this.events.emit("scene:choice-selected", {
+    this.emitEvent("scene:choice-selected", {
       sceneId: currentSession.sceneId,
       blockId: currentSession.blockId,
       choiceId: choice.id,
@@ -406,7 +418,7 @@ export class SceneManager {
       ],
       lastCheckResult: checkResult,
     });
-    this.events.emit("scene:check-resolved", {
+    this.emitEvent("scene:check-resolved", {
       sceneId: session.sceneId,
       blockId: block.id,
       result: structuredClone(checkResult),
@@ -461,7 +473,7 @@ export class SceneManager {
       choices: structuredClone(session.choices),
       checks: structuredClone(session.checks ?? []),
     };
-    this.events.emit("scene:cancelled", result);
+    this.emitEvent("scene:cancelled", result);
     return { ...result, active: false, view: this.getView() };
   }
 
@@ -581,7 +593,7 @@ export class SceneManager {
       blockId: targetBlockId,
       stepCount,
     });
-    this.events.emit("scene:block-changed", { sceneId: targetSceneId, blockId: targetBlockId });
+    this.emitEvent("scene:block-changed", { sceneId: targetSceneId, blockId: targetBlockId });
 
     return { success: true, active: true };
   }
@@ -738,19 +750,10 @@ export class SceneManager {
       choices: structuredClone(completedSession.choices),
       visitedSceneIds: structuredClone(historyEntry.visitedSceneIds),
     };
-    let eventErrors = [];
-    try {
-      if (typeof this.events.emitSafely === "function") {
-        eventErrors = this.events.emitSafely(
-          completed ? "scene:completed" : "scene:failed",
-          result,
-        ) ?? [];
-      } else {
-        this.events.emit(completed ? "scene:completed" : "scene:failed", result);
-      }
-    } catch (error) {
-      eventErrors = [error];
-    }
+    const eventErrors = this.emitEvent(
+      completed ? "scene:completed" : "scene:failed",
+      result,
+    );
 
     const callback = this.completionCallback;
     this.completionCallback = null;
