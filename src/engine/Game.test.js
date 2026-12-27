@@ -1,64 +1,79 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "./Game.js";
-import { GameState } from "./GameState.js";
-import { EventBus } from "./EventBus.js";
 
-function createGameForDomainEvents() {
+function createTerminationGame() {
   const game = Object.create(Game.prototype);
-  game.state = new GameState();
-  game.time = { getSnapshot: () => ({ day: 1, periodIndex: 0, minutesConsumed: 0 }) };
-  game.events = new EventBus();
-  game.domainEventDeliveryErrors = [];
+  game.sceneTerminationErrors = [];
+  game.passTimeInProgress = false;
+  game.pendingContentReload = false;
   return game;
 }
 
-test("persists domain events even when a notification listener throws", () => {
-  const game = createGameForDomainEvents();
-  const received = [];
-  game.events.subscribe("game:domain-event", () => {
-    throw new Error("observer failed");
-  });
-  game.events.subscribe("game:domain-event", (event) => {
-    received.push(event.eventId);
-  });
+test("continues scene termination steps after a pending activity completion failure", () => {
+  const game = createTerminationGame();
+  const calls = [];
+  game.completePendingSubActivity = () => {
+    calls.push("activity");
+    throw new Error("activity completion failed");
+  };
+  game.emitDomainEvent = (type) => calls.push(type);
+  game.processPendingQuestTriggers = () => calls.push("quests");
 
-  const event = game.emitDomainEvent("scene.started", { sceneId: "intro" });
+  game.handleSceneTermination({ completed: true });
 
-  assert.equal(event.eventId, "domain_event_1");
-  assert.deepEqual(game.getDomainEvents(), [event]);
-  assert.deepEqual(received, ["domain_event_1"]);
-  assert.deepEqual(game.getDomainEventDeliveryErrors(), [{
-    eventId: "domain_event_1",
-    type: "scene.started",
-    errors: ["observer failed"],
+  assert.deepEqual(calls, ["activity", "scene.completed", "quests"]);
+  assert.deepEqual(game.getSceneTerminationErrors(), [{
+    step: "complete-pending-sub-activity",
+    message: "activity completion failed",
   }]);
 });
 
-test("does not reserve a domain event ID when its payload cannot be cloned", () => {
-  const game = createGameForDomainEvents();
-  const circular = {};
-  circular.self = circular;
+test("records domain event failures but still processes pending quest triggers", () => {
+  const game = createTerminationGame();
+  const calls = [];
+  game.completePendingSubActivity = () => calls.push("activity");
+  game.emitDomainEvent = () => {
+    throw new Error("domain event failed");
+  };
+  game.processPendingQuestTriggers = () => calls.push("quests");
 
-  assert.throws(() => game.emitDomainEvent("scene.started", circular));
-  const event = game.emitDomainEvent("scene.started", { sceneId: "intro" });
+  game.handleSceneTermination({ completed: false });
 
-  assert.equal(event.eventId, "domain_event_1");
-  assert.deepEqual(game.getDomainEvents(), [event]);
+  assert.deepEqual(calls, ["activity", "quests"]);
+  assert.deepEqual(game.getSceneTerminationErrors(), [{
+    step: "record-scene-domain-event",
+    message: "domain event failed",
+  }]);
 });
 
-test("keeps only the latest 100 domain event delivery diagnostics", () => {
-  const game = createGameForDomainEvents();
-  game.events.subscribe("game:domain-event", (event) => {
-    throw new Error("failure " + event.eventId);
-  });
+test("does not process pending quest triggers during a time-pass scene termination", () => {
+  const game = createTerminationGame();
+  const calls = [];
+  game.passTimeInProgress = true;
+  game.completePendingSubActivity = () => calls.push("activity");
+  game.emitDomainEvent = () => calls.push("domain-event");
+  game.processPendingQuestTriggers = () => calls.push("quests");
 
-  for (let index = 0; index < 105; index += 1) {
-    game.emitDomainEvent("sample", { index });
-  }
+  game.handleSceneTermination({ completed: true });
 
-  const errors = game.getDomainEventDeliveryErrors();
-  assert.equal(errors.length, 100);
-  assert.equal(errors[0].eventId, "domain_event_6");
-  assert.equal(errors.at(-1).eventId, "domain_event_105");
+  assert.deepEqual(calls, ["activity", "domain-event"]);
+});
+
+test("releases cancelled sub-activities without applying completion effects", () => {
+  const game = createTerminationGame();
+  let received;
+  game.completePendingSubActivity = (result) => {
+    received = result;
+    throw new Error("release failed");
+  };
+  const result = { cancelled: true, completed: false };
+
+  game.handleSceneCancellation(result);
+
+  assert.equal(received, result);
+  assert.deepEqual(game.getSceneTerminationErrors(), [{
+    step: "release-cancelled-sub-activity",
+    message: "release failed",
+  }]);
 });

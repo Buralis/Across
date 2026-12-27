@@ -78,6 +78,7 @@ export class Game {
     this.passTimeInProgress = false;
     this.scheduledQuestTriggerIds = new Set();
     this.domainEventDeliveryErrors = [];
+    this.sceneTerminationErrors = [];
     this.effectManager = new EffectManager({
       getGameState: () => this.getSnapshot(),
       applyState: (effectState) => {
@@ -164,34 +165,15 @@ export class Game {
       this.emitDomainEvent("scene.check-resolved", entry);
     });
     this.pendingContentReload = false;
-    const handleSceneTermination = (result) => {
-      this.completePendingSubActivity(result);
-      this.emitDomainEvent(
-        result.completed ? "scene.completed" : "scene.failed",
-        result,
-      );
-      if (!this.passTimeInProgress) {
-        this.processPendingQuestTriggers();
-      }
-
-      if (!this.pendingContentReload) return;
-      this.pendingContentReload = false;
-      Promise.resolve()
-        .then(() => this.refreshPackContent({ discoverPacks: false }))
-        .catch((error) => {
-          this.events.emit("game:notification", {
-            success: false,
-            message: error.message || "Unable to reload updated content.",
-          });
-        });
-    };
-    this.events.subscribe("scene:completed", handleSceneTermination);
-    this.events.subscribe("scene:failed", handleSceneTermination);
-    this.events.subscribe("scene:cancelled", (result) => {
-      // Cancelled activity scenes must release their pending action without
-      // applying the deferred activity effects.
-      this.completePendingSubActivity(result);
-    });
+    this.events.subscribe("scene:completed", (result) =>
+      this.handleSceneTermination(result),
+    );
+    this.events.subscribe("scene:failed", (result) =>
+      this.handleSceneTermination(result),
+    );
+    this.events.subscribe("scene:cancelled", (result) =>
+      this.handleSceneCancellation(result),
+    );
   }
 
   async initialize() {
@@ -883,6 +865,73 @@ export class Game {
         };
       })
       .filter(Boolean);
+  }
+
+  recordSceneTerminationError(step, error) {
+    if (!Array.isArray(this.sceneTerminationErrors)) {
+      this.sceneTerminationErrors = [];
+    }
+    this.sceneTerminationErrors.push({
+      step,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    if (this.sceneTerminationErrors.length > 100) {
+      this.sceneTerminationErrors.splice(
+        0,
+        this.sceneTerminationErrors.length - 100,
+      );
+    }
+  }
+
+  runSceneTerminationStep(step, callback) {
+    try {
+      callback();
+      return true;
+    } catch (error) {
+      this.recordSceneTerminationError(step, error);
+      return false;
+    }
+  }
+
+  getSceneTerminationErrors() {
+    return structuredClone(this.sceneTerminationErrors ?? []);
+  }
+
+  handleSceneTermination(result) {
+    this.runSceneTerminationStep("complete-pending-sub-activity", () =>
+      this.completePendingSubActivity(result),
+    );
+    this.runSceneTerminationStep("record-scene-domain-event", () =>
+      this.emitDomainEvent(
+        result.completed ? "scene.completed" : "scene.failed",
+        result,
+      ),
+    );
+    if (!this.passTimeInProgress) {
+      this.runSceneTerminationStep("process-pending-quest-triggers", () =>
+        this.processPendingQuestTriggers(),
+      );
+    }
+
+    if (!this.pendingContentReload) return;
+    this.pendingContentReload = false;
+    Promise.resolve()
+      .then(() => this.refreshPackContent({ discoverPacks: false }))
+      .catch((error) => {
+        this.recordSceneTerminationError("reload-content-after-scene", error);
+        this.events.emit("game:notification", {
+          success: false,
+          message: error.message || "Unable to reload updated content.",
+        });
+      });
+  }
+
+  handleSceneCancellation(result) {
+    // Cancelled activity scenes release their pending action without applying
+    // the deferred activity effects.
+    this.runSceneTerminationStep("release-cancelled-sub-activity", () =>
+      this.completePendingSubActivity(result),
+    );
   }
 
   emitDomainEvent(type, payload = {}) {
