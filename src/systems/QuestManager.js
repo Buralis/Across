@@ -626,10 +626,25 @@ export class QuestManager {
       progress.unlockedQuestIds.push(...newlyUnlocked);
       if (branch) record.decisions[`${stage.id}_branch`] = branch.id;
       if (nextStageId) {
+        const previousProgress = structuredClone(this.getProgress());
         record.stageId = nextStageId;
         this.commit(progress);
+        try {
+          this.enterStage(questId, nextStageId);
+        } catch (error) {
+          // A failed destination stage must not strand the quest between stages.
+          // Keep the completed objectives on the previous stage so the player
+          // can retry after the invalid stage content has been corrected.
+          this.commit(previousProgress);
+          this.events.emit("quest:stage-entry-failed", {
+            questId,
+            fromStageId: stage.id,
+            toStageId: nextStageId,
+            message: error.message || "The next quest stage could not be entered.",
+          });
+          return;
+        }
         this.emitUnlockedQuests(questId, stage.id, newlyUnlocked);
-        this.enterStage(questId, nextStageId);
         this.advanceQuest(questId, null);
         continue;
       }
