@@ -287,14 +287,29 @@ export class GameState {
   }
 
   recordDomainEvent(event) {
-    const reservedEventId = `domain_event_${this.state.nextDomainEventSequence - 1}`;
-    const hasCurrentReservation = event?.eventId === reservedEventId;
+    const previousEvent = this.state.domainEvents?.at(-1);
+    const previousMatch = previousEvent && typeof previousEvent.eventId === "string"
+      ? /^domain_event_([1-9]\\d*)$/.exec(previousEvent.eventId)
+      : null;
+    const expectedSequence = previousMatch
+      ? Number(previousMatch[1]) + 1
+      : this.state.domainEvents?.length
+        ? NaN
+        : this.state.nextDomainEventSequence > 1
+          ? this.state.nextDomainEventSequence - 1
+          : 1;
+    const expectedEventId = `domain_event_${expectedSequence}`;
+    const hasNextReservation =
+      event?.eventId === expectedEventId &&
+      Number.isSafeInteger(expectedSequence) &&
+      expectedSequence >= 1 &&
+      Number.isSafeInteger(this.state.nextDomainEventSequence) &&
+      expectedSequence < this.state.nextDomainEventSequence;
     const reject = (message) => {
-      // nextDomainEventId reserves the ID before this method is called. Release
-      // that reservation when its event cannot be committed so the timeline
-      // remains gap-free and the next valid event can reuse the sequence.
-      if (hasCurrentReservation) {
-        this.state.nextDomainEventSequence -= 1;
+      // A rejected next event invalidates it and every later outstanding
+      // reservation, preventing an unfillable gap in the persisted timeline.
+      if (hasNextReservation) {
+        this.state.nextDomainEventSequence = expectedSequence;
       }
       throw new Error(message);
     };
@@ -303,7 +318,7 @@ export class GameState {
       !event ||
       typeof event !== "object" ||
       Array.isArray(event) ||
-      !hasCurrentReservation ||
+      !hasNextReservation ||
       typeof event.type !== "string" ||
       !event.type.trim() ||
       !event.payload ||
@@ -338,12 +353,12 @@ export class GameState {
     }
 
     this.state.domainEvents ??= [];
-    const previousEvent = this.state.domainEvents.at(-1);
-    if (previousEvent) {
+    const lastRecordedEvent = this.state.domainEvents.at(-1);
+    if (lastRecordedEvent) {
       const previousTime = [
-        previousEvent.time.day,
-        previousEvent.time.periodIndex,
-        previousEvent.time.minutesConsumed ?? 0,
+        lastRecordedEvent.time.day,
+        lastRecordedEvent.time.periodIndex,
+        lastRecordedEvent.time.minutesConsumed ?? 0,
       ];
       const nextTime = [
         event.time.day,
