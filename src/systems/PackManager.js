@@ -94,6 +94,13 @@ export function validateAutoSceneTriggers(value) {
       if (!availability || typeof availability !== "object" || Array.isArray(availability)) {
         triggerErrors.push("has invalid availability settings");
       } else {
+        const supportedDimensions = new Set(["days", "periods"]);
+        if (
+          Object.keys(availability).length === 0 ||
+          Object.keys(availability).some((field) => !supportedDimensions.has(field))
+        ) {
+          triggerErrors.push("has invalid availability dimensions (use days and/or periods)");
+        }
         for (const [field, allowedValues] of [
           ["days", TimeManager.WEEKDAYS],
           ["periods", TimeManager.PERIODS],

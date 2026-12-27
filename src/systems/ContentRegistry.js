@@ -16,27 +16,10 @@ const questDefinitions = Object.values(import.meta.glob("../data/quests/*.json",
 import { ConditionEvaluator } from "./ConditionEvaluator.js";
 import { EffectManager } from "../engine/EffectManager.js";
 import { TimeManager } from "../engine/TimeManager.js";
+import { validateAutoSceneTriggers } from "./PackManager.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function isValidTriggerAvailability(availability) {
-  if (!isRecord(availability)) return false;
-  const validDimensions = {
-    days: TimeManager.WEEKDAYS,
-    periods: TimeManager.PERIODS,
-  };
-
-  return Object.entries(availability).every(([dimension, values]) =>
-    Object.hasOwn(validDimensions, dimension) &&
-    Array.isArray(values) &&
-    values.length > 0 &&
-    values.every((value) =>
-      typeof value === "string" &&
-      (value === "*" || validDimensions[dimension].includes(value))
-    )
-  );
 }
 
 function isEmbeddedImageDataUrl(value) {
@@ -92,61 +75,11 @@ export class ContentRegistry {
         throw new Error(`Scene "${scene.id}" has invalid scene metadata.`);
       }
       if (scene.autoTriggers !== undefined) {
-        if (!Array.isArray(scene.autoTriggers)) {
-          throw new Error(`Scene "${scene.id}" autoTriggers must be an array.`);
-        }
-        const triggerIds = new Set();
-        for (const trigger of scene.autoTriggers) {
-          if (
-            !isRecord(trigger) ||
-            typeof trigger.id !== "string" ||
-            !/^[a-z][a-z0-9_]*$/.test(trigger.id) ||
-            triggerIds.has(trigger.id) ||
-            !Array.isArray(trigger.steps) ||
-            trigger.steps.length === 0 ||
-            (trigger.priority !== undefined &&
-              (!Number.isInteger(trigger.priority) || trigger.priority < 0)) ||
-            (trigger.repeatable !== undefined &&
-              typeof trigger.repeatable !== "boolean") ||
-            (trigger.withinPeriods !== undefined &&
-              (!Number.isInteger(trigger.withinPeriods) ||
-                trigger.withinPeriods < 1)) ||
-            (trigger.cooldownPeriods !== undefined &&
-              (!Number.isInteger(trigger.cooldownPeriods) ||
-                trigger.cooldownPeriods < 1)) ||
-            (trigger.delayDays !== undefined &&
-              (!Number.isInteger(trigger.delayDays) || trigger.delayDays < 1)) ||
-            (trigger.validForPeriods !== undefined &&
-              (!Number.isInteger(trigger.validForPeriods) || trigger.validForPeriods < 1)) ||
-            (trigger.availability !== undefined &&
-              !isValidTriggerAvailability(trigger.availability))
-          ) {
-            throw new Error(`Scene "${scene.id}" has an invalid automatic trigger.`);
-          }
-          triggerIds.add(trigger.id);
-          for (const step of trigger.steps) {
-            if (
-              !isRecord(step) ||
-              typeof step.eventType !== "string" ||
-              !/^[a-z][a-z0-9_.-]*$/.test(step.eventType) ||
-              (step.match !== undefined && !isRecord(step.match))
-            ) {
-              throw new Error(
-                `Automatic trigger "${trigger.id}" in scene "${scene.id}" has an invalid event step.`,
-              );
-            }
-          }
-          if (
-            trigger.conditions !== undefined &&
-            !Array.isArray(trigger.conditions)
-          ) {
-            throw new Error(
-              `Automatic trigger "${trigger.id}" in scene "${scene.id}" has invalid conditions.`,
-            );
-          }
-          for (const condition of trigger.conditions ?? []) {
-            conditionEvaluator.validate(condition);
-          }
+        const triggerValidation = validateAutoSceneTriggers(scene.autoTriggers);
+        if (triggerValidation.errors.length > 0) {
+          throw new Error(
+            `Scene "${scene.id}" has invalid automatic triggers: ${triggerValidation.errors.join(" ")}` ,
+          );
         }
       }
       if (scene.interaction !== undefined) {

@@ -118,3 +118,12 @@ test("accepts wildcard schedule values", () => {
   assert.deepEqual(result.errors, []);
   assert.equal(result.triggers.length, 1);
 });
+
+
+test("rejects empty or unsupported automatic trigger availability dimensions", () => {
+  for (const availability of [{}, { weekdays: ["Monday"] }, { days: ["Monday"], timeOfDay: ["Evening"] }]) {
+    const result = validateAutoSceneTriggers([{ ...validTrigger, availability }]);
+    assert.equal(result.triggers.length, 0);
+    assert.match(result.errors[0], /availability dimensions/);
+  }
+});
