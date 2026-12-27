@@ -1139,7 +1139,7 @@ export class Game {
         !Number.isInteger(event.time.periodIndex) ||
         event.time.periodIndex < 0 || event.time.periodIndex >= 4
       ) ||
-      snapshot.domainEvents.length >= snapshot.nextDomainEventSequence ||
+      snapshot.nextDomainEventSequence !== snapshot.domainEvents.length + 1 ||
       !Array.isArray(snapshot.activeEffects) ||
       !isRecord(snapshot.npcStates) ||
       !isRecord(snapshot.relationshipStatuses) ||

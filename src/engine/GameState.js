@@ -251,7 +251,12 @@ export class GameState {
       Array.isArray(event.payload) ||
       !event.time ||
       typeof event.time !== "object" ||
-      Array.isArray(event.time)
+      Array.isArray(event.time) ||
+      !Number.isInteger(event.time.day) ||
+      event.time.day < 1 ||
+      !Number.isInteger(event.time.periodIndex) ||
+      event.time.periodIndex < 0 ||
+      event.time.periodIndex >= 4
     ) {
       throw new Error("A valid, newly sequenced domain event is required.");
     }

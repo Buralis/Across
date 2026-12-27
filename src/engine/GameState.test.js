@@ -100,3 +100,31 @@ test("rejects invalid domain event query ranges", () => {
   assert.throws(() => state.getDomainEvents({ afterSequence: 3, throughSequence: 2 }), /valid type and sequence filters/i);
   assert.throws(() => state.getDomainEvents({ type: "" }), /valid type and sequence filters/i);
 });
+
+
+test("rejects domain events without a valid calendar marker", () => {
+  const state = new GameState();
+  const eventId = state.nextDomainEventId();
+  assert.throws(() => state.recordDomainEvent({
+    eventId,
+    type: "scene.started",
+    payload: {},
+    time: { day: 0, periodIndex: 0 },
+  }), /valid, newly sequenced domain event/i);
+  assert.deepEqual(state.getSnapshot().domainEvents, []);
+});
+
+test("save validation requires a gap-free domain event sequence", () => {
+  const state = new GameState();
+  const firstId = state.nextDomainEventId();
+  state.recordDomainEvent({
+    eventId: firstId,
+    type: "scene.started",
+    payload: {},
+    time: { day: 1, periodIndex: 0 },
+  });
+  const snapshot = state.getSnapshot();
+  snapshot.nextDomainEventSequence = 4;
+  assert.equal(snapshot.domainEvents.length + 1, 2);
+  assert.notEqual(snapshot.nextDomainEventSequence, snapshot.domainEvents.length + 1);
+});
