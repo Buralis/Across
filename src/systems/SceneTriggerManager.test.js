@@ -182,11 +182,52 @@ test("validates queued candidates against current scene and trigger content", ()
   assert.equal(manager.hasCandidate({ sceneId: "existing_scene", triggerId: "removed_trigger" }), false);
 });
 
+test("rejects queued candidates whose matched events no longer satisfy the trigger", () => {
+  const matchedEvent = event("domain_event_1", "quest.completed", { questId: "intro" });
+  const { manager } = createManager([{
+    id: "existing_scene",
+    autoTriggers: [{
+      id: "existing_trigger",
+      steps: [{ eventType: "quest.completed", match: { questId: "intro" } }],
+    }],
+  }], [matchedEvent]);
+  const candidate = {
+    sceneId: "existing_scene",
+    triggerId: "existing_trigger",
+    matchedEventIds: ["domain_event_1"],
+  };
+
+  assert.equal(manager.isCandidateValid(candidate), true);
+  assert.equal(manager.isCandidateValid({
+    ...candidate,
+    matchedEventIds: ["domain_event_404"],
+  }), false);
+  matchedEvent.payload.questId = "different_quest";
+  assert.equal(manager.isCandidateValid(candidate), false);
+});
+
+test("rejects queued candidates whose matched events fall outside the trigger time window", () => {
+  const first = event("domain_event_1", "quest.completed", { questId: "intro" }, 1, 0);
+  const last = event("domain_event_2", "npc.talked", { npcId: "maya" }, 3, 0);
+  const { manager } = createManager([{
+    id: "existing_scene",
+    autoTriggers: [trigger({ withinPeriods: 4 })],
+  }], [first, last]);
+  const candidate = {
+    sceneId: "existing_scene",
+    triggerId: "after_sequence",
+    matchedEventIds: ["domain_event_1", "domain_event_2"],
+  };
+
+  assert.equal(manager.isCandidateValid(candidate), false);
+});
+
 test("rejects queued candidates after their validity period expires", () => {
+  const matchedEvent = event("domain_event_1", "quest.completed", { questId: "intro" });
   const { manager } = createManager([{
     id: "existing_scene",
     autoTriggers: [{ id: "existing_trigger", steps: [{ eventType: "quest.completed", match: {} }] }],
-  }]);
+  }], [matchedEvent]);
   const candidate = {
     sceneId: "existing_scene",
     triggerId: "existing_trigger",

@@ -42,6 +42,56 @@ function usesFreshEvents(matchedEventIds, activation) {
   });
 }
 
+function matchesQueuedEventSequence(trigger, matchedEventIds, history) {
+  if (!Array.isArray(matchedEventIds) ||
+      matchedEventIds.length !== trigger.steps.length) {
+    return false;
+  }
+
+  const eventIndexes = new Map(
+    history.map((entry, index) => [entry.eventId, index]),
+  );
+  let previousIndex = -1;
+  let finalEvent = null;
+
+  for (let index = 0; index < trigger.steps.length; index += 1) {
+    const eventId = matchedEventIds[index];
+    const eventIndex = eventIndexes.get(eventId);
+    if (!Number.isInteger(eventIndex) || eventIndex <= previousIndex) {
+      return false;
+    }
+
+    const matchedEvent = history[eventIndex];
+    const step = trigger.steps[index];
+    if (
+      matchedEvent.type !== step.eventType ||
+      !matchesPayload(matchedEvent.payload, step.match)
+    ) {
+      return false;
+    }
+
+    previousIndex = eventIndex;
+    finalEvent = matchedEvent;
+  }
+
+  if (Number.isInteger(trigger.withinPeriods)) {
+    const finalPeriod = absolutePeriod(finalEvent?.time);
+    if (finalPeriod === null) return false;
+    for (const eventId of matchedEventIds) {
+      const matchedEvent = history[eventIndexes.get(eventId)];
+      const matchedPeriod = absolutePeriod(matchedEvent.time);
+      if (
+        matchedPeriod === null ||
+        matchedPeriod < finalPeriod - trigger.withinPeriods
+      ) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
 function absolutePeriod(time) {
   if (
     !isRecord(time) ||
@@ -214,7 +264,11 @@ export class SceneTriggerManager {
     ) {
       return false;
     }
-    if (!usesFreshEvents(candidate.matchedEventIds ?? [], activation)) {
+    const history = Array.isArray(state.domainEvents) ? state.domainEvents : [];
+    if (
+      !matchesQueuedEventSequence(trigger, candidate.matchedEventIds, history) ||
+      !usesFreshEvents(candidate.matchedEventIds, activation)
+    ) {
       return false;
     }
     const currentPeriod = absolutePeriod(evaluationTime);
@@ -227,7 +281,6 @@ export class SceneTriggerManager {
     if (!this.isAvailableBySchedule(trigger.availability, evaluationTime)) {
       return false;
     }
-    const history = Array.isArray(state.domainEvents) ? state.domainEvents : [];
     if (Number.isInteger(trigger.cooldownPeriods) &&
         this.hasRecentActivation(scene.id, trigger.id, history,
           { time: evaluationTime }, trigger.cooldownPeriods)) {
