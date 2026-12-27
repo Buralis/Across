@@ -6,16 +6,11 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function isValidSceneBlockVisit(visit, scenesById = null) {
-  if (!isRecord(visit) ||
-    typeof visit.sceneId !== "string" || !visit.sceneId.trim() ||
-    typeof visit.blockId !== "string" || !visit.blockId.trim() ||
-    typeof visit.blockType !== "string" || !visit.blockType.trim()) return false;
-  if (!(scenesById instanceof Map)) return true;
-  const scene = scenesById.get(visit.sceneId);
-  return scene?.blocks?.some((block) =>
-    block.id === visit.blockId && block.type === visit.blockType
-  ) === true;
+function isValidSceneBlockVisit(visit) {
+  return isRecord(visit) &&
+    typeof visit.sceneId === "string" && visit.sceneId.trim().length > 0 &&
+    typeof visit.blockId === "string" && visit.blockId.trim().length > 0 &&
+    typeof visit.blockType === "string" && visit.blockType.trim().length > 0;
 }
 
 function isValidMarker(marker) {
@@ -270,7 +265,7 @@ export function areActiveSceneProgressConsistent({
 } = {}) {
   if (blockHistory === undefined) return true;
   if (!Array.isArray(blockHistory) || blockHistory.length === 0 ||
-    !blockHistory.every((visit) => isValidSceneBlockVisit(visit, null)) ||
+    !blockHistory.every((visit) => isValidSceneBlockVisit(visit)) ||
     !areSceneBlockPathTransitionsValid(blockHistory)) return false;
   const firstVisit = blockHistory[0];
   const lastVisit = blockHistory.at(-1);
