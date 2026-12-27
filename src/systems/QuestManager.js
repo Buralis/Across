@@ -121,7 +121,9 @@ export class QuestManager {
   }
 
   getProgress() {
-    return this.getGameState().questProgress ?? structuredClone(EMPTY_PROGRESS);
+    return structuredClone(
+      this.getGameState().questProgress ?? EMPTY_PROGRESS,
+    );
   }
 
   commit(progress) {
@@ -129,6 +131,7 @@ export class QuestManager {
   }
 
   getEvaluationState(progress = this.getProgress()) {
+    // Condition evaluation is read-only; a shallow state view is sufficient.
     return { ...this.getGameState(), questProgress: progress };
   }
 

@@ -300,7 +300,9 @@ export class Game {
     });
     this.questManager = new QuestManager({
       contentRegistry: this.content,
-      getGameState: () => this.getSnapshot(),
+      // QuestManager clones only quest progress when it needs to mutate it.
+      // Its condition checks are read-only, so avoid cloning domainEvents with the full save.
+      getGameState: () => this.state.state,
       getTime: () => this.time.getSnapshot(),
       updateQuestProgress: (progress) => {
         this.state.updateQuestProgress(progress);
