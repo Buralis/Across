@@ -33,7 +33,7 @@ test("rejects duplicate IDs, invalid conditions, and empty schedules", () => {
     validTrigger,
     { ...validTrigger },
     { ...validTrigger, id: "invalid_condition", conditions: [{ path: "unknown.path", operator: "eq", value: 1 }] },
-    { ...validTrigger, id: "empty_schedule", availability: { days: [], periods: ["morning"] } },
+    { ...validTrigger, id: "empty_schedule", availability: { days: [], periods: ["Morning"] } },
   ]);
   assert.equal(result.triggers.length, 1);
   assert.equal(result.errors.length, 3);
