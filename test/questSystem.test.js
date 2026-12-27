@@ -176,6 +176,86 @@ test("a quest whose opening stage effects fail is rolled back and can be retried
   assert.equal(startedEvents.length, 1);
 });
 
+test("a failed destination stage keeps the quest on its completed previous stage", async () => {
+  const game = await createStartedGame();
+  const quest = {
+    id: "quest_failed_transition_test",
+    title: "A Fragile Transition",
+    description: "The next stage has an unaffordable entry effect.",
+    category: "miscellaneous",
+    priority: 10,
+    startingConditions: [],
+    allowAbandon: false,
+    objectives: [
+      {
+        id: "finish_opening",
+        title: "Finish the opening",
+        description: "Trigger the transition.",
+        stageId: "opening",
+        eventType: "test.opening-complete",
+      },
+      {
+        id: "finish_destination",
+        title: "Finish the destination",
+        description: "Continue the quest.",
+        stageId: "destination",
+        conditions: [],
+      },
+    ],
+    stages: [
+      {
+        id: "opening",
+        title: "Opening",
+        objectiveIds: ["finish_opening"],
+        nextStageId: "destination",
+      },
+      {
+        id: "destination",
+        title: "Destination",
+        objectiveIds: ["finish_destination"],
+        effects: [{ type: "money", target: "money", value: -999999 }],
+        triggers: [{ type: "scene", sceneId: "scene_text_only" }],
+      },
+    ],
+    completionConditions: [],
+    failureConditions: [],
+    rewards: [],
+    consequences: [],
+  };
+  game.content.registerCollection("quests", [
+    ...game.content.getCollection("quests"),
+    quest,
+  ]);
+  assert.equal(game.startQuest(quest.id).success, true);
+
+  const initialMoney = game.getSnapshot().money;
+  const failures = [];
+  const requestedTriggers = [];
+  game.events.subscribe("quest:stage-entry-failed", (event) => failures.push(event));
+  game.events.subscribe("quest:trigger-requested", (event) => requestedTriggers.push(event));
+
+  game.emitDomainEvent("test.opening-complete", {});
+  let record = game.getSnapshot().questProgress.quests[quest.id];
+  assert.equal(record.stageId, "opening");
+  assert.deepEqual(record.enteredStages, ["opening"]);
+  assert.equal(record.objectives.finish_opening.completed, true);
+  assert.equal(game.getSnapshot().money, initialMoney);
+  assert.equal(game.getSnapshot().questProgress.pendingTriggers.length, 0);
+  assert.equal(requestedTriggers.length, 0);
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].fromStageId, "opening");
+  assert.equal(failures[0].toStageId, "destination");
+
+  quest.stages[1].effects[0].value = -1;
+  game.emitDomainEvent("test.retry-transition", {});
+  record = game.getSnapshot().questProgress.quests[quest.id];
+  assert.equal(record.stageId, "destination");
+  assert.deepEqual(record.enteredStages, ["opening", "destination"]);
+  assert.equal(game.getSnapshot().money, initialMoney - 1);
+  assert.equal(game.getSnapshot().questProgress.pendingTriggers.length, 1);
+  assert.equal(requestedTriggers.length, 1);
+});
+
 test("eligible quests auto-start and objectives grant rewards exactly once", async () => {
   const storage = new MemorySaveStorage();
   const game = await createStartedGame(storage);
