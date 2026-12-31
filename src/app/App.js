@@ -463,13 +463,33 @@ export class App {
     }));
   }
 
-  openMediaImportDialog(packId, onImported) {
-    this.root.insertAdjacentHTML("beforeend", renderMediaImportDialog());
+  async openMediaImportDialog(packId, onImported) {
+    let existingAssets = [];
+    try { existingAssets = await this.game.listMediaAssets(packId); }
+    catch (error) { this.notify(error.message || "Unable to load existing media folders.", "error"); return; }
+    this.root.insertAdjacentHTML("beforeend", renderMediaImportDialog(existingAssets));
     const modal = this.root.querySelector("[data-media-import-dialog]");
     const form = modal.querySelector('[data-role="media-import-form"]');
     const mediaTypeSelect = form.querySelector('[name="mediaType"]');
     const folderIdInput = form.querySelector('[name="folderId"]');
-    const updateFolderIdAvailability = () => { const disabled = mediaTypeSelect.value === "portraits"; folderIdInput.disabled = disabled; if (disabled) folderIdInput.value = ""; };
+    const existingFolderSelect = form.querySelector('[name="existingFolderId"]');
+    const updateFolderIdAvailability = () => {
+      const type = mediaTypeSelect.value;
+      const disabled = type === "portraits";
+      form.querySelector("[data-folder-controls]").hidden = disabled;
+      folderIdInput.disabled = disabled;
+      existingFolderSelect.disabled = disabled;
+      if (disabled) { folderIdInput.value = ""; existingFolderSelect.value = ""; }
+      else {
+        existingFolderSelect.innerHTML = '<option value="">Do not use an existing ID</option>' +
+          [...form.querySelectorAll(type === "scenes" ? "[data-folder-list-scenes] span" : "[data-folder-list-characters] span")]
+            .map((item) => '<option value="' + item.textContent + '">' + item.textContent + '</option>').join("");
+        form.querySelector("[data-folder-list-scenes]").hidden = type !== "scenes";
+        form.querySelector("[data-folder-list-characters]").hidden = type !== "characters";
+      }
+    };
+    existingFolderSelect.addEventListener("change", () => { if (existingFolderSelect.value) folderIdInput.value = existingFolderSelect.value; });
+    folderIdInput.addEventListener("input", () => { if (folderIdInput.value !== existingFolderSelect.value) existingFolderSelect.value = ""; });
     mediaTypeSelect.addEventListener("change", updateFolderIdAvailability);
     updateFolderIdAvailability();
     modal.querySelector('[data-action="media-import-close"]').addEventListener("click", () => modal.remove());
