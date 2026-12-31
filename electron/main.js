@@ -71,12 +71,14 @@ async function createWindow() {
 }
 
 const savesPath = join(userDataPath, "saves");
+const packsPath = join(userDataPath, "packs");
+const assetsPath = join(userDataPath, "assets");
 
 const userDataDirectories = [
   savesPath,
   join(userDataPath, "content", "custom"),
   join(userDataPath, "content", "overrides"),
-  join(userDataPath, "packs"),
+  packsPath,
   assetsPath,
   join(userDataPath, "backups"),
 ];
@@ -90,9 +92,6 @@ async function initializeUserDataStorage() {
 }
 
 const settingsPath = join(userDataPath, "settings.json");
-
-const packsPath = join(userDataPath, "packs");
-const assetsPath = join(userDataPath, "assets");
 const baseOverridesPath = join(userDataPath, "content", "overrides");
 
 const packContentTypes = Object.freeze({
