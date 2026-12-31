@@ -493,12 +493,7 @@ export class App {
     const assets = await this.game.listMediaAssets(packId);
     this.root.innerHTML = renderMediaLibraryScreen(assets, this.mediaLibraryMessage, packId, pack?.name || packId);
     this.root.querySelector('[data-action="media-back"]')?.addEventListener("click", () => { this.mediaLibraryOpen = false; this.mediaLibraryPackId = null; this.renderContentPacksScreen(); });
-    this.root.querySelector('[data-action="media-add"]')?.addEventListener("click", async (event) => {
-      const button = event.currentTarget; button.disabled = true;
-      try { await this.game.importMediaAsset(packId); this.mediaLibraryMessage = { success: true, text: "Media added to this pack." }; }
-      catch (error) { this.mediaLibraryMessage = { success: false, text: error.message || "Unable to add media." }; }
-      await this.renderMediaLibraryScreen();
-    });
+    this.root.querySelector('[data-action="media-add"]')?.addEventListener("click", () => this.openMediaImportDialog(packId, async () => { this.mediaLibraryMessage = { success: true, text: "Media added to this pack." }; await this.renderMediaLibraryScreen(); }));
     this.root.querySelectorAll('[data-action="media-reveal"]').forEach((button) => button.addEventListener("click", async () => {
       try { await this.game.revealMediaAsset(button.dataset.relativePath || button.dataset.filename, button.dataset.packId || null); } catch (error) { this.notify(error.message || "Unable to locate media.", "error"); }
     }));
