@@ -1,5 +1,5 @@
 
-import { app, BrowserWindow, dialog } from "electron";
+import { app, BrowserWindow, dialog, protocol, shell } from "electron";
 import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdirSync } from "node:fs";
@@ -16,6 +16,8 @@ import {
 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
+
+protocol.registerSchemesAsPrivileged([{ scheme: "across-asset", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -75,7 +77,7 @@ const userDataDirectories = [
   join(userDataPath, "content", "custom"),
   join(userDataPath, "content", "overrides"),
   join(userDataPath, "packs"),
-  join(userDataPath, "assets"),
+  assetsPath,
   join(userDataPath, "backups"),
 ];
 
@@ -90,6 +92,7 @@ async function initializeUserDataStorage() {
 const settingsPath = join(userDataPath, "settings.json");
 
 const packsPath = join(userDataPath, "packs");
+const assetsPath = join(userDataPath, "assets");
 const baseOverridesPath = join(userDataPath, "content", "overrides");
 
 const packContentTypes = Object.freeze({
@@ -211,6 +214,79 @@ async function savePackManifest(packDirectory, manifest) {
   }
   await writeJsonAtomically(join(directoryPath, "manifest.json"), manifest);
   return manifest;
+}
+
+
+const MEDIA_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm"]);
+const MEDIA_MIME_TYPES = {
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+  ".webp": "image/webp", ".mp4": "video/mp4", ".webm": "video/webm",
+};
+
+function validateAssetFilename(filename) {
+  if (typeof filename !== "string" || filename !== basename(filename) ||
+      !/^[^<>:"/\\\\|?*\\u0000-\\u001f]+$/.test(filename) ||
+      !MEDIA_EXTENSIONS.has(extname(filename).toLowerCase())) {
+    throw new Error("Invalid media filename.");
+  }
+  return filename;
+}
+
+async function importMediaAsset() {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Add media to library",
+    properties: ["openFile"],
+    filters: [{ name: "Media files", extensions: ["png", "jpg", "jpeg", "webp", "mp4", "webm"] }],
+  });
+  if (result.canceled || !result.filePaths?.[0]) return { canceled: true };
+  const sourcePath = result.filePaths[0];
+  const extension = extname(sourcePath).toLowerCase();
+  if (!MEDIA_EXTENSIONS.has(extension)) throw new Error("Unsupported media format.");
+  const data = await readFile(sourcePath);
+  const maximumSize = extension === ".mp4" || extension === ".webm" ? 100 * 1024 * 1024 : 8 * 1024 * 1024;
+  if (!data.length || data.length > maximumSize) throw new Error("The selected media exceeds the allowed file size.");
+  const originalName = basename(sourcePath);
+  const stem = originalName.slice(0, -extension.length);
+  let filename = originalName;
+  let suffix = 1;
+  while (true) {
+    try { await lstat(join(assetsPath, filename)); filename = stem + " (" + suffix++ + ")" + extension; }
+    catch (error) { if (error.code !== "ENOENT") throw error; break; }
+  }
+  await writeFile(join(assetsPath, filename), data, { flag: "wx" });
+  return { canceled: false, filename, path: "assets/library/" + filename, url: "across-asset://library/" + encodeURIComponent(filename) };
+}
+
+async function listMediaAssets() {
+  await mkdir(assetsPath, { recursive: true });
+  const entries = await readdir(assetsPath, { withFileTypes: true });
+  const assets = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !MEDIA_EXTENSIONS.has(extname(entry.name).toLowerCase())) continue;
+    const filename = validateAssetFilename(entry.name);
+    const stats = await lstat(join(assetsPath, filename));
+    assets.push({
+      filename, path: "assets/library/" + filename,
+      url: "across-asset://library/" + encodeURIComponent(filename),
+      mediaType: [".mp4", ".webm"].includes(extname(filename).toLowerCase()) ? "video" : "image",
+      size: stats.size,
+    });
+  }
+  return assets.sort((a, b) => a.filename.localeCompare(b.filename));
+}
+
+async function deleteMediaAsset(filename) {
+  filename = validateAssetFilename(filename);
+  await unlink(join(assetsPath, filename));
+  return true;
+}
+
+async function revealMediaAsset(filename) {
+  filename = validateAssetFilename(filename);
+  const target = join(assetsPath, filename);
+  await lstat(target);
+  shell.showItemInFolder(target);
+  return true;
 }
 
 async function selectContentImage() {
@@ -688,6 +764,11 @@ ipcMain.handle("packs:save-content", async (_event, packDirectory, contentType, 
   savePackContent(packDirectory, contentType, definition)
 );
 ipcMain.handle("packs:select-content-image", async () => selectContentImage());
+ipcMain.handle("media:import", async () => importMediaAsset());
+ipcMain.handle("media:list", async () => listMediaAssets());
+ipcMain.handle("media:delete", async (_event, filename) => deleteMediaAsset(filename));
+ipcMain.handle("media:reveal", async (_event, filename) => revealMediaAsset(filename));
+
 ipcMain.handle("packs:select-npc-portrait", async () => selectContentImage());
 ipcMain.handle("packs:delete-content", async (_event, packDirectory, contentType, contentId) =>
   deletePackContent(packDirectory, contentType, contentId)
@@ -856,6 +937,17 @@ ipcMain.handle("packs:delete-base-override", (_event, contentType, contentId) =>
 ipcMain.handle("app:version", () => app.getVersion());
 
 app.whenReady().then(async () => {
+  protocol.handle("across-asset", async (request) => {
+    try {
+      const url = new URL(request.url);
+      if (url.hostname !== "library") return new Response("Not found", { status: 404 });
+      const filename = validateAssetFilename(decodeURIComponent(url.pathname.slice(1)));
+      const data = await readFile(join(assetsPath, filename));
+      return new Response(data, { headers: { "content-type": MEDIA_MIME_TYPES[extname(filename).toLowerCase()], "cache-control": "no-store" } });
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+  });
   await initializeUserDataStorage();
   await createWindow();
 

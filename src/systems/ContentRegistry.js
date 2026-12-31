@@ -412,7 +412,7 @@ export class ContentRegistry {
   isLocalSceneAssetPath(path) {
     return (
       typeof path === "string" &&
-      path.startsWith("assets/scenes/") &&
+      (path.startsWith("assets/scenes/") || path.startsWith("assets/library/")) &&
       !path.includes("..") &&
       !path.includes("\\") &&
       !/^[a-z][a-z0-9+.-]*:/i.test(path) &&
@@ -1467,7 +1467,7 @@ export class ContentRegistry {
                 /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(definition.portraits.card) &&
                 definition.portraits.card.length <= 11 * 1024 * 1024
               ) && !(
-                definition.portraits.card.startsWith("assets/characters/") &&
+                (definition.portraits.card.startsWith("assets/characters/") || definition.portraits.card.startsWith("assets/library/")) &&
                 !definition.portraits.card.includes("..") &&
                 !definition.portraits.card.includes("\\") &&
                 /\.(png|jpe?g|webp)$/i.test(definition.portraits.card)

@@ -2,6 +2,7 @@ export class ElectronPackStorage {
   constructor({
     api = globalThis.window?.across?.packs,
     getVersion = globalThis.window?.across?.version,
+    mediaApi = globalThis.window?.across?.media,
   } = {}) {
     if (
       !api ||
@@ -29,6 +30,8 @@ export class ElectronPackStorage {
       throw new Error("Electron pack storage is unavailable.");
     }
 
+    if (!mediaApi || !["import", "list", "delete", "reveal"].every((method) => typeof mediaApi[method] === "function")) throw new Error("Electron media storage is unavailable.");
+    this.mediaApi = mediaApi;
     this.api = api;
     this.getVersion = getVersion;
   }
@@ -100,6 +103,11 @@ export class ElectronPackStorage {
   async listBaseOverrides() { return this.api.listBaseOverrides(); }
   async saveBaseOverride(contentType, definition) { return this.api.saveBaseOverride(contentType, definition); }
   async deleteBaseOverride(contentType, contentId) { return this.api.deleteBaseOverride(contentType, contentId); }
+
+  async importMedia() { return this.mediaApi.import(); }
+  async listMedia() { return this.mediaApi.list(); }
+  async deleteMedia(filename) { return this.mediaApi.delete(filename); }
+  async revealMedia(filename) { return this.mediaApi.reveal(filename); }
 
   async getGameVersion() {
     return this.getVersion();
