@@ -745,12 +745,12 @@ export function renderMediaLibraryScreen(assets = [], message = null, packId = n
     '<section class="media-library"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">' + (packId ? "PACK ASSETS" : "ALL ASSETS") + '</span><h2>Library</h2></div><span class="content-pack-count">' + assets.length + '</span></div><div class="media-library-grid">' + cards + '</div></section></main>';
 }
 
-export function renderMediaPicker(assets = [], mediaType = "image") {
+export function renderMediaPicker(assets = [], mediaType = "image", packId = null) {
   const filtered = assets.filter((asset) => mediaType === "any" || asset.mediaType === mediaType);
   const cards = filtered.map((asset) =>
     '<button type="button" class="media-picker-card" data-action="media-pick" data-filename="' + escapeHtml(asset.filename) + '" data-path="' + escapeHtml(asset.path) + '" data-url="' + escapeHtml(asset.url) + '">' +
     (asset.mediaType === "video" ? '<video src="' + escapeHtml(asset.url) + '" muted preload="metadata"></video>' : '<img src="' + escapeHtml(asset.url) + '" alt="" loading="lazy" />') +
     '<span>' + escapeHtml(asset.filename) + '</span></button>'
   ).join("");
-  return '<div class="media-picker-backdrop" data-media-picker><section class="media-picker" role="dialog" aria-modal="true" aria-label="Choose media"><header><div><span class="section-kicker">MEDIA LIBRARY</span><h2>Choose existing media</h2></div><button type="button" class="button-secondary" data-action="media-picker-close">Close</button></header><div class="media-picker__actions"><button type="button" data-action="media-picker-add">Add new media</button><span>' + filtered.length + ' available</span></div><div class="media-picker-grid">' + (cards || '<p class="content-pack-empty">No compatible media in the library yet.</p>') + '</div></section></div>';
+  return '<div class="media-picker-backdrop" data-media-picker><section class="media-picker" role="dialog" aria-modal="true" aria-label="Choose media"><header><div><span class="section-kicker">MEDIA LIBRARY</span><h2>Choose existing media</h2></div><button type="button" class="button-secondary" data-action="media-picker-close">Close</button></header><div class="media-picker__actions">' + (packId && packId !== "base_game" ? '<button type="button" data-action="media-picker-add">Add media to this pack</button>' : '') + '<span>' + filtered.length + ' available</span></div><div class="media-picker-grid">' + (cards || '<p class="content-pack-empty">No compatible media in the library yet.</p>') + '</div></section></div>';
 }
