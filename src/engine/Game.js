@@ -547,10 +547,10 @@ export class Game {
   async selectContentImage() {
     return this.packManager.storage.selectContentImage();
   }
-  async importMediaAsset() { return this.packManager.storage.importMedia(); }
-  async listMediaAssets() { return this.packManager.storage.listMedia(); }
-  async deleteMediaAsset(filename) { return this.packManager.storage.deleteMedia(filename); }
-  async revealMediaAsset(filename) { return this.packManager.storage.revealMedia(filename); }
+  async importMediaAsset(packId) { return this.packManager.storage.importMedia(packId); }
+  async listMediaAssets(packId = null) { return this.packManager.storage.listMedia(packId); }
+  async deleteMediaAsset(filename, packId) { return this.packManager.storage.deleteMedia(filename, packId); }
+  async revealMediaAsset(filename, packId = null) { return this.packManager.storage.revealMedia(filename, packId); }
 
 
   async exportContentPack(packId) {

@@ -1,7 +1,7 @@
 function isPortraitPath(value) {
   if (typeof value !== "string") return false;
   if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return value.length <= 11 * 1024 * 1024;
-  return (value.startsWith("assets/characters/") || value.startsWith("assets/library/")) && !value.includes("..") &&
+  return (value.startsWith("assets/characters/") || value.startsWith("assets/packs/")) && !value.includes("..") &&
     !value.includes("\\") && /\.(png|jpe?g|webp)$/i.test(value);
 }
 

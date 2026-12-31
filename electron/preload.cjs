@@ -15,10 +15,10 @@ contextBridge.exposeInMainWorld(
       save: (settings) => ipcRenderer.invoke("settings:save", settings),
     }),
     media: Object.freeze({
-      import: () => ipcRenderer.invoke("media:import"),
-      list: () => ipcRenderer.invoke("media:list"),
-      delete: (filename) => ipcRenderer.invoke("media:delete", filename),
-      reveal: (filename) => ipcRenderer.invoke("media:reveal", filename),
+      import: (packId) => ipcRenderer.invoke("media:import", packId),
+      list: (packId = null) => ipcRenderer.invoke("media:list", packId),
+      delete: (filename, packId) => ipcRenderer.invoke("media:delete", filename, packId),
+      reveal: (filename, packId = null) => ipcRenderer.invoke("media:reveal", filename, packId),
     }),
     packs: Object.freeze({
       list: () => ipcRenderer.invoke("packs:list"),

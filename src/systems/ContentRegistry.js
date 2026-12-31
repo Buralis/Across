@@ -412,7 +412,7 @@ export class ContentRegistry {
   isLocalSceneAssetPath(path) {
     return (
       typeof path === "string" &&
-      (path.startsWith("assets/scenes/") || path.startsWith("assets/library/")) &&
+      (path.startsWith("assets/scenes/") || path.startsWith("assets/library/") || /^assets\/packs\/[a-z][a-z0-9_]*\//.test(path)) &&
       !path.includes("..") &&
       !path.includes("\\") &&
       !/^[a-z][a-z0-9+.-]*:/i.test(path) &&
@@ -1467,7 +1467,7 @@ export class ContentRegistry {
                 /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(definition.portraits.card) &&
                 definition.portraits.card.length <= 11 * 1024 * 1024
               ) && !(
-                (definition.portraits.card.startsWith("assets/characters/") || definition.portraits.card.startsWith("assets/library/")) &&
+                (definition.portraits.card.startsWith("assets/characters/") || definition.portraits.card.startsWith("assets/library/") || /^assets\/packs\/[a-z][a-z0-9_]*\//.test(definition.portraits.card)) &&
                 !definition.portraits.card.includes("..") &&
                 !definition.portraits.card.includes("\\") &&
                 /\.(png|jpe?g|webp)$/i.test(definition.portraits.card)
@@ -1709,7 +1709,7 @@ export class ContentRegistry {
       if (
         definition.image !== undefined &&
         (typeof definition.image !== "string" ||
-          (!isEmbeddedImageDataUrl(definition.image) && !(definition.image.startsWith("assets/activities/") || definition.image.startsWith("assets/library/"))) ||
+          (!isEmbeddedImageDataUrl(definition.image) && !(definition.image.startsWith("assets/activities/") || definition.image.startsWith("assets/library/") || /^assets\/packs\/[a-z][a-z0-9_]*\//.test(definition.image))) ||
           definition.image.includes("..") ||
           definition.image.includes("\\") ||
           (!isEmbeddedImageDataUrl(definition.image) && !/\.(svg|png|jpe?g|webp)$/i.test(definition.image)))
