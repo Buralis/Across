@@ -474,6 +474,11 @@ export class App {
     const mediaTypeSelect = form.querySelector('[name="mediaType"]');
     const folderIdInput = form.querySelector('[name="folderId"]');
     const existingFolderSelect = form.querySelector('[name="existingFolderId"]');
+    const allExistingOptions = [...existingFolderSelect.querySelectorAll("[data-existing-folder-option]")].map((option) => ({
+      type: option.dataset.contentType,
+      id: option.value,
+      label: option.textContent,
+    }));
     const updateFolderIdAvailability = () => {
       const type = mediaTypeSelect.value;
       const disabled = type === "portraits";
@@ -483,12 +488,22 @@ export class App {
       if (disabled) { folderIdInput.value = ""; existingFolderSelect.value = ""; }
       else {
         existingFolderSelect.innerHTML = '<option value="">Do not use an existing ID</option>' +
-          [...form.querySelectorAll("[data-existing-folder-option]")].filter((option) => option.dataset.contentType === type)
-            .map((option) => '<option value="' + option.value + '">' + option.textContent + '</option>').join("");
+          allExistingOptions.filter((option) => option.type === type)
+            .map((option) => '<option value="' + escapeHtml(option.id) + '">' + escapeHtml(option.label) + '</option>').join("");
+        if (folderIdInput.value && !allExistingOptions.some((option) => option.type === type && option.id === folderIdInput.value)) {
+          folderIdInput.value = "";
+        }
       }
     };
-    existingFolderSelect.addEventListener("change", () => { if (existingFolderSelect.value) folderIdInput.value = existingFolderSelect.value; });
+    existingFolderSelect.addEventListener("change", () => { folderIdInput.value = existingFolderSelect.value; });
     folderIdInput.addEventListener("input", () => { if (folderIdInput.value !== existingFolderSelect.value) existingFolderSelect.value = ""; });
+    form.querySelectorAll("[data-select-content-id]").forEach((button) => button.addEventListener("click", () => {
+      if (button.dataset.contentType !== mediaTypeSelect.value) mediaTypeSelect.value = button.dataset.contentType;
+      updateFolderIdAvailability();
+      folderIdInput.value = button.dataset.selectContentId;
+      existingFolderSelect.value = button.dataset.selectContentId;
+      form.querySelectorAll("[data-select-content-id]").forEach((item) => item.classList.toggle("is-selected", item === button));
+    }));
     mediaTypeSelect.addEventListener("change", updateFolderIdAvailability);
     updateFolderIdAvailability();
     modal.querySelector('[data-action="media-import-close"]').addEventListener("click", () => modal.remove());
