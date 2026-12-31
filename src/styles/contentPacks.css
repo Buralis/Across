@@ -161,3 +161,15 @@
 .scene-flow-diagnostics button:focus-visible {
   text-decoration-thickness: 2px;
 }
+
+
+.content-pack-item { display: flex; align-items: stretch; justify-content: space-between; gap: .8rem; border: 1px solid #e7e8e1; border-radius: 9px; padding: .7rem .8rem; background: #fff; }
+.content-pack-item.is-overridden { border-color: #d7b77b; background: #fffdf7; }
+.content-pack-item__edit { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: .8rem; min-width: 0; border: 0; padding: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.content-pack-item__edit h3 { margin: 0; color: #243b3a; font-size: .85rem; }
+.content-pack-item__edit p { margin: .2rem 0; color: #697872; font-size: .72rem; }
+.content-pack-item__edit small { color: #89938f; font-size: .65rem; }
+.content-pack-item__status { display: flex; align-items: center; gap: .6rem; color: #8a6428; font-size: .7rem; font-weight: 750; }
+.content-pack-item__status button { white-space: nowrap; }
+.content-pack-item[hidden] { display: none; }
+@media (max-width: 600px) { .content-pack-item { align-items: flex-start; flex-direction: column; } .content-pack-item__status { width: 100%; justify-content: space-between; } }

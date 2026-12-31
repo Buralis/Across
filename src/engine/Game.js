@@ -754,7 +754,7 @@ export class Game {
         const definition = savedOverride ?? entry;
         return {
           id: entry.id, title: title(definition) || entry.id, subtitle: subtitle(definition), filename: entry.source.filename,
-          definition: { ...definition }, isOverridden: entry.source.isOverridden,
+          definition: { ...definition }, isOverridden: Boolean(savedOverride),
         };
       });
       const activities = this.content.getCollection("activities");

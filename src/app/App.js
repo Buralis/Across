@@ -2325,7 +2325,7 @@ export class App {
         searchInput?.addEventListener("input", () => {
           this.contentPackSearchTerm = searchInput.value;
           const query = searchInput.value.trim().toLowerCase();
-          const itemButtons = [...this.root.querySelectorAll('[data-action="pack-edit-item"]')];
+          const itemButtons = [...this.root.querySelectorAll("[data-content-item]")];
           let visibleCount = 0;
           for (const item of itemButtons) {
             const matches = !query || (item.dataset.searchText ?? "").includes(query);
@@ -2354,6 +2354,22 @@ export class App {
             this.selectedPackItemId = button.dataset.itemId;
             this.selectedPackContentType = button.dataset.contentType || null;
             this.packEditorMode = "edit";
+            this.renderContentPacksScreen();
+          });
+        });
+        this.root.querySelectorAll('[data-action="pack-reset-item"]').forEach((button) => {
+          button.addEventListener("click", async (event) => {
+            event.stopPropagation();
+            const itemId = button.dataset.itemId;
+            const contentType = button.dataset.contentType;
+            if (!globalThis.confirm('Restore "' + itemId + '" to its original base-game version? Your custom changes to this definition will be lost.')) return;
+            button.disabled = true;
+            try {
+              await this.game.deletePackContent("base_game", contentType, itemId);
+              this.notify('"' + itemId + '" restored to its original version.', "success");
+            } catch (error) {
+              this.notify(error.message || "Unable to restore the original definition.", "error");
+            }
             this.renderContentPacksScreen();
           });
         });

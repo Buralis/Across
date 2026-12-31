@@ -241,6 +241,8 @@ export function renderLocationEditor(pack, location = null) {
   ].join("");
 }
 
+function categoryToContentType(category) { return ({ characters: "npc", locations: "location", scenes: "scene", quests: "quest" })[category] ?? ""; }
+
 export function renderContentPackBrowser(pack, category = "characters", searchTerm = "") {
   const categories = Object.entries(CATEGORY_LABELS).map(([id, label]) => {
     const count = pack.categories[id]?.length ?? 0;
@@ -252,7 +254,7 @@ export function renderContentPackBrowser(pack, category = "characters", searchTe
     ? items.map((item) => {
         const searchable = [item.title, item.subtitle, item.id, item.filename, item.contentType]
           .filter(Boolean).join(" ").toLowerCase();
-        return '<button type="button" class="content-pack-item content-pack-item--button" data-action="pack-edit-item" data-item-id="' + escapeHtml(item.id) + '" data-content-type="' + escapeHtml(item.contentType || "") + '" data-search-text="' + escapeHtml(searchable) + '"><div><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.subtitle || item.id) + '</p><small>' + escapeHtml(item.filename) + (item.isOverridden ? ' · Customized' : '') + '</small></div><span class="content-pack-item__id">' + escapeHtml(item.id) + '</span></button>';
+        return '<article class="content-pack-item' + (item.isOverridden ? ' is-overridden' : '') + '" data-content-item data-search-text="' + escapeHtml(searchable) + '"><button type="button" class="content-pack-item__edit" data-action="pack-edit-item" data-item-id="' + escapeHtml(item.id) + '" data-content-type="' + escapeHtml(item.contentType || "") + '"><div><h3>' + escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.subtitle || item.id) + '</p><small>' + escapeHtml(item.filename) + '</small></div><span class="content-pack-item__id">' + escapeHtml(item.id) + '</span></button>' + (pack.isBaseGame && item.isOverridden ? '<div class="content-pack-item__status"><span>Modified</span><button type="button" class="button-secondary" data-action="pack-reset-item" data-item-id="' + escapeHtml(item.id) + '" data-content-type="' + escapeHtml(item.contentType || categoryToContentType(category)) + '">Restore original</button></div>' : '') + '</article>';
       }).join("")
     : '<p class="content-pack-empty">No ' + escapeHtml(CATEGORY_LABELS[category].toLowerCase()) + ' in this pack yet.</p>';
 
@@ -260,9 +262,9 @@ export function renderContentPackBrowser(pack, category = "characters", searchTe
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="browser-back">All packs</button><div><span class="section-kicker">CONTENT PACK</span><h1>' + escapeHtml(pack.name) + '</h1><p>' + escapeHtml(pack.description || pack.id) + '</p></div></header>',
     '<section class="content-pack-browser">',
-    pack.isBaseGame ? '<p class="content-pack-browser__hint">Edits are saved separately in your user data. The original game files are never modified.</p>' : '',
+    pack.isBaseGame ? '<p class="content-pack-browser__hint">Edits are saved separately in your user data. Modified entries are marked and can be restored to their original version.</p>' : '',
     '<nav class="content-pack-categories" aria-label="Content categories">' + categories + '</nav>',
-    '<div class="content-pack-browser__content"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">PACK CONTENT</span><h2>' + escapeHtml(CATEGORY_LABELS[category]) + '</h2></div><span class="content-pack-count" data-role="content-item-count">' + items.length + '</span></div>',
+    '<div class="content-pack-browser__content"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">' + (pack.isBaseGame ? "BASE GAME CONTENT" : "PACK CONTENT") + '</span><h2>' + escapeHtml(CATEGORY_LABELS[category]) + '</h2></div><span class="content-pack-count" data-role="content-item-count">' + items.length + '</span></div>',
     '<label class="content-pack-search"><span>Search this category</span><input type="search" data-role="content-item-search" value="' + escapeHtml(searchTerm) + '" placeholder="Name, ID or filename…" autocomplete="off" /></label>',
     '<p class="content-pack-empty" data-role="content-search-empty" hidden>No matching content. Try another name or ID.</p>',
     !pack.isBaseGame && category === "characters" ? '<button type="button" data-action="pack-new-item">+ Add character</button>' : !pack.isBaseGame && category === "locations" ? '<button type="button" data-action="pack-new-item">+ Add location</button>' : !pack.isBaseGame && category === "scenes" ? '<button type="button" data-action="pack-new-item">+ Add scene</button>' : !pack.isBaseGame && category === "activities" ? '<button type="button" data-action="pack-new-item">+ Add activity</button>' : !pack.isBaseGame && category === "quests" ? '<button type="button" data-action="pack-new-item">+ Add quest</button>' : "",
