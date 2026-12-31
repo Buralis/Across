@@ -447,7 +447,7 @@ export class App {
 
   async openMediaPicker(mediaType, onSelect, packId = null) {
     let assets;
-    try { assets = await this.game.listMediaAssets(packId); }
+    try { assets = await this.game.listMediaAssets(packId, true); }
     catch (error) { this.notify(error.message || "Unable to load the media library.", "error"); return; }
     this.root.insertAdjacentHTML("beforeend", renderMediaPicker(assets, mediaType, packId));
     const modal = this.root.querySelector("[data-media-picker]");
@@ -2359,6 +2359,7 @@ export class App {
           return;
         }
         this.root.innerHTML = renderContentPackBrowser(pack, category, this.contentPackSearchTerm ?? "");
+        this.root.querySelector('[data-action="media-pack-library-open"]')?.addEventListener("click", (event) => { this.mediaLibraryOpen = true; this.mediaLibraryPackId = event.currentTarget.dataset.packId; this.mediaLibraryMessage = null; this.renderContentPacksScreen(); });
         const searchInput = this.root.querySelector('[data-role="content-item-search"]');
         searchInput?.addEventListener("input", () => {
           this.contentPackSearchTerm = searchInput.value;

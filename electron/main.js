@@ -288,8 +288,9 @@ async function importMediaAsset(packId) {
   return { canceled: false, filename, path: "assets/packs/" + packId + "/" + filename, url: "across-asset://pack/" + packId + "/" + encodeURIComponent(filename) };
 }
 
-async function listMediaAssets(packId = null) {
-  const baseAssets = await collectMediaFiles(baseAssetsPath);
+async function listMediaAssets(packId = null, includeBase = false) {
+  const baseAssets = includeBase || !packId ? await collectMediaFiles(baseAssetsPath) : [];
+  if (packId === "base_game") return baseAssets.sort((a,b) => a.path.localeCompare(b.path));
   if (packId) {
     const { directoryPath } = await getExistingPack(packId);
     return [...baseAssets, ...await collectMediaFiles(join(directoryPath, "assets"), "", packId)].sort((a,b) => a.path.localeCompare(b.path));
@@ -804,7 +805,7 @@ ipcMain.handle("packs:save-content", async (_event, packDirectory, contentType, 
 );
 ipcMain.handle("packs:select-content-image", async () => selectContentImage());
 ipcMain.handle("media:import", async (_event, packId) => importMediaAsset(packId));
-ipcMain.handle("media:list", async (_event, packId) => listMediaAssets(packId));
+ipcMain.handle("media:list", async (_event, packId, includeBase) => listMediaAssets(packId, includeBase));
 ipcMain.handle("media:delete", async (_event, filename, packId) => deleteMediaAsset(filename, packId));
 ipcMain.handle("media:reveal", async (_event, filename, packId) => revealMediaAsset(filename, packId));
 

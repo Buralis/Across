@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld(
     }),
     media: Object.freeze({
       import: (packId) => ipcRenderer.invoke("media:import", packId),
-      list: (packId = null) => ipcRenderer.invoke("media:list", packId),
+      list: (packId = null, includeBase = false) => ipcRenderer.invoke("media:list", packId, includeBase),
       delete: (filename, packId) => ipcRenderer.invoke("media:delete", filename, packId),
       reveal: (filename, packId = null) => ipcRenderer.invoke("media:reveal", filename, packId),
     }),
