@@ -505,7 +505,7 @@ export class App {
     }));
   }
 
-  renderContentPacksScreen() {
+  async renderContentPacksScreen() {
     if (this.mediaLibraryOpen) { this.renderMediaLibraryScreen(); return; }
     if (this.selectedPackId) {
       const pack = withSceneChoiceConditionOptions(this.game.getPackContentView(this.selectedPackId));
@@ -2376,9 +2376,18 @@ export class App {
           });
           return;
         }
-        this.root.innerHTML = renderContentPackBrowser(pack, category, this.contentPackSearchTerm ?? "");
-        this.root.querySelector('[data-action="media-pack-library-open"]')?.addEventListener("click", (event) => { this.mediaLibraryOpen = true; this.mediaLibraryPackId = event.currentTarget.dataset.packId; this.mediaLibraryMessage = null; this.renderContentPacksScreen(); });
-        this.root.querySelector('[data-action="media-pack-library-open"]')?.addEventListener("click", (event) => { this.mediaLibraryOpen = true; this.mediaLibraryPackId = event.currentTarget.dataset.packId; this.mediaLibraryMessage = null; this.renderContentPacksScreen(); });
+        const mediaAssets = category === "media" ? await this.game.listMediaAssets(this.selectedPackId) : [];
+        this.root.innerHTML = renderContentPackBrowser(pack, category, this.contentPackSearchTerm ?? "", mediaAssets, this.mediaLibraryMessage);
+        if (category === "media") {
+          this.root.querySelector('[data-action="media-add"]')?.addEventListener("click", () => this.openMediaImportDialog(this.selectedPackId, async () => { this.mediaLibraryMessage = { success: true, text: "Media added to this pack." }; await this.renderContentPacksScreen(); }));
+          this.root.querySelectorAll('[data-action="media-reveal"]').forEach((button) => button.addEventListener("click", async () => { try { await this.game.revealMediaAsset(button.dataset.relativePath, this.selectedPackId); } catch (error) { this.notify(error.message || "Unable to locate media.", "error"); } }));
+          this.root.querySelectorAll('[data-action="media-delete"]').forEach((button) => button.addEventListener("click", async () => {
+            if (!globalThis.confirm("Delete " + button.dataset.relativePath + " from this pack? References to it will stop working.")) return;
+            try { await this.game.deleteMediaAsset(button.dataset.relativePath, this.selectedPackId); this.mediaLibraryMessage = { success: true, text: "Media deleted." }; }
+            catch (error) { this.mediaLibraryMessage = { success: false, text: error.message || "Unable to delete media." }; }
+            await this.renderContentPacksScreen();
+          }));
+        }
         const searchInput = this.root.querySelector('[data-role="content-item-search"]');
         searchInput?.addEventListener("input", () => {
           this.contentPackSearchTerm = searchInput.value;
