@@ -464,11 +464,15 @@ export class App {
   }
 
   async openMediaImportDialog(packId, onImported) {
-    let existingAssets = [];
-    try { existingAssets = await this.game.listMediaAssets(packId); }
-    catch (error) { this.notify(error.message || "Unable to load existing media folders.", "error"); return; }
+    let existingAssets = [], existingFolders = [];
+    try {
+      [existingAssets, existingFolders] = await Promise.all([
+        this.game.listMediaAssets(packId),
+        this.game.listMediaFolders(packId),
+      ]);
+    } catch (error) { this.notify(error.message || "Unable to load existing media folders.", "error"); return; }
     const pack = this.game.getPackContentView(packId);
-    this.root.insertAdjacentHTML("beforeend", renderMediaImportDialog(pack, existingAssets));
+    this.root.insertAdjacentHTML("beforeend", renderMediaImportDialog(pack, existingAssets, existingFolders));
     const modal = this.root.querySelector("[data-media-import-dialog]");
     const form = modal.querySelector('[data-role="media-import-form"]');
     const mediaTypeSelect = form.querySelector('[name="mediaType"]');

@@ -746,22 +746,15 @@ export function renderMediaLibraryScreen(assets = [], message = null, packId = n
 }
 
 
-export function renderMediaImportDialog(pack = null, assets = []) {
+export function renderMediaImportDialog(pack = null, assets = [], folders = []) {
   const categoryTypes = { scenes: "scenes", characters: "characters", locations: "locations", activities: "activities" };
   const contentFolders = Object.entries(categoryTypes).flatMap(([type, category]) =>
     (pack?.categories?.[category] ?? []).map((item) => ({ type, id: item.id, label: item.title || item.name || item.label || item.id, kind: "content" }))
   );
   const knownIds = new Set(contentFolders.map((item) => item.type + "/" + item.id));
-  const customFolders = [];
-  for (const asset of assets) {
-    const parts = String(asset.relativePath || "").replace(/\\/g, "/").split("/");
-    if (parts.length < 3 || !categoryTypes[parts[0]]) continue;
-    const type = parts[0], id = parts[1];
-    if (!/^[a-z][a-z0-9_-]*$/.test(id) || knownIds.has(type + "/" + id)) continue;
-    if (!customFolders.some((item) => item.type === type && item.id === id)) {
-      customFolders.push({ type, id, label: id, kind: "custom" });
-    }
-  }
+  const customFolders = folders
+    .filter((folder) => categoryTypes[folder.type] && /^[a-z][a-z0-9_-]*$/.test(folder.id) && !knownIds.has(folder.type + "/" + folder.id))
+    .map((folder) => ({ type: folder.type, id: folder.id, label: folder.id, kind: "custom" }));
   const options = [...contentFolders, ...customFolders].map((item) =>
     '<option data-existing-folder-option data-content-type="' + item.type + '" value="' + escapeHtml(item.id) + '">' +
     escapeHtml(item.kind === "custom" ? item.id + " (custom folder)" : item.label + " (" + item.id + ")") + '</option>'

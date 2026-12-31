@@ -329,6 +329,23 @@ async function listMediaAssets(packId = null, includeBase = false) {
   return assets.sort((a,b) => a.path.localeCompare(b.path));
 }
 
+async function listMediaFolders(packId) {
+  const { directoryPath } = await getExistingPack(packId);
+  const assetsDirectory = join(directoryPath, "assets");
+  const mediaTypes = ["scenes", "characters", "locations", "activities"];
+  const folders = [];
+  for (const type of mediaTypes) {
+    let entries = [];
+    try { entries = await readdir(join(assetsDirectory, type), { withFileTypes: true }); }
+    catch (error) { if (error.code === "ENOENT") continue; throw error; }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.isSymbolicLink() || !/^[a-z][a-z0-9_-]*$/.test(entry.name)) continue;
+      folders.push({ type, id: entry.name });
+    }
+  }
+  return folders.sort((a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id));
+}
+
 async function deleteMediaAsset(relativePath, packId) {
   const parts = validateMediaRelativePath(relativePath);
   await unlink(join(await getPackMediaDirectory(packId), ...parts));
@@ -846,6 +863,7 @@ ipcMain.handle("packs:save-content", async (_event, packDirectory, contentType, 
 ipcMain.handle("packs:select-content-image", async () => selectContentImage());
 ipcMain.handle("media:import", async (_event, packId, mediaType, folderId) => importMediaAsset(packId, mediaType, folderId));
 ipcMain.handle("media:list", async (_event, packId, includeBase) => listMediaAssets(packId, includeBase));
+ipcMain.handle("media:list-folders", async (_event, packId) => listMediaFolders(packId));
 ipcMain.handle("media:delete", async (_event, filename, packId) => deleteMediaAsset(filename, packId));
 ipcMain.handle("media:reveal", async (_event, filename, packId) => revealMediaAsset(filename, packId));
 

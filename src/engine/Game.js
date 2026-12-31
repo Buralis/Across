@@ -549,6 +549,7 @@ export class Game {
   }
   async importMediaAsset(packId, mediaType, folderId) { return this.packManager.storage.importMedia(packId, mediaType, folderId); }
   async listMediaAssets(packId = null, includeBase = false) { return this.packManager.storage.listMedia(packId, includeBase); }
+  async listMediaFolders(packId) { return this.packManager.storage.listMediaFolders(packId); }
   async deleteMediaAsset(relativePath, packId) { return this.packManager.storage.deleteMedia(relativePath, packId); }
   async revealMediaAsset(relativePath, packId = null) { return this.packManager.storage.revealMedia(relativePath, packId); }
 
