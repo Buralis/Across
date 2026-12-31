@@ -467,6 +467,11 @@ export class App {
     this.root.insertAdjacentHTML("beforeend", renderMediaImportDialog());
     const modal = this.root.querySelector("[data-media-import-dialog]");
     const form = modal.querySelector('[data-role="media-import-form"]');
+    const mediaTypeSelect = form.querySelector('[name="mediaType"]');
+    const folderIdInput = form.querySelector('[name="folderId"]');
+    const updateFolderIdAvailability = () => { const disabled = mediaTypeSelect.value === "portraits"; folderIdInput.disabled = disabled; if (disabled) folderIdInput.value = ""; };
+    mediaTypeSelect.addEventListener("change", updateFolderIdAvailability);
+    updateFolderIdAvailability();
     modal.querySelector('[data-action="media-import-close"]').addEventListener("click", () => modal.remove());
     form.addEventListener("submit", async (event) => {
       event.preventDefault();

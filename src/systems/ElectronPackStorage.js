@@ -104,7 +104,7 @@ export class ElectronPackStorage {
   async deleteBaseOverride(contentType, contentId) { return this.api.deleteBaseOverride(contentType, contentId); }
 
   async importMedia(packId, mediaType, folderId) { if (!this.mediaApi) throw new Error("Media library is unavailable."); return this.mediaApi.import(packId, mediaType, folderId); }
-  async listMedia(packId = null) { if (!this.mediaApi) throw new Error("Media library is unavailable."); return this.mediaApi.list(packId); }
+  async listMedia(packId = null, includeBase = false) { if (!this.mediaApi) throw new Error("Media library is unavailable."); return this.mediaApi.list(packId, includeBase); }
   async deleteMedia(relativePath, packId) { if (!this.mediaApi) throw new Error("Media library is unavailable."); return this.mediaApi.delete(relativePath, packId); }
   async revealMedia(relativePath, packId = null) { if (!this.mediaApi) throw new Error("Media library is unavailable."); return this.mediaApi.reveal(relativePath, packId); }
 
