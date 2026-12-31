@@ -195,3 +195,88 @@
 .media-picker-card:hover { border-color: #9eb9a6; background: #f8fbf8; }
 .media-picker-card img, .media-picker-card video { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #f2f4f0; }
 .media-picker-card span { overflow-wrap: anywhere; font-size: .7rem; }
+
+/* Refined content item interactions in the pack browser */
+.content-pack-item {
+  position: relative;
+  overflow: hidden;
+  border-color: #e3e9e3;
+  border-radius: 12px;
+  padding: .8rem .95rem;
+  background: linear-gradient(135deg, #fff 0%, #fcfdfb 100%);
+  box-shadow: 0 1px 2px rgb(29 48 40 / 3%);
+  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.content-pack-item::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: #6b9783;
+  content: "";
+  opacity: 0;
+  transform: scaleY(.55);
+  transition: opacity .18s ease, transform .18s ease;
+}
+.content-pack-item:hover,
+.content-pack-item:focus-within {
+  border-color: #b7cfc0;
+  background: #fff;
+  box-shadow: 0 7px 18px rgb(34 61 48 / 8%);
+  transform: translateY(-2px);
+}
+.content-pack-item:hover::before,
+.content-pack-item:focus-within::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+.content-pack-item__edit {
+  min-height: 54px;
+  padding: .12rem .2rem .12rem .1rem;
+  border-radius: 7px;
+  transition: color .18s ease;
+}
+.content-pack-item__edit:focus-visible {
+  outline: 2px solid #6b9783;
+  outline-offset: 4px;
+}
+.content-pack-item__edit h3 {
+  transition: color .18s ease;
+}
+.content-pack-item:hover .content-pack-item__edit h3,
+.content-pack-item:focus-within .content-pack-item__edit h3 {
+  color: #315d50;
+}
+.content-pack-item__edit p {
+  transition: color .18s ease;
+}
+.content-pack-item__id {
+  flex: 0 0 auto;
+  border: 1px solid #e8eee8;
+  border-radius: 6px;
+  padding: .28rem .45rem;
+  background: #f6f8f5;
+  font: 600 .65rem/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+  transition: border-color .18s ease, background .18s ease, color .18s ease;
+}
+.content-pack-item:hover .content-pack-item__id,
+.content-pack-item:focus-within .content-pack-item__id {
+  border-color: #d6e5da;
+  color: #315d50;
+  background: #f0f6f1;
+}
+.content-pack-item.is-overridden:hover,
+.content-pack-item.is-overridden:focus-within {
+  border-color: #d7b77b;
+  background: #fffefa;
+}
+.content-pack-item.is-overridden::before {
+  background: #c49a50;
+}
+@media (prefers-reduced-motion: reduce) {
+  .content-pack-item,
+  .content-pack-item::before,
+  .content-pack-item__edit h3,
+  .content-pack-item__id {
+    transition: none;
+  }
+}
