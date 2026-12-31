@@ -1709,7 +1709,7 @@ export class ContentRegistry {
       if (
         definition.image !== undefined &&
         (typeof definition.image !== "string" ||
-          (!isEmbeddedImageDataUrl(definition.image) && !definition.image.startsWith("assets/activities/")) ||
+          (!isEmbeddedImageDataUrl(definition.image) && !(definition.image.startsWith("assets/activities/") || definition.image.startsWith("assets/library/"))) ||
           definition.image.includes("..") ||
           definition.image.includes("\\") ||
           (!isEmbeddedImageDataUrl(definition.image) && !/\.(svg|png|jpe?g|webp)$/i.test(definition.image)))

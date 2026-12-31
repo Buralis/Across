@@ -547,6 +547,11 @@ export class Game {
   async selectContentImage() {
     return this.packManager.storage.selectContentImage();
   }
+  async importMediaAsset() { return this.packManager.storage.importMedia(); }
+  async listMediaAssets() { return this.packManager.storage.listMedia(); }
+  async deleteMediaAsset(filename) { return this.packManager.storage.deleteMedia(filename); }
+  async revealMediaAsset(filename) { return this.packManager.storage.revealMedia(filename); }
+
 
   async exportContentPack(packId) {
     const pack = this.packManager.getPacks().find(

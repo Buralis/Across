@@ -51,7 +51,7 @@ export function renderContentPacksScreen(packs, message = null) {
   return [
     '<main class="content-packs-screen">',
     '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="packs-back">Main Menu</button><div><span class="section-kicker">CONTENT MANAGEMENT</span><h1>Content Packs</h1><p>Create and manage optional content packs for Across.</p></div></header>',
-    '<section class="content-packs-screen__layout"><div class="content-pack-list"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">INSTALLED CONTENT</span><h2>Your packs</h2></div><div class="content-pack-list__actions"><button type="button" class="button-secondary" data-action="pack-import">Import ZIP</button><span class="content-pack-count">' + packs.length + "</span></div></div>" + cards + "</div>",
+    '<section class="content-packs-screen__layout"><div class="content-pack-list"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">INSTALLED CONTENT</span><h2>Your packs</h2></div><div class="content-pack-list__actions"><button type="button" class="button-secondary" data-action="pack-import">Import ZIP</button><button type="button" class="button-secondary" data-action="media-library-open">Media library</button><span class="content-pack-count">' + packs.length + "</span></div></div>" + cards + "</div>",
     '<form class="content-pack-create"><span class="section-kicker">NEW PACK</span><h2>Create a content pack</h2><p>Each pack stores its own characters, scenes, activities, quests and locations.</p>',
     '<label><span>Pack ID</span><input name="id" type="text" maxlength="48" pattern="[a-z][a-z0-9_]*" placeholder="my_content_pack" required /><small>Lowercase letters, numbers and underscores. Must start with a letter.</small></label>',
     '<label><span>Name</span><input name="name" type="text" maxlength="80" placeholder="My Content Pack" required /></label>',
@@ -175,7 +175,7 @@ export function renderNpcPresenceEntry(locationId = "", config = {}, pack = {}) 
 
 function renderNpcPortraitEditor(portraits = {}) {
   const card = typeof portraits === "string" ? portraits : portraits?.card ?? "";
-  const preview = card.startsWith("data:image/") ? card : card ? "/" + card : "";
+  const preview = card.startsWith("data:image/") ? card : card.startsWith("assets/library/") ? "across-asset://library/" + encodeURIComponent(card.slice("assets/library/".length)) : card ? "/" + card : "";
   return '<section class="scene-block-list npc-portrait-editor" data-npc-portrait-editor>' +
     '<div class="scene-block-list__heading"><div><h2>Character portrait</h2><p>One standard portrait is used for the character profile and regular character displays. Scene imagery belongs in scene media blocks.</p></div></div>' +
     '<div class="npc-portrait-editor__layout"><div class="npc-portrait-editor__preview">' +
@@ -731,4 +731,26 @@ export function renderQuestEditor(pack, quest = null) {
     '<div class="content-item-editor__actions"><button type="submit">' + (quest ? "Save changes" : "Create quest") + '</button><button type="button" class="button-secondary" data-action="editor-cancel">Cancel</button></div>',
     '<p class="content-pack-message" data-role="editor-message" role="status" hidden></p></form></main>',
   ].join("");
+}
+
+
+export function renderMediaLibraryScreen(assets = [], message = null) {
+  const cards = assets.length ? assets.map((asset) =>
+    '<article class="media-library-card"><div class="media-library-card__preview">' +
+    (asset.mediaType === "video" ? '<video src="' + escapeHtml(asset.url) + '" muted preload="metadata"></video>' : '<img src="' + escapeHtml(asset.url) + '" alt="" loading="lazy" />') +
+    '</div><div class="media-library-card__details"><strong>' + escapeHtml(asset.filename) + '</strong><small>' + (asset.mediaType === "video" ? "Video" : "Image") + ' · ' + (asset.size / 1024 / 1024).toFixed(2) + ' MB</small></div><div class="media-library-card__actions"><button type="button" class="button-secondary" data-action="media-reveal" data-filename="' + escapeHtml(asset.filename) + '">Locate</button><button type="button" class="button-secondary" data-action="media-delete" data-filename="' + escapeHtml(asset.filename) + '">Delete</button></div></article>'
+  ).join("") : '<p class="content-pack-empty">The media library is empty. Add images or videos to use them in your content.</p>';
+  return '<main class="content-packs-screen"><header class="content-packs-screen__header"><button type="button" class="button-link" data-action="media-back">Back to content</button><div><span class="section-kicker">ASSET MANAGEMENT</span><h1>Media library</h1><p>Files stored in the game assets folder. No JSON definitions or metadata are created.</p></div><button type="button" data-action="media-add">Add media</button></header>' +
+    (message ? '<p class="content-pack-message content-pack-message--' + (message.success ? "success" : "error") + '">' + escapeHtml(message.text) + '</p>' : '') +
+    '<section class="media-library"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">LOCAL ASSETS</span><h2>Library</h2></div><span class="content-pack-count">' + assets.length + '</span></div><div class="media-library-grid">' + cards + '</div></section></main>';
+}
+
+export function renderMediaPicker(assets = [], mediaType = "image") {
+  const filtered = assets.filter((asset) => mediaType === "any" || asset.mediaType === mediaType);
+  const cards = filtered.map((asset) =>
+    '<button type="button" class="media-picker-card" data-action="media-pick" data-filename="' + escapeHtml(asset.filename) + '" data-path="' + escapeHtml(asset.path) + '" data-url="' + escapeHtml(asset.url) + '">' +
+    (asset.mediaType === "video" ? '<video src="' + escapeHtml(asset.url) + '" muted preload="metadata"></video>' : '<img src="' + escapeHtml(asset.url) + '" alt="" loading="lazy" />') +
+    '<span>' + escapeHtml(asset.filename) + '</span></button>'
+  ).join("");
+  return '<div class="media-picker-backdrop" data-media-picker><section class="media-picker" role="dialog" aria-modal="true" aria-label="Choose media"><header><div><span class="section-kicker">MEDIA LIBRARY</span><h2>Choose existing media</h2></div><button type="button" class="button-secondary" data-action="media-picker-close">Close</button></header><div class="media-picker__actions"><button type="button" data-action="media-picker-add">Add new media</button><span>' + filtered.length + ' available</span></div><div class="media-picker-grid">' + (cards || '<p class="content-pack-empty">No compatible media in the library yet.</p>') + '</div></section></div>';
 }

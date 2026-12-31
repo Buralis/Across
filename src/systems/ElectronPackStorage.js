@@ -30,8 +30,7 @@ export class ElectronPackStorage {
       throw new Error("Electron pack storage is unavailable.");
     }
 
-    if (!mediaApi || !["import", "list", "delete", "reveal"].every((method) => typeof mediaApi[method] === "function")) throw new Error("Electron media storage is unavailable.");
-    this.mediaApi = mediaApi;
+    this.mediaApi = mediaApi ?? null;
     this.api = api;
     this.getVersion = getVersion;
   }
@@ -104,10 +103,10 @@ export class ElectronPackStorage {
   async saveBaseOverride(contentType, definition) { return this.api.saveBaseOverride(contentType, definition); }
   async deleteBaseOverride(contentType, contentId) { return this.api.deleteBaseOverride(contentType, contentId); }
 
-  async importMedia() { return this.mediaApi.import(); }
-  async listMedia() { return this.mediaApi.list(); }
-  async deleteMedia(filename) { return this.mediaApi.delete(filename); }
-  async revealMedia(filename) { return this.mediaApi.reveal(filename); }
+  async importMedia() { if (!this.mediaApi) throw new Error("Media library is unavailable."); return this.mediaApi.import(); }
+  async listMedia() { if (!this.mediaApi) throw new Error("Media library is unavailable."); return this.mediaApi.list(); }
+  async deleteMedia(filename) { if (!this.mediaApi) throw new Error("Media library is unavailable."); return this.mediaApi.delete(filename); }
+  async revealMedia(filename) { if (!this.mediaApi) throw new Error("Media library is unavailable."); return this.mediaApi.reveal(filename); }
 
   async getGameVersion() {
     return this.getVersion();
