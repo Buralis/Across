@@ -495,10 +495,12 @@ function extractZipEntries(archive) {
   }
 
   const entries = [];
+  const seenPaths = new Set();
   let cursor = centralOffset;
   let totalSize = 0;
+  const centralEnd = centralOffset + centralSize;
   for (let i = 0; i < entryCount; i++) {
-    if (cursor + 46 > archive.length || archive.readUInt32LE(cursor) !== 0x02014b50) {
+    if (cursor + 46 > centralEnd || archive.readUInt32LE(cursor) !== 0x02014b50) {
       throw new Error("Invalid ZIP directory.");
     }
     const flags = archive.readUInt16LE(cursor + 8);
@@ -512,8 +514,10 @@ function extractZipEntries(archive) {
     const externalAttributes = archive.readUInt32LE(cursor + 38);
     const localOffset = archive.readUInt32LE(cursor + 42);
     const nameStart = cursor + 46;
+    const recordEnd = nameStart + nameLength + extraLength + commentLength;
+    if (!nameLength || recordEnd > centralEnd) throw new Error("Invalid ZIP directory entry.");
     const name = archive.subarray(nameStart, nameStart + nameLength).toString("utf8");
-    cursor = nameStart + nameLength + extraLength + commentLength;
+    cursor = recordEnd;
 
     if ((flags & 1) || ![0, 8].includes(method) ||
         compressedSize === 0xffffffff || uncompressedSize === 0xffffffff ||
@@ -528,6 +532,11 @@ function extractZipEntries(archive) {
         normalized.includes("\\0")) {
       throw new Error("ZIP contains an unsafe file path.");
     }
+    if (!isDirectory) {
+      const normalizedPath = parts.join("/");
+      if (seenPaths.has(normalizedPath)) throw new Error("ZIP contains duplicate file paths.");
+      seenPaths.add(normalizedPath);
+    }
     totalSize += uncompressedSize;
     if (totalSize > ZIP_MAX_UNCOMPRESSED_SIZE) throw new Error("ZIP exceeds the 100 MB extraction limit.");
 
@@ -535,11 +544,18 @@ function extractZipEntries(archive) {
       if (localOffset + 30 > archive.length || archive.readUInt32LE(localOffset) !== 0x04034b50) {
         throw new Error("Invalid ZIP file entry.");
       }
+      const localFlags = archive.readUInt16LE(localOffset + 6);
+      const localMethod = archive.readUInt16LE(localOffset + 8);
       const localNameLength = archive.readUInt16LE(localOffset + 26);
       const localExtraLength = archive.readUInt16LE(localOffset + 28);
-      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const localNameStart = localOffset + 30;
+      const dataStart = localNameStart + localNameLength + localExtraLength;
       const dataEnd = dataStart + compressedSize;
-      if (dataEnd > archive.length) throw new Error("Truncated ZIP file.");
+      if (dataStart > centralOffset || dataEnd > centralOffset) throw new Error("Truncated or overlapping ZIP file entry.");
+      const localName = archive.subarray(localNameStart, localNameStart + localNameLength).toString("utf8").replace(/\\\\/g, "/");
+      if (localName !== normalized || localMethod !== method || (localFlags & 1)) {
+        throw new Error("ZIP local and central file headers do not match.");
+      }
       const compressed = archive.subarray(dataStart, dataEnd);
       let data;
       if (method === 0) data = Buffer.from(compressed);
@@ -550,6 +566,7 @@ function extractZipEntries(archive) {
       entries.push({ path: parts.join("/"), data });
     }
   }
+  if (cursor !== centralEnd) throw new Error("Invalid ZIP directory size.");
   return entries;
 }
 
