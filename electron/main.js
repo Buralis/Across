@@ -555,13 +555,20 @@ function extractZipEntries(archive) {
 
 async function exportPack(packDirectory) {
   const { directoryPath, manifest } = await getExistingPack(packDirectory);
+  const files = await collectPackFiles(directoryPath);
+  if (files.length > ZIP_MAX_ENTRIES) {
+    throw new Error(`This pack contains more than ${ZIP_MAX_ENTRIES} files and cannot be exported.`);
+  }
+  const totalSize = files.reduce((total, file) => total + file.data.length, 0);
+  if (totalSize > ZIP_MAX_UNCOMPRESSED_SIZE) {
+    throw new Error("This pack exceeds the 100 MB export limit.");
+  }
   const result = await dialog.showSaveDialog(mainWindow, {
     title: "Export content pack",
     defaultPath: `${manifest.id}-${manifest.version}.zip`,
     filters: [{ name: "ZIP archive", extensions: ["zip"] }],
   });
   if (result.canceled || !result.filePath) return { canceled: true };
-  const files = await collectPackFiles(directoryPath);
   const archive = createZipArchive(files.map((file) => ({
     path: `${manifest.id}/${file.path}`,
     data: file.data,
