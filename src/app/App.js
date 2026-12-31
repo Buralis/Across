@@ -445,50 +445,42 @@ export class App {
   }
 
 
-  async openMediaPicker(mediaType, onSelect) {
+  async openMediaPicker(mediaType, onSelect, packId = null) {
     let assets;
-    try { assets = await this.game.listMediaAssets(); }
+    try { assets = await this.game.listMediaAssets(packId); }
     catch (error) { this.notify(error.message || "Unable to load the media library.", "error"); return; }
-    this.root.insertAdjacentHTML("beforeend", renderMediaPicker(assets, mediaType));
+    this.root.insertAdjacentHTML("beforeend", renderMediaPicker(assets, mediaType, packId));
     const modal = this.root.querySelector("[data-media-picker]");
     modal.querySelector('[data-action="media-picker-close"]').addEventListener("click", () => modal.remove());
-    modal.querySelector('[data-action="media-picker-add"]').addEventListener("click", async (event) => {
-      const button = event.currentTarget;
-      button.disabled = true;
-      try {
-        const result = await this.game.importMediaAsset();
-        if (result.canceled) return;
-        modal.remove();
-        await this.openMediaPicker(mediaType, onSelect);
-      } catch (error) { this.notify(error.message || "Unable to add media.", "error"); }
+    modal.querySelector('[data-action="media-picker-add"]')?.addEventListener("click", async (event) => {
+      const button = event.currentTarget; button.disabled = true;
+      try { const result = await this.game.importMediaAsset(packId); if (result.canceled) return; modal.remove(); await this.openMediaPicker(mediaType, onSelect, packId); }
+      catch (error) { this.notify(error.message || "Unable to add media.", "error"); }
       finally { button.disabled = false; }
     });
     modal.querySelectorAll('[data-action="media-pick"]').forEach((item) => item.addEventListener("click", () => {
-      onSelect({ path: item.dataset.path, url: item.dataset.url, filename: item.dataset.filename });
-      modal.remove();
+      onSelect({ path: item.dataset.path, url: item.dataset.url, filename: item.dataset.filename }); modal.remove();
     }));
   }
 
   async renderMediaLibraryScreen() {
-    this.root.innerHTML = renderMediaLibraryScreen(await this.game.listMediaAssets(), this.mediaLibraryMessage);
-    this.root.querySelector('[data-action="media-back"]').addEventListener("click", () => {
-      this.mediaLibraryOpen = false;
-      this.renderContentPacksScreen();
-    });
-    this.root.querySelector('[data-action="media-add"]').addEventListener("click", async (event) => {
-      const button = event.currentTarget;
-      button.disabled = true;
-      try { await this.game.importMediaAsset(); this.mediaLibraryMessage = { success: true, text: "Media added to the library." }; }
+    const packId = this.mediaLibraryPackId || null;
+    const pack = packId ? this.game.getPackContentView(packId) : null;
+    const assets = await this.game.listMediaAssets(packId);
+    this.root.innerHTML = renderMediaLibraryScreen(assets, this.mediaLibraryMessage, packId, pack?.name || packId);
+    this.root.querySelector('[data-action="media-back"]')?.addEventListener("click", () => { this.mediaLibraryOpen = false; this.mediaLibraryPackId = null; this.renderContentPacksScreen(); });
+    this.root.querySelector('[data-action="media-add"]')?.addEventListener("click", async (event) => {
+      const button = event.currentTarget; button.disabled = true;
+      try { await this.game.importMediaAsset(packId); this.mediaLibraryMessage = { success: true, text: "Media added to this pack." }; }
       catch (error) { this.mediaLibraryMessage = { success: false, text: error.message || "Unable to add media." }; }
       await this.renderMediaLibraryScreen();
     });
     this.root.querySelectorAll('[data-action="media-reveal"]').forEach((button) => button.addEventListener("click", async () => {
-      try { await this.game.revealMediaAsset(button.dataset.filename); }
-      catch (error) { this.notify(error.message || "Unable to locate media.", "error"); }
+      try { await this.game.revealMediaAsset(button.dataset.filename, button.dataset.packId || null); } catch (error) { this.notify(error.message || "Unable to locate media.", "error"); }
     }));
     this.root.querySelectorAll('[data-action="media-delete"]').forEach((button) => button.addEventListener("click", async () => {
-      if (!globalThis.confirm('Delete "' + button.dataset.filename + '" from the media library? Content that references this file will no longer be able to display it.')) return;
-      try { await this.game.deleteMediaAsset(button.dataset.filename); this.mediaLibraryMessage = { success: true, text: "Media deleted." }; }
+      if (!globalThis.confirm('Delete "' + button.dataset.filename + '" from this pack? References to it will stop working.')) return;
+      try { await this.game.deleteMediaAsset(button.dataset.filename, button.dataset.packId); this.mediaLibraryMessage = { success: true, text: "Media deleted." }; }
       catch (error) { this.mediaLibraryMessage = { success: false, text: error.message || "Unable to delete media." }; }
       await this.renderMediaLibraryScreen();
     }));
@@ -496,6 +488,7 @@ export class App {
 
   renderContentPacksScreen() {
     if (this.mediaLibraryOpen) { this.renderMediaLibraryScreen(); return; }
+    this.root.querySelector('[data-action="media-pack-library-open"]')?.addEventListener("click", (event) => { this.mediaLibraryOpen = true; this.mediaLibraryPackId = event.currentTarget.dataset.packId; this.mediaLibraryMessage = null; this.renderContentPacksScreen(); });
     if (this.selectedPackId) {
       const pack = withSceneChoiceConditionOptions(this.game.getPackContentView(this.selectedPackId));
       if (pack) {
@@ -2501,6 +2494,8 @@ export class App {
       this.mediaLibraryMessage = null;
       this.renderContentPacksScreen();
     });
+
+    this.root.querySelector('[data-action="media-library-open"]')?.addEventListener("click", () => { this.mediaLibraryOpen = true; this.mediaLibraryPackId = null; this.mediaLibraryMessage = null; this.renderContentPacksScreen(); });
 
     this.root.querySelectorAll('[data-action="pack-open"]').forEach((button) => {
       button.addEventListener("click", () => {
