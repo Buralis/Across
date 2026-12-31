@@ -656,7 +656,7 @@ export class App {
               await this.openMediaPicker(mediaType, (asset) => {
                 update(asset.path);
                 if (preview) preview.src = asset.url;
-              });
+              }, pack.isBaseGame ? "base_game" : pack.id);
             });
             remove?.addEventListener("click", () => update(""));
             const mediaType = picker.closest("[data-scene-block]")?.querySelector('[data-block-field="mediaType"]');
@@ -684,7 +684,7 @@ export class App {
                   portraitPlaceholder.hidden = true;
                   portraitRemove.disabled = false;
                   portraitInput.dispatchEvent(new Event("change", { bubbles: true }));
-                });
+                }, pack.isBaseGame ? "base_game" : pack.id);
               } finally { button.disabled = false; }
             });
             portraitRemove?.addEventListener("click", () => {
