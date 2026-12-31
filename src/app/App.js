@@ -495,11 +495,11 @@ export class App {
       await this.renderMediaLibraryScreen();
     });
     this.root.querySelectorAll('[data-action="media-reveal"]').forEach((button) => button.addEventListener("click", async () => {
-      try { await this.game.revealMediaAsset(button.dataset.filename, button.dataset.packId || null); } catch (error) { this.notify(error.message || "Unable to locate media.", "error"); }
+      try { await this.game.revealMediaAsset(button.dataset.relativePath || button.dataset.filename, button.dataset.packId || null); } catch (error) { this.notify(error.message || "Unable to locate media.", "error"); }
     }));
     this.root.querySelectorAll('[data-action="media-delete"]').forEach((button) => button.addEventListener("click", async () => {
       if (!globalThis.confirm('Delete "' + button.dataset.filename + '" from this pack? References to it will stop working.')) return;
-      try { await this.game.deleteMediaAsset(button.dataset.filename, button.dataset.packId); this.mediaLibraryMessage = { success: true, text: "Media deleted." }; }
+      try { await this.game.deleteMediaAsset(button.dataset.relativePath || button.dataset.filename, button.dataset.packId); this.mediaLibraryMessage = { success: true, text: "Media deleted." }; }
       catch (error) { this.mediaLibraryMessage = { success: false, text: error.message || "Unable to delete media." }; }
       await this.renderMediaLibraryScreen();
     }));

@@ -273,7 +273,7 @@ function validateMediaFolder(type, folderId) {
 }
 
 function validateMediaRelativePath(relativePath) {
-  if (typeof relativePath !== "string" || !relativePath || relativePath.includes("\\\\") || relativePath.startsWith("/") || /^[a-z]:/i.test(relativePath)) throw new Error("Invalid media path.");
+  if (typeof relativePath !== "string" || !relativePath || relativePath.includes("\\") || relativePath.startsWith("/") || /^[a-z]:/i.test(relativePath)) throw new Error("Invalid media path.");
   const parts = relativePath.split("/");
   if (parts.some((part) => !part || part === "." || part === ".." || part !== basename(part) || /[<>:"|?*]/.test(part))) throw new Error("Invalid media path.");
   validateAssetFilename(parts[parts.length - 1]);
