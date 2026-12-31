@@ -383,8 +383,7 @@ async function listMediaReferences(relativePath, packId, definitions = {}) {
     ["locations", "Location"],
     ["npcs", "Character"],
     ["scenes", "Scene"],
-    ["mainActivities", "Main activity"],
-    ["subActivities", "Sub-activity"],
+    ["activities", "Activity"],
     ["quests", "Quest"],
   ];
   const references = [];
