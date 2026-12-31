@@ -671,7 +671,7 @@ export class App {
               const imageMode = mediaType.value === "image";
               if (select) select.disabled = false;
               if (preview) preview.hidden = !imageMode || !getInput()?.value;
-              if (placeholder) placeholder.hidden = !imageMode && Boolean(getInput()?.value);
+              if (placeholder) placeholder.hidden = !imageMode || Boolean(getInput()?.value);
             });
           });
           if (isNpc) {
