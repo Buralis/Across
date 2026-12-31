@@ -260,7 +260,7 @@ export function renderContentPackBrowser(pack, category = "characters", searchTe
 
   return [
     '<main class="content-packs-screen">',
-    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="browser-back">All packs</button><div><span class="section-kicker">CONTENT PACK</span><h1>' + escapeHtml(pack.name) + '</h1><p>' + escapeHtml(pack.description || pack.id) + '</p></div>' + '</header>',
+    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="browser-back">All packs</button><div><span class="section-kicker">CONTENT PACK</span><h1>' + escapeHtml(pack.name) + '</h1><p>' + escapeHtml(pack.description || pack.id) + '</p></div>' + (!pack.isBaseGame ? '<button type="button" class="button-secondary" data-action="media-pack-library-open" data-pack-id="' + escapeHtml(pack.id) + '">Pack media library</button>' : '') + '</header>',
     '<section class="content-pack-browser">',
     '<nav class="content-pack-categories" aria-label="Content categories">' + categories + '</nav>',
     '<div class="content-pack-browser__content"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">' + "PACK CONTENT" + '</span><h2>' + escapeHtml(CATEGORY_LABELS[category]) + '</h2></div><span class="content-pack-count" data-role="content-item-count">' + items.length + '</span></div>',
@@ -734,15 +734,15 @@ export function renderQuestEditor(pack, quest = null) {
 }
 
 
-export function renderMediaLibraryScreen(assets = [], message = null) {
+export function renderMediaLibraryScreen(assets = [], message = null, packId = null, packName = "") {
   const cards = assets.length ? assets.map((asset) =>
     '<article class="media-library-card"><div class="media-library-card__preview">' +
     (asset.mediaType === "video" ? '<video src="' + escapeHtml(asset.url) + '" muted preload="metadata"></video>' : '<img src="' + escapeHtml(asset.url) + '" alt="" loading="lazy" />') +
-    '</div><div class="media-library-card__details"><strong>' + escapeHtml(asset.filename) + '</strong><small>' + (asset.mediaType === "video" ? "Video" : "Image") + ' · ' + (asset.size / 1024 / 1024).toFixed(2) + ' MB</small></div><div class="media-library-card__actions"><button type="button" class="button-secondary" data-action="media-reveal" data-filename="' + escapeHtml(asset.filename) + '">Locate</button><button type="button" class="button-secondary" data-action="media-delete" data-filename="' + escapeHtml(asset.filename) + '">Delete</button></div></article>'
-  ).join("") : '<p class="content-pack-empty">The media library is empty. Add images or videos to use them in your content.</p>';
-  return '<main class="content-packs-screen"><header class="content-packs-screen__header"><button type="button" class="button-link" data-action="media-back">Back to content</button><div><span class="section-kicker">ASSET MANAGEMENT</span><h1>Media library</h1><p>Files stored in the game assets folder. No JSON definitions or metadata are created.</p></div><button type="button" data-action="media-add">Add media</button></header>' +
+    '</div><div class="media-library-card__details"><strong>' + escapeHtml(asset.filename) + '</strong><small>' + (asset.mediaType === "video" ? "Video" : "Image") + ' · ' + (asset.size / 1024 / 1024).toFixed(2) + ' MB · ' + (asset.readOnly ? "Base game" : escapeHtml(asset.packId || "")) + '</small></div><div class="media-library-card__actions"><button type="button" class="button-secondary" data-action="media-reveal" data-filename="' + escapeHtml(asset.filename) + '" data-pack-id="' + escapeHtml(asset.packId || "") + '">Locate</button>' + (!asset.readOnly && packId ? '<button type="button" class="button-secondary" data-action="media-delete" data-filename="' + escapeHtml(asset.filename) + '" data-pack-id="' + escapeHtml(asset.packId || "") + '">Delete</button>' : '') + '</div></article>'
+  ).join("") : '<p class="content-pack-empty">No media files found.</p>';
+  return '<main class="content-packs-screen"><header class="content-packs-screen__header"><button type="button" class="button-link" data-action="media-back">Back to content</button><div><span class="section-kicker">ASSET MANAGEMENT</span><h1>' + (packId ? escapeHtml(packName || packId) + " media library" : "Global media library") + '</h1><p>' + (packId ? "Assets stored in this pack only. Adding files here does not affect other packs." : "Read-only overview of media shipped with the game and media stored in every installed pack. Selecting an existing file never creates a duplicate.") + '</p></div>' + (packId ? '<button type="button" data-action="media-add" data-pack-id="' + escapeHtml(packId) + '">Add media to pack</button>' : '') + '</header>' +
     (message ? '<p class="content-pack-message content-pack-message--' + (message.success ? "success" : "error") + '">' + escapeHtml(message.text) + '</p>' : '') +
-    '<section class="media-library"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">LOCAL ASSETS</span><h2>Library</h2></div><span class="content-pack-count">' + assets.length + '</span></div><div class="media-library-grid">' + cards + '</div></section></main>';
+    '<section class="media-library"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">' + (packId ? "PACK ASSETS" : "ALL ASSETS") + '</span><h2>Library</h2></div><span class="content-pack-count">' + assets.length + '</span></div><div class="media-library-grid">' + cards + '</div></section></main>';
 }
 
 export function renderMediaPicker(assets = [], mediaType = "image") {
