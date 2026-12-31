@@ -22,13 +22,13 @@ protocol.registerSchemesAsPrivileged([{ scheme: "across-asset", privileges: { st
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const projectRoot = join(__dirname, "..");
-
 const userDataPath = app.isPackaged
-  ? join(
-    process.env.PORTABLE_EXECUTABLE_DIR || dirname(process.execPath),
-    "userData"
-  )
+  ? join(process.env.PORTABLE_EXECUTABLE_DIR || dirname(process.execPath), "userData")
   : join(projectRoot, "userData");
+const savesPath = join(userDataPath, "saves");
+const packsPath = join(userDataPath, "packs");
+
+const baseAssetsPath = join(projectRoot, "public", "assets");
 
 mkdirSync(userDataPath, { recursive: true });
 app.setPath("userData", userDataPath);
@@ -70,16 +70,13 @@ async function createWindow() {
   });
 }
 
-const savesPath = join(userDataPath, "saves");
-const packsPath = join(userDataPath, "packs");
-const assetsPath = join(userDataPath, "assets");
+
 
 const userDataDirectories = [
   savesPath,
   join(userDataPath, "content", "custom"),
   join(userDataPath, "content", "overrides"),
   packsPath,
-  assetsPath,
   join(userDataPath, "backups"),
 ];
 
@@ -232,9 +229,44 @@ function validateAssetFilename(filename) {
   return filename;
 }
 
-async function importMediaAsset() {
+async function collectMediaFiles(directory, relative = "", packId = null) {
+  let entries = [];
+  try { entries = await readdir(join(directory, relative), { withFileTypes: true }); }
+  catch (error) { if (error.code === "ENOENT") return []; throw error; }
+  const assets = [];
+  for (const entry of entries) {
+    const child = relative ? join(relative, entry.name) : entry.name;
+    const target = join(directory, child);
+    if (entry.isDirectory() && !entry.isSymbolicLink()) {
+      assets.push(...await collectMediaFiles(directory, child, packId));
+    } else if (entry.isFile() && MEDIA_EXTENSIONS.has(extname(entry.name).toLowerCase())) {
+      const filename = validateAssetFilename(entry.name);
+      const stats = await lstat(target);
+      const relativeUrlPath = child.split("\\").join("/");
+      const assetPath = packId ? "assets/packs/" + packId + "/" + relativeUrlPath : "assets/" + relativeUrlPath;
+      assets.push({
+        filename, path: assetPath, packId,
+        url: packId ? "across-asset://pack/" + packId + "/" + relativeUrlPath.split("/").map(encodeURIComponent).join("/") : "/" + assetPath,
+        mediaType: [".mp4", ".webm"].includes(extname(filename).toLowerCase()) ? "video" : "image",
+        size: stats.size, readOnly: !packId,
+      });
+    }
+  }
+  return assets;
+}
+
+async function getPackMediaDirectory(packId) {
+  if (typeof packId !== "string" || !/^[a-z][a-z0-9_]*$/.test(packId)) throw new Error("A valid pack ID is required to add media.");
+  const { directoryPath } = await getExistingPack(packId);
+  const target = join(directoryPath, "assets");
+  await mkdir(target, { recursive: true });
+  return target;
+}
+
+async function importMediaAsset(packId) {
+  const folder = await getPackMediaDirectory(packId);
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: "Add media to library",
+    title: "Add media to content pack",
     properties: ["openFile"],
     filters: [{ name: "Media files", extensions: ["png", "jpg", "jpeg", "webp", "mp4", "webm"] }],
   });
@@ -247,43 +279,50 @@ async function importMediaAsset() {
   if (!data.length || data.length > maximumSize) throw new Error("The selected media exceeds the allowed file size.");
   const originalName = basename(sourcePath);
   const stem = originalName.slice(0, -extension.length);
-  let filename = originalName;
-  let suffix = 1;
+  let filename = originalName, suffix = 1;
   while (true) {
-    try { await lstat(join(assetsPath, filename)); filename = stem + " (" + suffix++ + ")" + extension; }
+    try { await lstat(join(folder, filename)); filename = stem + " (" + suffix++ + ")" + extension; }
     catch (error) { if (error.code !== "ENOENT") throw error; break; }
   }
-  await writeFile(join(assetsPath, filename), data, { flag: "wx" });
-  return { canceled: false, filename, path: "assets/library/" + filename, url: "across-asset://library/" + encodeURIComponent(filename) };
+  await writeFile(join(folder, filename), data, { flag: "wx" });
+  return { canceled: false, filename, path: "assets/packs/" + packId + "/" + filename, url: "across-asset://pack/" + packId + "/" + encodeURIComponent(filename) };
 }
 
-async function listMediaAssets() {
-  await mkdir(assetsPath, { recursive: true });
-  const entries = await readdir(assetsPath, { withFileTypes: true });
-  const assets = [];
-  for (const entry of entries) {
-    if (!entry.isFile() || !MEDIA_EXTENSIONS.has(extname(entry.name).toLowerCase())) continue;
-    const filename = validateAssetFilename(entry.name);
-    const stats = await lstat(join(assetsPath, filename));
-    assets.push({
-      filename, path: "assets/library/" + filename,
-      url: "across-asset://library/" + encodeURIComponent(filename),
-      mediaType: [".mp4", ".webm"].includes(extname(filename).toLowerCase()) ? "video" : "image",
-      size: stats.size,
-    });
+async function listMediaAssets(packId = null) {
+  const baseAssets = await collectMediaFiles(baseAssetsPath);
+  if (packId) {
+    const { directoryPath } = await getExistingPack(packId);
+    return [...baseAssets, ...await collectMediaFiles(join(directoryPath, "assets"), "", packId)].sort((a,b) => a.path.localeCompare(b.path));
   }
-  return assets.sort((a, b) => a.filename.localeCompare(b.filename));
+  let directories = [];
+  try { directories = await readdir(packsPath, { withFileTypes: true }); } catch (error) { if (error.code !== "ENOENT") throw error; }
+  const assets = [...baseAssets];
+  for (const entry of directories) {
+    if (!entry.isDirectory() || !/^[a-z][a-z0-9_]*$/.test(entry.name)) continue;
+    try {
+      const { directoryPath } = await getExistingPack(entry.name);
+      assets.push(...await collectMediaFiles(join(directoryPath, "assets"), "", entry.name));
+    } catch { /* Skip invalid or incomplete packs in the global library. */ }
+  }
+  return assets.sort((a,b) => a.path.localeCompare(b.path));
 }
 
-async function deleteMediaAsset(filename) {
+async function deleteMediaAsset(filename, packId) {
   filename = validateAssetFilename(filename);
-  await unlink(join(assetsPath, filename));
+  await unlink(join(await getPackMediaDirectory(packId), filename));
   return true;
 }
 
-async function revealMediaAsset(filename) {
+async function revealMediaAsset(filename, packId = null) {
   filename = validateAssetFilename(filename);
-  const target = join(assetsPath, filename);
+  let target;
+  if (packId) target = join(await getPackMediaDirectory(packId), filename);
+  else {
+    const assets = await listMediaAssets();
+    const baseAsset = assets.find((asset) => asset.filename === filename && asset.readOnly);
+    if (!baseAsset) throw new Error("The media is not part of the base game.");
+    target = join(baseAssetsPath, baseAsset.path.slice("assets/".length));
+  }
   await lstat(target);
   shell.showItemInFolder(target);
   return true;
@@ -764,10 +803,10 @@ ipcMain.handle("packs:save-content", async (_event, packDirectory, contentType, 
   savePackContent(packDirectory, contentType, definition)
 );
 ipcMain.handle("packs:select-content-image", async () => selectContentImage());
-ipcMain.handle("media:import", async () => importMediaAsset());
-ipcMain.handle("media:list", async () => listMediaAssets());
-ipcMain.handle("media:delete", async (_event, filename) => deleteMediaAsset(filename));
-ipcMain.handle("media:reveal", async (_event, filename) => revealMediaAsset(filename));
+ipcMain.handle("media:import", async (_event, packId) => importMediaAsset(packId));
+ipcMain.handle("media:list", async (_event, packId) => listMediaAssets(packId));
+ipcMain.handle("media:delete", async (_event, filename, packId) => deleteMediaAsset(filename, packId));
+ipcMain.handle("media:reveal", async (_event, filename, packId) => revealMediaAsset(filename, packId));
 
 ipcMain.handle("packs:select-npc-portrait", async () => selectContentImage());
 ipcMain.handle("packs:delete-content", async (_event, packDirectory, contentType, contentId) =>
@@ -940,13 +979,18 @@ app.whenReady().then(async () => {
   protocol.handle("across-asset", async (request) => {
     try {
       const url = new URL(request.url);
-      if (url.hostname !== "library") return new Response("Not found", { status: 404 });
-      const filename = validateAssetFilename(decodeURIComponent(url.pathname.slice(1)));
-      const data = await readFile(join(assetsPath, filename));
-      return new Response(data, { headers: { "content-type": MEDIA_MIME_TYPES[extname(filename).toLowerCase()], "cache-control": "no-store" } });
-    } catch {
-      return new Response("Not found", { status: 404 });
-    }
+      if (url.hostname !== "pack") return new Response("Not found", { status: 404 });
+      const [packId, ...parts] = url.pathname.slice(1).split("/");
+      if (!/^[a-z][a-z0-9_]*$/.test(packId || "") || !parts.length) return new Response("Not found", { status: 404 });
+      const { directoryPath } = await getExistingPack(packId);
+      const decoded = parts.map((part) => decodeURIComponent(part));
+      if (decoded.some((part) => !part || part === "." || part === ".." || part.includes(String.fromCharCode(92)) || /[<>:"|?*]/.test(part))) return new Response("Not found", { status: 404 });
+      const target = join(directoryPath, "assets", ...decoded);
+      const data = await readFile(target);
+      const extension = extname(target).toLowerCase();
+      if (!MEDIA_EXTENSIONS.has(extension)) return new Response("Not found", { status: 404 });
+      return new Response(data, { headers: { "content-type": MEDIA_MIME_TYPES[extension], "cache-control": "no-store" } });
+    } catch { return new Response("Not found", { status: 404 }); }
   });
   await initializeUserDataStorage();
   await createWindow();
