@@ -245,7 +245,7 @@ async function collectMediaFiles(directory, relative = "", packId = null) {
       const relativeUrlPath = child.split("\\").join("/");
       const assetPath = packId ? "assets/packs/" + packId + "/" + relativeUrlPath : "assets/" + relativeUrlPath;
       assets.push({
-        filename, path: assetPath, packId,
+        filename, relativePath: relativeUrlPath, path: assetPath, packId,
         url: packId ? "across-asset://pack/" + packId + "/" + relativeUrlPath.split("/").map(encodeURIComponent).join("/") : "/" + assetPath,
         mediaType: [".mp4", ".webm"].includes(extname(filename).toLowerCase()) ? "video" : "image",
         size: stats.size, readOnly: !packId,
@@ -263,8 +263,28 @@ async function getPackMediaDirectory(packId) {
   return target;
 }
 
-async function importMediaAsset(packId) {
-  const folder = await getPackMediaDirectory(packId);
+function validateMediaFolder(type, folderId) {
+  if (!["scenes", "characters", "portraits"].includes(type)) throw new Error("Choose a valid media type.");
+  if (folderId !== undefined && folderId !== null && folderId !== "") {
+    if (!["scenes", "characters"].includes(type)) throw new Error("Only scene and character media can use an ID subfolder.");
+    if (typeof folderId !== "string" || !/^[a-z][a-z0-9_-]*$/.test(folderId)) throw new Error("The subfolder ID must use lowercase letters, numbers, underscores or hyphens.");
+  }
+  return folderId ? [type, folderId] : [type];
+}
+
+function validateMediaRelativePath(relativePath) {
+  if (typeof relativePath !== "string" || !relativePath || relativePath.includes("\\\\") || relativePath.startsWith("/") || /^[a-z]:/i.test(relativePath)) throw new Error("Invalid media path.");
+  const parts = relativePath.split("/");
+  if (parts.some((part) => !part || part === "." || part === ".." || part !== basename(part) || /[<>:"|?*]/.test(part))) throw new Error("Invalid media path.");
+  validateAssetFilename(parts[parts.length - 1]);
+  return parts;
+}
+
+async function importMediaAsset(packId, mediaType, folderId = "") {
+  const root = await getPackMediaDirectory(packId);
+  const folderParts = validateMediaFolder(mediaType, folderId);
+  const folder = join(root, ...folderParts);
+  await mkdir(folder, { recursive: true });
   const result = await dialog.showOpenDialog(mainWindow, {
     title: "Add media to content pack",
     properties: ["openFile"],
@@ -285,7 +305,8 @@ async function importMediaAsset(packId) {
     catch (error) { if (error.code !== "ENOENT") throw error; break; }
   }
   await writeFile(join(folder, filename), data, { flag: "wx" });
-  return { canceled: false, filename, path: "assets/packs/" + packId + "/" + filename, url: "across-asset://pack/" + packId + "/" + encodeURIComponent(filename) };
+  const relativePath = [...folderParts, filename].join("/");
+  return { canceled: false, filename, relativePath, path: "assets/packs/" + packId + "/" + relativePath, url: "across-asset://pack/" + packId + "/" + relativePath.split("/").map(encodeURIComponent).join("/") };
 }
 
 async function listMediaAssets(packId = null, includeBase = false) {
@@ -308,22 +329,17 @@ async function listMediaAssets(packId = null, includeBase = false) {
   return assets.sort((a,b) => a.path.localeCompare(b.path));
 }
 
-async function deleteMediaAsset(filename, packId) {
-  filename = validateAssetFilename(filename);
-  await unlink(join(await getPackMediaDirectory(packId), filename));
+async function deleteMediaAsset(relativePath, packId) {
+  const parts = validateMediaRelativePath(relativePath);
+  await unlink(join(await getPackMediaDirectory(packId), ...parts));
   return true;
 }
 
-async function revealMediaAsset(filename, packId = null) {
-  filename = validateAssetFilename(filename);
+async function revealMediaAsset(relativePath, packId = null) {
+  const parts = validateMediaRelativePath(relativePath);
   let target;
-  if (packId) target = join(await getPackMediaDirectory(packId), filename);
-  else {
-    const assets = await listMediaAssets();
-    const baseAsset = assets.find((asset) => asset.filename === filename && asset.readOnly);
-    if (!baseAsset) throw new Error("The media is not part of the base game.");
-    target = join(baseAssetsPath, baseAsset.path.slice("assets/".length));
-  }
+  if (packId) target = join(await getPackMediaDirectory(packId), ...parts);
+  else target = join(baseAssetsPath, ...parts);
   await lstat(target);
   shell.showItemInFolder(target);
   return true;
@@ -804,7 +820,7 @@ ipcMain.handle("packs:save-content", async (_event, packDirectory, contentType, 
   savePackContent(packDirectory, contentType, definition)
 );
 ipcMain.handle("packs:select-content-image", async () => selectContentImage());
-ipcMain.handle("media:import", async (_event, packId) => importMediaAsset(packId));
+ipcMain.handle("media:import", async (_event, packId, mediaType, folderId) => importMediaAsset(packId, mediaType, folderId));
 ipcMain.handle("media:list", async (_event, packId, includeBase) => listMediaAssets(packId, includeBase));
 ipcMain.handle("media:delete", async (_event, filename, packId) => deleteMediaAsset(filename, packId));
 ipcMain.handle("media:reveal", async (_event, filename, packId) => revealMediaAsset(filename, packId));
