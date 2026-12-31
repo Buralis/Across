@@ -6,7 +6,7 @@ import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences, analyzeSceneVisitReferences } from "../systems/SceneFlowAnalyzer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields, renderAutoTriggerEntry, renderAutoTriggerStep, renderAutoTriggerMatchEntry, renderAutoTriggerCondition } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderMediaLibraryScreen, renderMediaPicker, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields, renderAutoTriggerEntry, renderAutoTriggerStep, renderAutoTriggerMatchEntry, renderAutoTriggerCondition } from "../ui/screens/ContentPacksScreen.js";
 
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
 
@@ -444,7 +444,58 @@ export class App {
       .addEventListener("click", () => this.navigate("settings"));
   }
 
+
+  async openMediaPicker(mediaType, onSelect) {
+    let assets;
+    try { assets = await this.game.listMediaAssets(); }
+    catch (error) { this.notify(error.message || "Unable to load the media library.", "error"); return; }
+    this.root.insertAdjacentHTML("beforeend", renderMediaPicker(assets, mediaType));
+    const modal = this.root.querySelector("[data-media-picker]");
+    modal.querySelector('[data-action="media-picker-close"]').addEventListener("click", () => modal.remove());
+    modal.querySelector('[data-action="media-picker-add"]').addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const result = await this.game.importMediaAsset();
+        if (result.canceled) return;
+        modal.remove();
+        await this.openMediaPicker(mediaType, onSelect);
+      } catch (error) { this.notify(error.message || "Unable to add media.", "error"); }
+      finally { button.disabled = false; }
+    });
+    modal.querySelectorAll('[data-action="media-pick"]').forEach((item) => item.addEventListener("click", () => {
+      onSelect({ path: item.dataset.path, url: item.dataset.url, filename: item.dataset.filename });
+      modal.remove();
+    }));
+  }
+
+  async renderMediaLibraryScreen() {
+    this.root.innerHTML = renderMediaLibraryScreen(await this.game.listMediaAssets(), this.mediaLibraryMessage);
+    this.root.querySelector('[data-action="media-back"]').addEventListener("click", () => {
+      this.mediaLibraryOpen = false;
+      this.renderContentPacksScreen();
+    });
+    this.root.querySelector('[data-action="media-add"]').addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try { await this.game.importMediaAsset(); this.mediaLibraryMessage = { success: true, text: "Media added to the library." }; }
+      catch (error) { this.mediaLibraryMessage = { success: false, text: error.message || "Unable to add media." }; }
+      await this.renderMediaLibraryScreen();
+    });
+    this.root.querySelectorAll('[data-action="media-reveal"]').forEach((button) => button.addEventListener("click", async () => {
+      try { await this.game.revealMediaAsset(button.dataset.filename); }
+      catch (error) { this.notify(error.message || "Unable to locate media.", "error"); }
+    }));
+    this.root.querySelectorAll('[data-action="media-delete"]').forEach((button) => button.addEventListener("click", async () => {
+      if (!globalThis.confirm('Delete "' + button.dataset.filename + '" from the media library? Content that references this file will no longer be able to display it.')) return;
+      try { await this.game.deleteMediaAsset(button.dataset.filename); this.mediaLibraryMessage = { success: true, text: "Media deleted." }; }
+      catch (error) { this.mediaLibraryMessage = { success: false, text: error.message || "Unable to delete media." }; }
+      await this.renderMediaLibraryScreen();
+    }));
+  }
+
   renderContentPacksScreen() {
+    if (this.mediaLibraryOpen) { this.renderMediaLibraryScreen(); return; }
     if (this.selectedPackId) {
       const pack = withSceneChoiceConditionOptions(this.game.getPackContentView(this.selectedPackId));
       if (pack) {
@@ -608,13 +659,11 @@ export class App {
             };
             select?.addEventListener("click", async () => {
               if (select.disabled) return;
-              select.disabled = true;
-              try {
-                const result = await this.game.selectContentImage();
-                if (!result.canceled) update(result.dataUrl);
-              } catch (error) {
-                this.notify(error.message || "Unable to load the selected image.", "error");
-              } finally { select.disabled = false; }
+              const mediaType = picker.closest("[data-scene-block]")?.querySelector('[data-block-field="mediaType"]')?.value ?? "image";
+              await this.openMediaPicker(mediaType, (asset) => {
+                update(asset.path);
+                if (preview) preview.src = asset.url;
+              });
             });
             remove?.addEventListener("click", () => update(""));
             const mediaType = picker.closest("[data-scene-block]")?.querySelector('[data-block-field="mediaType"]');
@@ -635,19 +684,15 @@ export class App {
               const button = event.currentTarget;
               button.disabled = true;
               try {
-                const result = await this.game.selectNpcPortraitImage();
-                if (result.canceled) return;
-                portraitInput.value = result.dataUrl;
-                portraitPreview.src = result.dataUrl;
-                portraitPreview.hidden = false;
-                portraitPlaceholder.hidden = true;
-                portraitRemove.disabled = false;
-                portraitInput.dispatchEvent(new Event("change", { bubbles: true }));
-              } catch (error) {
-                this.notify(error.message || "Unable to load the selected portrait.", "error");
-              } finally {
-                button.disabled = false;
-              }
+                await this.openMediaPicker("image", (asset) => {
+                  portraitInput.value = asset.path;
+                  portraitPreview.src = asset.url;
+                  portraitPreview.hidden = false;
+                  portraitPlaceholder.hidden = true;
+                  portraitRemove.disabled = false;
+                  portraitInput.dispatchEvent(new Event("change", { bubbles: true }));
+                });
+              } finally { button.disabled = false; }
             });
             portraitRemove?.addEventListener("click", () => {
               portraitInput.value = "";
@@ -2449,6 +2494,12 @@ export class App {
         }
         this.renderContentPacksScreen();
       });
+    });
+
+    this.root.querySelector('[data-action="media-library-open"]')?.addEventListener("click", () => {
+      this.mediaLibraryOpen = true;
+      this.mediaLibraryMessage = null;
+      this.renderContentPacksScreen();
     });
 
     this.root.querySelectorAll('[data-action="pack-open"]').forEach((button) => {
