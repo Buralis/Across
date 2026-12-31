@@ -28,7 +28,7 @@ const userDataPath = app.isPackaged
 const savesPath = join(userDataPath, "saves");
 const packsPath = join(userDataPath, "packs");
 
-const baseAssetsPath = join(projectRoot, "public", "assets");
+const baseAssetsPath = join(projectRoot, app.isPackaged ? "dist" : "public", "assets");
 
 mkdirSync(userDataPath, { recursive: true });
 app.setPath("userData", userDataPath);
@@ -213,10 +213,10 @@ async function savePackManifest(packDirectory, manifest) {
 }
 
 
-const MEDIA_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm"]);
+const MEDIA_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".svg", ".mp4", ".webm"]);
 const MEDIA_MIME_TYPES = {
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-  ".webp": "image/webp", ".mp4": "video/mp4", ".webm": "video/webm",
+  ".webp": "image/webp", ".svg": "image/svg+xml", ".mp4": "video/mp4", ".webm": "video/webm",
 };
 
 function validateAssetFilename(filename) {
@@ -268,7 +268,7 @@ async function importMediaAsset(packId) {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: "Add media to content pack",
     properties: ["openFile"],
-    filters: [{ name: "Media files", extensions: ["png", "jpg", "jpeg", "webp", "mp4", "webm"] }],
+    filters: [{ name: "Media files", extensions: ["png", "jpg", "jpeg", "webp", "svg", "mp4", "webm"] }],
   });
   if (result.canceled || !result.filePaths?.[0]) return { canceled: true };
   const sourcePath = result.filePaths[0];
