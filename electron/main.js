@@ -552,7 +552,7 @@ function extractZipEntries(archive) {
       const dataStart = localNameStart + localNameLength + localExtraLength;
       const dataEnd = dataStart + compressedSize;
       if (dataStart > centralOffset || dataEnd > centralOffset) throw new Error("Truncated or overlapping ZIP file entry.");
-      const localName = archive.subarray(localNameStart, localNameStart + localNameLength).toString("utf8").replace(/\\\\/g, "/");
+      const localName = archive.subarray(localNameStart, localNameStart + localNameLength).toString("utf8").replace(/\\/g, "/");
       if (localName !== normalized || localMethod !== method || (localFlags & 1)) {
         throw new Error("ZIP local and central file headers do not match.");
       }
