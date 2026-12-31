@@ -243,11 +243,11 @@ export function renderLocationEditor(pack, location = null) {
 
 function categoryToContentType(category) { return ({ characters: "npc", locations: "location", scenes: "scene", quests: "quest" })[category] ?? ""; }
 
-export function renderContentPackBrowser(pack, category = "characters", searchTerm = "") {
+export function renderContentPackBrowser(pack, category = "characters", searchTerm = "", mediaAssets = [], mediaMessage = null) {
   const categories = Object.entries(CATEGORY_LABELS).map(([id, label]) => {
     const count = pack.categories[id]?.length ?? 0;
     return '<button type="button" class="content-pack-category' + (category === id ? " is-active" : "") + '" data-action="pack-category" data-category="' + id + '">' + label + '<span>' + count + '</span></button>';
-  }).join("");
+  }).join("") + (!pack.isBaseGame ? '<button type="button" class="content-pack-category' + (category === "media" ? " is-active" : "") + '" data-action="pack-category" data-category="media">Media library<span>›</span></button>' : "");
   const items = pack.categories[category] ?? [];
   const normalizedSearch = String(searchTerm).trim().toLowerCase();
   const itemMarkup = items.length
@@ -260,16 +260,16 @@ export function renderContentPackBrowser(pack, category = "characters", searchTe
 
   return [
     '<main class="content-packs-screen">',
-    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="browser-back">All packs</button><div><span class="section-kicker">CONTENT PACK</span><h1>' + escapeHtml(pack.name) + '</h1><p>' + escapeHtml(pack.description || pack.id) + '</p></div>' + (!pack.isBaseGame ? '<button type="button" class="button-secondary" data-action="media-pack-library-open" data-pack-id="' + escapeHtml(pack.id) + '">Pack media library</button>' : '') + '</header>',
+    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="browser-back">All packs</button><div><span class="section-kicker">CONTENT PACK</span><h1>' + escapeHtml(pack.name) + '</h1><p>' + escapeHtml(pack.description || pack.id) + '</p></div></header>',
     '<section class="content-pack-browser">',
     '<nav class="content-pack-categories" aria-label="Content categories">' + categories + '</nav>',
-    '<div class="content-pack-browser__content"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">' + "PACK CONTENT" + '</span><h2>' + escapeHtml(CATEGORY_LABELS[category]) + '</h2></div><span class="content-pack-count" data-role="content-item-count">' + items.length + '</span></div>',
+    '<div class="content-pack-browser__content"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">' + "PACK CONTENT" + '</span><h2>' + escapeHtml(category === "media" ? "Media library" : CATEGORY_LABELS[category]) + '</h2></div><span class="content-pack-count" data-role="content-item-count">' + (category === "media" ? mediaAssets.length : items.length) + '</span></div>',
     pack.isBaseGame ? '<p class="content-pack-browser__hint">Edits are saved separately in your user data. Modified entries are marked and can be restored to their original version.</p>' : '',
-    '<label class="content-pack-search"><span>Search this category</span><input type="search" data-role="content-item-search" value="' + escapeHtml(searchTerm) + '" placeholder="Name, ID or filename…" autocomplete="off" /></label>',
-    '<p class="content-pack-empty" data-role="content-search-empty" hidden>No matching content. Try another name or ID.</p>',
-    !pack.isBaseGame && category === "characters" ? '<button type="button" data-action="pack-new-item">+ Add character</button>' : !pack.isBaseGame && category === "locations" ? '<button type="button" data-action="pack-new-item">+ Add location</button>' : !pack.isBaseGame && category === "scenes" ? '<button type="button" data-action="pack-new-item">+ Add scene</button>' : !pack.isBaseGame && category === "activities" ? '<button type="button" data-action="pack-new-item">+ Add activity</button>' : !pack.isBaseGame && category === "quests" ? '<button type="button" data-action="pack-new-item">+ Add quest</button>' : "",
-    itemMarkup,
-    ["characters", "locations", "scenes", "activities", "quests"].includes(category) ? '<p class="content-pack-browser__hint">Select an item to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>',
+    category !== "media" ? '<label class="content-pack-search"><span>Search this category</span><input type="search" data-role="content-item-search" value="' + escapeHtml(searchTerm) + '" placeholder="Name, ID or filename…" autocomplete="off" /></label>' : '',
+    category !== "media" ? '<p class="content-pack-empty" data-role="content-search-empty" hidden>No matching content. Try another name or ID.</p>' : '',
+    category === "media" ? (mediaMessage ? '<p class="content-pack-message content-pack-message--' + (mediaMessage.success ? "success" : "error") + '">' + escapeHtml(mediaMessage.text) + '</p>' : '') + '<button type="button" data-action="media-add" data-pack-id="' + escapeHtml(pack.id) + '">Add media</button><div class="media-library-grid">' + (mediaAssets.length ? mediaAssets.map((asset) => '<article class="media-library-card"><div class="media-library-card__preview">' + (asset.mediaType === "video" ? '<video src="' + escapeHtml(asset.url) + '" muted preload="metadata"></video>' : '<img src="' + escapeHtml(asset.url) + '" alt="" loading="lazy" />') + '</div><div class="media-library-card__details"><strong>' + escapeHtml(asset.filename) + '</strong><small>' + escapeHtml(asset.relativePath || asset.filename) + '</small></div><div class="media-library-card__actions"><button type="button" class="button-secondary" data-action="media-reveal" data-relative-path="' + escapeHtml(asset.relativePath || asset.filename) + '" data-pack-id="' + escapeHtml(pack.id) + '">Locate</button><button type="button" class="button-secondary" data-action="media-delete" data-relative-path="' + escapeHtml(asset.relativePath || asset.filename) + '" data-pack-id="' + escapeHtml(pack.id) + '">Delete</button></div></article>').join("") : '<p class="content-pack-empty">No media files in this pack yet.</p>') + '</div>' : !pack.isBaseGame && category === "characters" ? '<button type="button" data-action="pack-new-item">+ Add character</button>' : !pack.isBaseGame && category === "locations" ? '<button type="button" data-action="pack-new-item">+ Add location</button>' : !pack.isBaseGame && category === "scenes" ? '<button type="button" data-action="pack-new-item">+ Add scene</button>' : !pack.isBaseGame && category === "activities" ? '<button type="button" data-action="pack-new-item">+ Add activity</button>' : !pack.isBaseGame && category === "quests" ? '<button type="button" data-action="pack-new-item">+ Add quest</button>' : "",
+    category === "media" ? "" : itemMarkup,
+    category === "media" ? "" : (["characters", "locations", "scenes", "activities", "quests"].includes(category) ? '<p class="content-pack-browser__hint">Select an item to edit its data.</p>' : '<p class="content-pack-browser__hint">Content editing for this category will be added next.</p>'),
     '</div></section></main>',
   ].join("");
 }
@@ -743,6 +743,11 @@ export function renderMediaLibraryScreen(assets = [], message = null, packId = n
   return '<main class="content-packs-screen"><header class="content-packs-screen__header"><button type="button" class="button-link" data-action="media-back">Back to content</button><div><span class="section-kicker">ASSET MANAGEMENT</span><h1>' + (packId ? escapeHtml(packName || packId) + " media library" : "Global media library") + '</h1><p>' + (packId ? "Assets stored in this pack only. Adding files here does not affect other packs." : "Read-only overview of media shipped with the game and media stored in every installed pack. Selecting an existing file never creates a duplicate.") + '</p></div>' + (packId ? '<button type="button" data-action="media-add" data-pack-id="' + escapeHtml(packId) + '">Add media to pack</button>' : '') + '</header>' +
     (message ? '<p class="content-pack-message content-pack-message--' + (message.success ? "success" : "error") + '">' + escapeHtml(message.text) + '</p>' : '') +
     '<section class="media-library"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">' + (packId ? "PACK ASSETS" : "ALL ASSETS") + '</span><h2>Library</h2></div><span class="content-pack-count">' + assets.length + '</span></div><div class="media-library-grid">' + cards + '</div></section></main>';
+}
+
+
+export function renderMediaImportDialog() {
+  return '<div class="media-picker-backdrop" data-media-import-dialog><form class="media-picker media-import-form" data-role="media-import-form" role="dialog" aria-modal="true" aria-label="Add media"><header><div><span class="section-kicker">PACK MEDIA</span><h2>Add media</h2></div><button type="button" class="button-secondary" data-action="media-import-close">Close</button></header><label><span>Media type</span><select name="mediaType" required><option value="scenes">Scenes</option><option value="characters">Characters</option><option value="portraits">Portraits (hero)</option></select></label><label><span>Subfolder ID (optional)</span><input name="folderId" type="text" placeholder="e.g. scene_intro or maya_chen" pattern="[a-z][a-z0-9_-]*" /></label><p class="content-pack-browser__hint">The file will be stored in the matching folder inside this pack. Use a scene or character ID to create a dedicated subfolder.</p><div class="media-picker__actions"><button type="submit">Choose file and add</button></div></form></div>';
 }
 
 export function renderMediaPicker(assets = [], mediaType = "image", packId = null) {
