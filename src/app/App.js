@@ -532,6 +532,33 @@ export class App {
     this.root.innerHTML = renderMediaLibraryScreen(assets, this.mediaLibraryMessage, packId, pack?.name || packId);
     this.root.querySelector('[data-action="media-back"]')?.addEventListener("click", () => { this.mediaLibraryOpen = false; this.mediaLibraryPackId = null; this.renderContentPacksScreen(); });
     const mediaCards = [...this.root.querySelectorAll("[data-media-card]")];
+    const formatDuration = (seconds) => {
+      if (!Number.isFinite(seconds) || seconds < 0) return "Unknown duration";
+      const total = Math.floor(seconds);
+      const hours = Math.floor(total / 3600);
+      const minutes = Math.floor((total % 3600) / 60);
+      const remainingSeconds = total % 60;
+      return hours
+        ? hours + ":" + String(minutes).padStart(2, "0") + ":" + String(remainingSeconds).padStart(2, "0")
+        : minutes + ":" + String(remainingSeconds).padStart(2, "0");
+    };
+    this.root.querySelectorAll(".media-library-card__preview img, .media-library-card__preview video").forEach((media) => {
+      const metadata = media.closest("[data-media-card]")?.querySelector("[data-media-metadata]");
+      if (!metadata) return;
+      const update = () => {
+        if (media instanceof HTMLVideoElement) {
+          const dimensions = media.videoWidth && media.videoHeight ? media.videoWidth + " × " + media.videoHeight : "Unknown dimensions";
+          metadata.textContent = dimensions + " · " + formatDuration(media.duration);
+        } else {
+          metadata.textContent = media.naturalWidth && media.naturalHeight
+            ? media.naturalWidth + " × " + media.naturalHeight + " px"
+            : "Dimensions unavailable";
+        }
+      };
+      media.addEventListener(media instanceof HTMLVideoElement ? "loadedmetadata" : "load", update, { once: true });
+      media.addEventListener("error", () => { metadata.textContent = "Preview unavailable"; }, { once: true });
+      if (media instanceof HTMLVideoElement ? media.readyState >= 1 : media.complete) update();
+    });
     const searchInput = this.root.querySelector("[data-media-search]");
     const typeFilter = this.root.querySelector("[data-media-type-filter]");
     const packFilter = this.root.querySelector("[data-media-pack-filter]");

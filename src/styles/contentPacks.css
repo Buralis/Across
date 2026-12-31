@@ -182,7 +182,8 @@
 .media-library-card__preview img, .media-library-card__preview video { width: 100%; height: 100%; object-fit: contain; }
 .media-library-card__details { display: grid; gap: .2rem; min-width: 0; }
 .media-library-card__details strong { overflow-wrap: anywhere; color: #243b3a; font-size: .78rem; }
-.media-library-card__details small { color: #89938f; font-size: .68rem; }
+.media-library-card__details small { color: #89938f; font-size: .68rem; overflow-wrap: anywhere; }
+.media-library-card__details .media-library-card__metadata { color: #60766b; font-variant-numeric: tabular-nums; }
 .media-library-card__actions { display: flex; gap: .5rem; }
 .media-library-card__actions button { flex: 1; }
 .media-picker-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 1rem; background: #101b1bcc; }
