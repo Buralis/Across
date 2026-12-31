@@ -2359,6 +2359,7 @@ export class App {
         }
         this.root.innerHTML = renderContentPackBrowser(pack, category, this.contentPackSearchTerm ?? "");
         this.root.querySelector('[data-action="media-pack-library-open"]')?.addEventListener("click", (event) => { this.mediaLibraryOpen = true; this.mediaLibraryPackId = event.currentTarget.dataset.packId; this.mediaLibraryMessage = null; this.renderContentPacksScreen(); });
+        this.root.querySelector('[data-action="media-pack-library-open"]')?.addEventListener("click", (event) => { this.mediaLibraryOpen = true; this.mediaLibraryPackId = event.currentTarget.dataset.packId; this.mediaLibraryMessage = null; this.renderContentPacksScreen(); });
         const searchInput = this.root.querySelector('[data-role="content-item-search"]');
         searchInput?.addEventListener("input", () => {
           this.contentPackSearchTerm = searchInput.value;
