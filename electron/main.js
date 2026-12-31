@@ -225,7 +225,8 @@ const MEDIA_MIME_TYPES = {
 
 function validateAssetFilename(filename) {
   if (typeof filename !== "string" || filename !== basename(filename) ||
-      !/[<>:"/\\\\|?*\\u0000-\\u001f]/.test(filename) ||
+      /[<>:"/|?*]/.test(filename) || filename.includes("\\\\") ||
+      [...filename].some((character) => character.charCodeAt(0) < 32) ||
       !MEDIA_EXTENSIONS.has(extname(filename).toLowerCase())) {
     throw new Error("Invalid media filename.");
   }
