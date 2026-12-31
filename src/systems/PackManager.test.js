@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateAutoSceneTriggers } from "./PackManager.js";
+import { PackManager, validateAutoSceneTriggers } from "./PackManager.js";
 
 const validTrigger = {
   id: "after_intro",
@@ -126,4 +126,51 @@ test("rejects empty or unsupported automatic trigger availability dimensions", (
     assert.equal(result.triggers.length, 0);
     assert.match(result.errors[0], /availability dimensions/);
   }
+});
+
+
+test("rejects malformed pack IDs and semantic versions during discovery", async () => {
+  const manager = new PackManager({
+    storage: {
+      list: async () => [
+        {
+          directory: "invalid_id",
+          manifest: {
+            id: "../invalid",
+            name: "Invalid ID",
+            author: "Test",
+            version: "1.0.0",
+          },
+        },
+        {
+          directory: "invalid_version",
+          manifest: {
+            id: "invalid_version",
+            name: "Invalid version",
+            author: "Test",
+            version: "1.x.0",
+          },
+        },
+        {
+          directory: "unsafe_version",
+          manifest: {
+            id: "unsafe_version",
+            name: "Unsafe version",
+            author: "Test",
+            version: "999999999999999999999.0.0",
+          },
+        },
+      ],
+      getGameVersion: async () => "1.0.0",
+    },
+  });
+
+  const packs = await manager.discoverPacks();
+  assert.equal(packs.length, 3);
+  assert.equal(packs[0].valid, false);
+  assert.ok(packs[0].errors.includes("Invalid field: id"));
+  assert.equal(packs[1].valid, false);
+  assert.ok(packs[1].errors.includes("Invalid field: version"));
+  assert.equal(packs[2].valid, false);
+  assert.ok(packs[2].errors.includes("Invalid field: version"));
 });

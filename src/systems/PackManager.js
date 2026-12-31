@@ -132,7 +132,8 @@ function parseVersion(version) {
     return null;
   }
 
-  return version.split(".").map(Number);
+  const parts = version.split(".").map(Number);
+  return parts.every(Number.isSafeInteger) ? parts : null;
 }
 
 function isVersionCompatible(gameVersion, minimumGameVersion) {
@@ -246,6 +247,13 @@ export class PackManager {
           if (typeof value !== "string" || !value.trim()) {
             errors.push(`Missing or invalid field: ${field}`);
           }
+        }
+
+        if (typeof id === "string" && !/^[a-z][a-z0-9_]*$/.test(id)) {
+          errors.push("Invalid field: id");
+        }
+        if (typeof version === "string" && !parseVersion(version)) {
+          errors.push("Invalid field: version");
         }
 
         if (minimumGameVersion !== undefined) {
