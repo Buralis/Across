@@ -330,6 +330,7 @@ async function listMediaAssets(packId = null, includeBase = false) {
 }
 
 async function listMediaFolders(packId) {
+  if (!packId || packId === "base_game") return [];
   const { directoryPath } = await getExistingPack(packId);
   const assetsDirectory = join(directoryPath, "assets");
   const mediaTypes = ["scenes", "characters", "locations", "activities"];
