@@ -748,16 +748,25 @@ export function renderMediaLibraryScreen(assets = [], message = null, packId = n
 
 export function renderMediaImportDialog(pack = null, assets = []) {
   const categoryTypes = { scenes: "scenes", characters: "characters", locations: "locations", activities: "activities" };
-  const existing = Object.entries(categoryTypes).flatMap(([type, category]) =>
-    (pack?.categories?.[category] ?? []).map((item) => ({ type, id: item.id, label: (item.title || item.name || item.label || item.id) + " (" + item.id + ")" }))
+  const contentFolders = Object.entries(categoryTypes).flatMap(([type, category]) =>
+    (pack?.categories?.[category] ?? []).map((item) => ({ type, id: item.id, label: item.title || item.name || item.label || item.id, kind: "content" }))
   );
-  const options = existing.map((item) => '<option data-existing-folder-option data-content-type="' + item.type + '" value="' + escapeHtml(item.id) + '">' + escapeHtml(item.label) + '</option>').join("");
-  const lists = Object.entries(categoryTypes).map(([type]) => {
-    const entries = existing.filter((item) => item.type === type);
-    return '<div class="media-import-form__existing-group"><strong>' + type[0].toUpperCase() + type.slice(1) + '</strong>' +
-      (entries.length ? entries.map((item) => '<button type="button" class="media-import-form__folder" data-select-content-id="' + escapeHtml(item.id) + '" data-content-type="' + type + '">' + escapeHtml(item.id) + '</button>').join("") : '<span class="content-pack-browser__hint">No existing IDs.</span>') + '</div>';
-  }).join("");
-  return '<div class="media-picker-backdrop" data-media-import-dialog><form class="media-picker media-import-form" data-role="media-import-form" role="dialog" aria-modal="true" aria-label="Add media"><header><div><span class="section-kicker">PACK MEDIA</span><h2>Add media</h2></div><button type="button" class="button-secondary" data-action="media-import-close">Close</button></header><label><span>Media type</span><select name="mediaType" required><option value="scenes">Scenes</option><option value="characters">Characters</option><option value="locations">Locations</option><option value="activities">Activities</option><option value="portraits">Portraits (hero)</option></select></label><div data-folder-controls><label><span>Use an existing content ID</span><select name="existingFolderId"><option value="">Do not use an existing ID</option>' + options + '</select></label><label><span>Or enter an ID manually</span><input name="folderId" type="text" placeholder="e.g. kitchen_coffee" pattern="[a-z][a-z0-9_-]*" /></label><div class="media-import-form__existing" data-existing-folders><strong>Existing content IDs — click one to select it</strong>' + lists + '</div></div><p class="content-pack-browser__hint">Choose an existing scene, character, location or activity ID, or enter one manually. Leave both fields empty to use the type folder directly.</p><div class="media-picker__actions"><button type="submit">Choose file and add</button></div></form></div>';
+  const knownIds = new Set(contentFolders.map((item) => item.type + "/" + item.id));
+  const customFolders = [];
+  for (const asset of assets) {
+    const parts = String(asset.relativePath || "").replace(/\\/g, "/").split("/");
+    if (parts.length < 3 || !categoryTypes[parts[0]]) continue;
+    const type = parts[0], id = parts[1];
+    if (!/^[a-z][a-z0-9_-]*$/.test(id) || knownIds.has(type + "/" + id)) continue;
+    if (!customFolders.some((item) => item.type === type && item.id === id)) {
+      customFolders.push({ type, id, label: id, kind: "custom" });
+    }
+  }
+  const options = [...contentFolders, ...customFolders].map((item) =>
+    '<option data-existing-folder-option data-content-type="' + item.type + '" value="' + escapeHtml(item.id) + '">' +
+    escapeHtml(item.kind === "custom" ? item.id + " (custom folder)" : item.label + " (" + item.id + ")") + '</option>'
+  ).join("");
+  return '<div class="media-picker-backdrop" data-media-import-dialog><form class="media-picker media-import-form" data-role="media-import-form" role="dialog" aria-modal="true" aria-label="Add media"><header><div><span class="section-kicker">PACK MEDIA</span><h2>Add media</h2></div><button type="button" class="button-secondary" data-action="media-import-close">Close</button></header><label><span>Media type</span><select name="mediaType" required><option value="scenes">Scenes</option><option value="characters">Characters</option><option value="locations">Locations</option><option value="activities">Activities</option><option value="portraits">Portraits (hero)</option></select></label><div data-folder-controls><label><span>Use an existing content ID or folder</span><select name="existingFolderId"><option value="">Do not use an existing ID or folder</option>' + options + '</select></label><label><span>Or enter an ID manually</span><input name="folderId" type="text" placeholder="e.g. kitchen_coffee" pattern="[a-z][a-z0-9_-]*" /></label></div><p class="content-pack-browser__hint">Choose an existing content ID or a custom folder, or enter a new folder ID manually. Leave both fields empty to use the type folder directly.</p><div class="media-picker__actions"><button type="submit">Choose file and add</button></div></form></div>';
 }
 export function renderMediaPicker(assets = [], mediaType = "image", packId = null) {
   const filtered = assets.filter((asset) => mediaType === "any" || asset.mediaType === mediaType);
