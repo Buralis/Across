@@ -6,7 +6,7 @@ import { ScenePlayer } from "../ui/components/ScenePlayer.js";
 import { escapeHtml } from "../ui/components/escapeHtml.js";
 import { analyzeSceneFlow, analyzeSceneJumpTargets, analyzeSceneChoiceReferences, analyzeSceneVisitReferences } from "../systems/SceneFlowAnalyzer.js";
 import { renderSaveLoadScreen } from "../ui/screens/SaveLoadScreen.js";
-import { renderContentPacksScreen, renderContentPackBrowser, renderMediaLibraryScreen, renderMediaPicker, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields, renderAutoTriggerEntry, renderAutoTriggerStep, renderAutoTriggerMatchEntry, renderAutoTriggerCondition } from "../ui/screens/ContentPacksScreen.js";
+import { renderContentPacksScreen, renderContentPackBrowser, renderMediaLibraryScreen, renderMediaPicker, renderMediaImportDialog, renderPackEditor, renderNpcEditor, renderLocationEditor, renderSceneEditor, renderActivityEditor, renderQuestEditor, renderSceneBlockEditor, renderSceneChoiceEditor, renderSceneEffectEditor, renderCheckModifierEditor, renderQuestEntryEditor, renderQuestStringEntryEditor, renderSceneVariableEditor, getReferenceItems, renderReferenceSelect, renderSceneDestinationSelect, renderNpcPresenceEntry, renderPresenceModifierEntry, renderPresenceConditionEntry, renderConditionFields, renderAutoTriggerEntry, renderAutoTriggerStep, renderAutoTriggerMatchEntry, renderAutoTriggerCondition } from "../ui/screens/ContentPacksScreen.js";
 
 const EFFECT_MODIFIER_TYPES_FOR_EDITOR = new Set(["stat_modifier","attribute_modifier","skill_modifier","relationship_modifier"]);
 
@@ -452,17 +452,36 @@ export class App {
     this.root.insertAdjacentHTML("beforeend", renderMediaPicker(assets, mediaType, packId));
     const modal = this.root.querySelector("[data-media-picker]");
     modal.querySelector('[data-action="media-picker-close"]').addEventListener("click", () => modal.remove());
-    modal.querySelector('[data-action="media-picker-add"]')?.addEventListener("click", async (event) => {
-      const button = event.currentTarget; button.disabled = true;
-      try { const result = await this.game.importMediaAsset(packId); if (result.canceled) return; modal.remove(); await this.openMediaPicker(mediaType, onSelect, packId); }
-      catch (error) { this.notify(error.message || "Unable to add media.", "error"); }
-      finally { button.disabled = false; }
+    modal.querySelector('[data-action="media-picker-add"]')?.addEventListener("click", () => {
+      this.openMediaImportDialog(packId, async () => {
+        modal.remove();
+        await this.openMediaPicker(mediaType, onSelect, packId);
+      });
     });
     modal.querySelectorAll('[data-action="media-pick"]').forEach((item) => item.addEventListener("click", () => {
       onSelect({ path: item.dataset.path, url: item.dataset.url, filename: item.dataset.filename }); modal.remove();
     }));
   }
 
+  openMediaImportDialog(packId, onImported) {
+    this.root.insertAdjacentHTML("beforeend", renderMediaImportDialog());
+    const modal = this.root.querySelector("[data-media-import-dialog]");
+    const form = modal.querySelector('[data-role="media-import-form"]');
+    modal.querySelector('[data-action="media-import-close"]').addEventListener("click", () => modal.remove());
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = form.querySelector('[type="submit"]');
+      const data = new FormData(form);
+      submit.disabled = true;
+      try {
+        const result = await this.game.importMediaAsset(packId, String(data.get("mediaType") || ""), String(data.get("folderId") || "").trim());
+        if (result.canceled) return;
+        modal.remove();
+        await onImported?.(result);
+      } catch (error) { this.notify(error.message || "Unable to add media.", "error"); }
+      finally { submit.disabled = false; }
+    });
+  }
   async renderMediaLibraryScreen() {
     const packId = this.mediaLibraryPackId || null;
     const pack = packId ? this.game.getPackContentView(packId) : null;
