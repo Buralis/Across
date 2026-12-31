@@ -235,6 +235,12 @@
   border-radius: 7px;
   transition: color .18s ease;
 }
+.content-pack-item__edit:hover,
+.content-pack-item__edit:active,
+.content-pack-item__edit:focus {
+  color: inherit;
+  background: transparent !important;
+}
 .content-pack-item__edit:focus-visible {
   outline: 2px solid #6b9783;
   outline-offset: 4px;
