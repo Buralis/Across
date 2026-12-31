@@ -555,7 +555,10 @@ export class Game {
       locations: this.content.getCollection("locations"),
       npcs: this.content.getCollection("npcs"),
       scenes: this.content.getCollection("scenes"),
-      activities: this.content.getCollection("activities"),
+      activities: [
+        ...this.content.getCollection("activities").mainActivities,
+        ...this.content.getCollection("activities").subActivities,
+      ],
       quests: this.content.getCollection("quests"),
     };
     return this.packManager.storage.listMediaReferences(relativePath, packId, definitions);
