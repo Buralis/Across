@@ -264,9 +264,9 @@ async function getPackMediaDirectory(packId) {
 }
 
 function validateMediaFolder(type, folderId) {
-  if (!["scenes", "characters", "portraits"].includes(type)) throw new Error("Choose a valid media type.");
+  if (!["scenes", "characters", "locations", "activities", "portraits"].includes(type)) throw new Error("Choose a valid media type.");
   if (folderId !== undefined && folderId !== null && folderId !== "") {
-    if (!["scenes", "characters"].includes(type)) throw new Error("Only scene and character media can use an ID subfolder.");
+    if (!["scenes", "characters", "locations", "activities"].includes(type)) throw new Error("Only content media can use an ID subfolder.");
     if (typeof folderId !== "string" || !/^[a-z][a-z0-9_-]*$/.test(folderId)) throw new Error("The subfolder ID must use lowercase letters, numbers, underscores or hyphens.");
   }
   return folderId ? [type, folderId] : [type];

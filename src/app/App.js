@@ -467,7 +467,8 @@ export class App {
     let existingAssets = [];
     try { existingAssets = await this.game.listMediaAssets(packId); }
     catch (error) { this.notify(error.message || "Unable to load existing media folders.", "error"); return; }
-    this.root.insertAdjacentHTML("beforeend", renderMediaImportDialog(existingAssets));
+    const pack = this.game.getPackContentView(packId);
+    this.root.insertAdjacentHTML("beforeend", renderMediaImportDialog(pack, existingAssets));
     const modal = this.root.querySelector("[data-media-import-dialog]");
     const form = modal.querySelector('[data-role="media-import-form"]');
     const mediaTypeSelect = form.querySelector('[name="mediaType"]');
@@ -482,10 +483,8 @@ export class App {
       if (disabled) { folderIdInput.value = ""; existingFolderSelect.value = ""; }
       else {
         existingFolderSelect.innerHTML = '<option value="">Do not use an existing ID</option>' +
-          [...form.querySelectorAll(type === "scenes" ? "[data-folder-list-scenes] span" : "[data-folder-list-characters] span")]
-            .map((item) => '<option value="' + item.textContent + '">' + item.textContent + '</option>').join("");
-        form.querySelector("[data-folder-list-scenes]").hidden = type !== "scenes";
-        form.querySelector("[data-folder-list-characters]").hidden = type !== "characters";
+          [...form.querySelectorAll("[data-existing-folder-option]")].filter((option) => option.dataset.contentType === type)
+            .map((option) => '<option value="' + option.value + '">' + option.textContent + '</option>').join("");
       }
     };
     existingFolderSelect.addEventListener("change", () => { if (existingFolderSelect.value) folderIdInput.value = existingFolderSelect.value; });
