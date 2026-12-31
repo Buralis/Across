@@ -567,9 +567,30 @@ export class App {
       try { await this.game.revealMediaAsset(button.dataset.relativePath || button.dataset.filename, button.dataset.packId || null); } catch (error) { this.notify(error.message || "Unable to locate media.", "error"); }
     }));
     this.root.querySelectorAll('[data-action="media-delete"]').forEach((button) => button.addEventListener("click", async () => {
-      if (!globalThis.confirm('Delete "' + button.dataset.filename + '" from this pack? References to it will stop working.')) return;
-      try { await this.game.deleteMediaAsset(button.dataset.relativePath || button.dataset.filename, button.dataset.packId); this.mediaLibraryMessage = { success: true, text: "Media deleted." }; }
-      catch (error) { this.mediaLibraryMessage = { success: false, text: error.message || "Unable to delete media." }; }
+      const relativePath = button.dataset.relativePath || button.dataset.filename;
+      const assetPackId = button.dataset.packId;
+      button.disabled = true;
+      try {
+        const references = await this.game.listMediaReferences(relativePath, assetPackId);
+        if (references.length) {
+          const details = references.slice(0, 8).map((reference) =>
+            "- " + reference.type + ": " + reference.name + " (" + reference.id + ")"
+          ).join("\n");
+          const remaining = references.length > 8 ? "\n- ...and " + (references.length - 8) + " more" : "";
+          this.mediaLibraryMessage = {
+            success: false,
+            text: '"' + button.dataset.filename + '" is still used by ' + references.length +
+              " content item(s). Update those references before deleting this file.\n" + details + remaining,
+          };
+          await this.renderMediaLibraryScreen();
+          return;
+        }
+        if (!globalThis.confirm('Delete "' + button.dataset.filename + '" from this pack? This cannot be undone.')) return;
+        await this.game.deleteMediaAsset(relativePath, assetPackId);
+        this.mediaLibraryMessage = { success: true, text: "Media deleted." };
+      } catch (error) {
+        this.mediaLibraryMessage = { success: false, text: error.message || "Unable to delete media." };
+      }
       await this.renderMediaLibraryScreen();
     }));
   }

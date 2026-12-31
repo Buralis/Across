@@ -347,6 +347,67 @@ async function listMediaFolders(packId) {
   return folders.sort((a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id));
 }
 
+function normalizeMediaReference(value) {
+  if (typeof value !== "string") return null;
+  let normalized = value.trim().replaceAll("\\", "/").split(/[?#]/, 1)[0];
+  if (!normalized) return null;
+  if (normalized.startsWith("across-asset://pack/")) {
+    const match = normalized.match(/^across-asset:\/\/pack\/([^/]+)\/(.*)$/i);
+    if (!match) return null;
+    try {
+      normalized = "assets/packs/" + match[1] + "/" + match[2].split("/").map((part) => decodeURIComponent(part)).join("/");
+    } catch { return null; }
+  } else {
+    normalized = normalized.replace(/^\.\//, "").replace(/^\/+/, "");
+  }
+  return normalized;
+}
+
+function collectStringValues(value, result = []) {
+  if (typeof value === "string") result.push(value);
+  else if (Array.isArray(value)) value.forEach((entry) => collectStringValues(entry, result));
+  else if (value && typeof value === "object") Object.values(value).forEach((entry) => collectStringValues(entry, result));
+  return result;
+}
+
+async function listMediaReferences(relativePath, packId, definitions = {}) {
+  const parts = validateMediaRelativePath(relativePath);
+  if (packId && (typeof packId !== "string" || !/^[a-z][a-z0-9_]*$/.test(packId))) throw new Error("Invalid media pack ID.");
+  const assetPath = packId
+    ? "assets/packs/" + packId + "/" + parts.join("/")
+    : "assets/" + parts.join("/");
+  const candidates = new Set([assetPath, "/" + assetPath]);
+  if (packId) candidates.add("across-asset://pack/" + packId + "/" + parts.map(encodeURIComponent).join("/"));
+
+  const categories = [
+    ["locations", "Location"],
+    ["npcs", "Character"],
+    ["scenes", "Scene"],
+    ["mainActivities", "Main activity"],
+    ["subActivities", "Sub-activity"],
+    ["quests", "Quest"],
+  ];
+  const references = [];
+  for (const [collection, label] of categories) {
+    for (const definition of Array.isArray(definitions?.[collection]) ? definitions[collection] : []) {
+      if (!definition || typeof definition !== "object") continue;
+      const values = collectStringValues(definition).map(normalizeMediaReference);
+      if (!values.some((value) => value && candidates.has(value))) continue;
+      references.push({
+        type: label,
+        id: typeof definition.id === "string" ? definition.id : "unknown",
+        name: typeof definition.name === "string" && definition.name.trim()
+          ? definition.name
+          : typeof definition.title === "string" && definition.title.trim()
+            ? definition.title
+            : definition.id || "Unnamed content",
+        packId: definition.source?.packId || "unknown",
+      });
+    }
+  }
+  return references.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+}
+
 async function deleteMediaAsset(relativePath, packId) {
   const parts = validateMediaRelativePath(relativePath);
   await unlink(join(await getPackMediaDirectory(packId), ...parts));
@@ -865,6 +926,7 @@ ipcMain.handle("packs:select-content-image", async () => selectContentImage());
 ipcMain.handle("media:import", async (_event, packId, mediaType, folderId) => importMediaAsset(packId, mediaType, folderId));
 ipcMain.handle("media:list", async (_event, packId, includeBase) => listMediaAssets(packId, includeBase));
 ipcMain.handle("media:list-folders", async (_event, packId) => listMediaFolders(packId));
+ipcMain.handle("media:references", async (_event, relativePath, packId, definitions) => listMediaReferences(relativePath, packId, definitions));
 ipcMain.handle("media:delete", async (_event, filename, packId) => deleteMediaAsset(filename, packId));
 ipcMain.handle("media:reveal", async (_event, filename, packId) => revealMediaAsset(filename, packId));
 

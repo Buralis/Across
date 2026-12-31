@@ -550,6 +550,17 @@ export class Game {
   async importMediaAsset(packId, mediaType, folderId) { return this.packManager.storage.importMedia(packId, mediaType, folderId); }
   async listMediaAssets(packId = null, includeBase = false) { return this.packManager.storage.listMedia(packId, includeBase); }
   async listMediaFolders(packId) { return this.packManager.storage.listMediaFolders(packId); }
+  async listMediaReferences(relativePath, packId) {
+    const definitions = {
+      locations: this.content.getCollection("locations"),
+      npcs: this.content.getCollection("npcs"),
+      scenes: this.content.getCollection("scenes"),
+      mainActivities: this.content.getCollection("mainActivities"),
+      subActivities: this.content.getCollection("subActivities"),
+      quests: this.content.getCollection("quests"),
+    };
+    return this.packManager.storage.listMediaReferences(relativePath, packId, definitions);
+  }
   async deleteMediaAsset(relativePath, packId) { return this.packManager.storage.deleteMedia(relativePath, packId); }
   async revealMediaAsset(relativePath, packId = null) { return this.packManager.storage.revealMedia(relativePath, packId); }
 
