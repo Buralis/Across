@@ -488,7 +488,6 @@ export class App {
 
   renderContentPacksScreen() {
     if (this.mediaLibraryOpen) { this.renderMediaLibraryScreen(); return; }
-    this.root.querySelector('[data-action="media-pack-library-open"]')?.addEventListener("click", (event) => { this.mediaLibraryOpen = true; this.mediaLibraryPackId = event.currentTarget.dataset.packId; this.mediaLibraryMessage = null; this.renderContentPacksScreen(); });
     if (this.selectedPackId) {
       const pack = withSceneChoiceConditionOptions(this.game.getPackContentView(this.selectedPackId));
       if (pack) {
@@ -2488,12 +2487,6 @@ export class App {
         }
         this.renderContentPacksScreen();
       });
-    });
-
-    this.root.querySelector('[data-action="media-library-open"]')?.addEventListener("click", () => {
-      this.mediaLibraryOpen = true;
-      this.mediaLibraryMessage = null;
-      this.renderContentPacksScreen();
     });
 
     this.root.querySelector('[data-action="media-library-open"]')?.addEventListener("click", () => { this.mediaLibraryOpen = true; this.mediaLibraryPackId = null; this.mediaLibraryMessage = null; this.renderContentPacksScreen(); });
