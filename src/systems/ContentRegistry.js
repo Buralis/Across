@@ -158,17 +158,17 @@ export class ContentRegistry {
         }
 
         if (block.type === "media") {
-          if (block.action !== undefined && !["show", "hide"].includes(block.action)) {
+          if (block.action !== undefined && !["show", "hide", "keep"].includes(block.action)) {
             throw new Error(`Media block "${block.id}" in scene "${scene.id}" has an invalid action.`);
           }
-          if (block.action === "hide") {
+          if (block.action === "hide" || block.action === "keep") {
             if (
               ["mediaType", "src", "alt", "controls", "autoplay", "waitForContinue"].some((key) =>
                 Object.hasOwn(block, key),
               )
             ) {
               throw new Error(
-                `Media hide block "${block.id}" in scene "${scene.id}" cannot define media properties.`,
+                `Media ${block.action} block "${block.id}" in scene "${scene.id}" cannot define media properties.`,
               );
             }
           } else {

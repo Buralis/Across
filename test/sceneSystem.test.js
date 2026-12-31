@@ -399,3 +399,26 @@ test("failed scenes emit failure events without publishing successful completion
   assert.deepEqual(domainEvents, ["scene.started", "scene.failed"]);
   assert.deepEqual(game.getSnapshot().sceneVisits, {});
 });
+
+
+test("media keep blocks are valid without a new media asset", () => {
+  const registry = new ContentRegistry();
+  const scene = {
+    id: "scene_keep_media_validation",
+    title: "Keep existing media",
+    blocks: [
+      { id: "keep", type: "media", action: "keep" },
+      { id: "end", type: "end" },
+    ],
+  };
+
+  assert.doesNotThrow(() => registry.validateScenes([scene]));
+  assert.throws(() => registry.validateScenes([{
+    ...scene,
+    id: "scene_keep_media_invalid",
+    blocks: [
+      { id: "keep", type: "media", action: "keep", src: "assets/scenes/test/scene_frame.svg", mediaType: "image" },
+      { id: "end", type: "end" },
+    ],
+  }]), /keep block.*cannot define media properties/i);
+});
