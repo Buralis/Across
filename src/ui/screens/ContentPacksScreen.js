@@ -260,7 +260,7 @@ export function renderContentPackBrowser(pack, category = "characters", searchTe
 
   return [
     '<main class="content-packs-screen">',
-    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="browser-back">All packs</button><div><span class="section-kicker">CONTENT PACK</span><h1>' + escapeHtml(pack.name) + '</h1><p>' + escapeHtml(pack.description || pack.id) + '</p></div>' + (!pack.isBaseGame ? '<button type="button" class="button-secondary" data-action="media-pack-library-open" data-pack-id="' + escapeHtml(pack.id) + '">Pack media library</button>' : '') + '</header>',
+    '<header class="content-packs-screen__header"><button type="button" class="button-link" data-action="browser-back">All packs</button><div><span class="section-kicker">CONTENT PACK</span><h1>' + escapeHtml(pack.name) + '</h1><p>' + escapeHtml(pack.description || pack.id) + '</p></div>' + '</header>',
     '<section class="content-pack-browser">',
     pack.isBaseGame ? '<p class="content-pack-browser__hint">Edits are saved separately in your user data. Modified entries are marked and can be restored to their original version.</p>' : '',
     '<nav class="content-pack-categories" aria-label="Content categories">' + categories + '</nav>',
