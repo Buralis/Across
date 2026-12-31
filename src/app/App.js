@@ -531,6 +531,37 @@ export class App {
     const assets = await this.game.listMediaAssets(packId);
     this.root.innerHTML = renderMediaLibraryScreen(assets, this.mediaLibraryMessage, packId, pack?.name || packId);
     this.root.querySelector('[data-action="media-back"]')?.addEventListener("click", () => { this.mediaLibraryOpen = false; this.mediaLibraryPackId = null; this.renderContentPacksScreen(); });
+    const mediaCards = [...this.root.querySelectorAll("[data-media-card]")];
+    const searchInput = this.root.querySelector("[data-media-search]");
+    const typeFilter = this.root.querySelector("[data-media-type-filter]");
+    const packFilter = this.root.querySelector("[data-media-pack-filter]");
+    const applyMediaFilters = () => {
+      const query = (searchInput?.value || "").trim().toLowerCase();
+      const type = typeFilter?.value || "all";
+      const sourcePack = packFilter?.value || "all";
+      let visible = 0;
+      for (const card of mediaCards) {
+        const matches = (!query || card.dataset.search.includes(query)) &&
+          (type === "all" || card.dataset.mediaType === type) &&
+          (sourcePack === "all" || card.dataset.packId === sourcePack);
+        card.hidden = !matches;
+        if (matches) visible += 1;
+      }
+      const count = this.root.querySelector("[data-media-count]");
+      if (count) count.textContent = String(visible);
+      const empty = this.root.querySelector("[data-media-no-results]");
+      if (empty) empty.hidden = visible !== 0 || mediaCards.length === 0;
+    };
+    searchInput?.addEventListener("input", applyMediaFilters);
+    typeFilter?.addEventListener("change", applyMediaFilters);
+    packFilter?.addEventListener("change", applyMediaFilters);
+    this.root.querySelector('[data-action="media-filter-reset"]')?.addEventListener("click", () => {
+      if (searchInput) searchInput.value = "";
+      if (typeFilter) typeFilter.value = "all";
+      if (packFilter) packFilter.value = "all";
+      applyMediaFilters();
+    });
+
     this.root.querySelector('[data-action="media-add"]')?.addEventListener("click", () => this.openMediaImportDialog(packId, async () => { this.mediaLibraryMessage = { success: true, text: "Media added to this pack." }; await this.renderMediaLibraryScreen(); }));
     this.root.querySelectorAll('[data-action="media-reveal"]').forEach((button) => button.addEventListener("click", async () => {
       try { await this.game.revealMediaAsset(button.dataset.relativePath || button.dataset.filename, button.dataset.packId || null); } catch (error) { this.notify(error.message || "Unable to locate media.", "error"); }

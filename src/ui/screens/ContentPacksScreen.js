@@ -735,16 +735,26 @@ export function renderQuestEditor(pack, quest = null) {
 
 
 export function renderMediaLibraryScreen(assets = [], message = null, packId = null, packName = "") {
-  const cards = assets.length ? assets.map((asset) =>
-    '<article class="media-library-card"><div class="media-library-card__preview">' +
-    (asset.mediaType === "video" ? '<video src="' + escapeHtml(asset.url) + '" muted preload="metadata"></video>' : '<img src="' + escapeHtml(asset.url) + '" alt="" loading="lazy" />') +
-    '</div><div class="media-library-card__details"><strong>' + escapeHtml(asset.filename) + '</strong><small>' + (asset.mediaType === "video" ? "Video" : "Image") + ' · ' + (asset.size / 1024 / 1024).toFixed(2) + ' MB · ' + (asset.readOnly ? "Base game" : escapeHtml(asset.packId || "")) + ' · ' + escapeHtml(asset.relativePath || asset.filename) + '</small></div><div class="media-library-card__actions"><button type="button" class="button-secondary" data-action="media-reveal" data-filename="' + escapeHtml(asset.filename) + '" data-relative-path="' + escapeHtml(asset.relativePath || asset.filename) + '" data-pack-id="' + escapeHtml(asset.packId || "") + '">Locate</button>' + (!asset.readOnly && packId ? '<button type="button" class="button-secondary" data-action="media-delete" data-filename="' + escapeHtml(asset.filename) + '" data-relative-path="' + escapeHtml(asset.relativePath || asset.filename) + '" data-pack-id="' + escapeHtml(asset.packId || "") + '">Delete</button>' : '') + '</div></article>'
-  ).join("") : '<p class="content-pack-empty">No media files found.</p>';
+  const packOptions = [...new Set(assets.map((asset) => asset.readOnly ? "base_game" : asset.packId).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b))
+    .map((id) => '<option value="' + escapeHtml(id) + '">' + (id === "base_game" ? "Base game" : escapeHtml(id)) + '</option>')
+    .join("");
+  const cards = assets.length ? assets.map((asset) => {
+    const sourcePackId = asset.readOnly ? "base_game" : (asset.packId || "");
+    const searchable = [asset.filename, asset.relativePath, sourcePackId].join(" ").toLowerCase();
+    return '<article class="media-library-card" data-media-card data-media-type="' + asset.mediaType + '" data-pack-id="' + escapeHtml(sourcePackId) + '" data-search="' + escapeHtml(searchable) + '">' +
+      '<div class="media-library-card__preview">' +
+      (asset.mediaType === "video" ? '<video src="' + escapeHtml(asset.url) + '" muted preload="metadata"></video>' : '<img src="' + escapeHtml(asset.url) + '" alt="" loading="lazy" />') +
+      '</div><div class="media-library-card__details"><strong>' + escapeHtml(asset.filename) + '</strong><small>' + (asset.mediaType === "video" ? "Video" : "Image") + ' · ' + (asset.size / 1024 / 1024).toFixed(2) + ' MB · ' + (asset.readOnly ? "Base game" : escapeHtml(asset.packId || "")) + ' · ' + escapeHtml(asset.relativePath || asset.filename) + '</small></div><div class="media-library-card__actions"><button type="button" class="button-secondary" data-action="media-reveal" data-filename="' + escapeHtml(asset.filename) + '" data-relative-path="' + escapeHtml(asset.relativePath || asset.filename) + '" data-pack-id="' + escapeHtml(asset.packId || "") + '">Locate</button>' + (!asset.readOnly && packId ? '<button type="button" class="button-secondary" data-action="media-delete" data-filename="' + escapeHtml(asset.filename) + '" data-relative-path="' + escapeHtml(asset.relativePath || asset.filename) + '" data-pack-id="' + escapeHtml(asset.packId || "") + '">Delete</button>' : '') + '</div></article>';
+  }).join("") : '<p class="content-pack-empty">No media files found.</p>';
+  const filters = '<div class="media-library-filters"><label><span>Search files</span><input type="search" data-media-search placeholder="Filename or folder…" /></label><label><span>Media type</span><select data-media-type-filter><option value="all">All media</option><option value="image">Images</option><option value="video">Videos</option></select></label>' +
+    (!packId ? '<label><span>Source pack</span><select data-media-pack-filter><option value="all">All packs</option>' + packOptions + '</select></label>' : '') +
+    '<button type="button" class="button-secondary" data-action="media-filter-reset">Reset filters</button></div>';
   return '<main class="content-packs-screen"><header class="content-packs-screen__header"><button type="button" class="button-link" data-action="media-back">Back to content</button><div><span class="section-kicker">ASSET MANAGEMENT</span><h1>' + (packId ? escapeHtml(packName || packId) + " media library" : "Global media library") + '</h1><p>' + (packId ? "Assets stored in this pack only. Adding files here does not affect other packs." : "Read-only overview of media shipped with the game and media stored in every installed pack. Selecting an existing file never creates a duplicate.") + '</p></div>' + (packId ? '<button type="button" data-action="media-add" data-pack-id="' + escapeHtml(packId) + '">Add media to pack</button>' : '') + '</header>' +
     (message ? '<p class="content-pack-message content-pack-message--' + (message.success ? "success" : "error") + '">' + escapeHtml(message.text) + '</p>' : '') +
-    '<section class="media-library"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">' + (packId ? "PACK ASSETS" : "ALL ASSETS") + '</span><h2>Library</h2></div><span class="content-pack-count">' + assets.length + '</span></div><div class="media-library-grid">' + cards + '</div></section></main>';
+    '<section class="media-library"><div class="content-packs-screen__section-heading"><div><span class="section-kicker">' + (packId ? "PACK ASSETS" : "ALL ASSETS") + '</span><h2>Library</h2></div><span class="content-pack-count" data-media-count>' + assets.length + '</span></div>' +
+    filters + '<p class="content-pack-empty" data-media-no-results hidden>No media matches these filters.</p><div class="media-library-grid">' + cards + '</div></section></main>';
 }
-
 
 export function renderMediaImportDialog(pack = null, assets = [], folders = []) {
   const categoryTypes = { scenes: "scenes", characters: "characters", locations: "locations", activities: "activities" };
