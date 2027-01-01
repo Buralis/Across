@@ -778,10 +778,16 @@ export function renderMediaImportDialog(pack = null, assets = [], folders = []) 
 }
 export function renderMediaPicker(assets = [], mediaType = "image", packId = null) {
   const filtered = assets.filter((asset) => mediaType === "any" || asset.mediaType === mediaType);
-  const cards = filtered.map((asset) =>
-    '<button type="button" class="media-picker-card" data-action="media-pick" data-filename="' + escapeHtml(asset.filename) + '" data-path="' + escapeHtml(asset.path) + '" data-url="' + escapeHtml(asset.url) + '">' +
+  const preview = filtered[0];
+  const previewMarkup = preview
+    ? (preview.mediaType === "video"
+      ? '<video class="media-picker-preview__media" src="' + escapeHtml(preview.url) + '" controls muted preload="metadata"></video>'
+      : '<img class="media-picker-preview__media" src="' + escapeHtml(preview.url) + '" alt="' + escapeHtml(preview.filename) + '" />')
+    : '<p class="content-pack-empty">Select a media item to preview it.</p>';
+  const cards = filtered.map((asset, index) =>
+    '<button type="button" class="media-picker-card' + (index === 0 ? ' is-previewing' : '') + '" data-action="media-pick" data-filename="' + escapeHtml(asset.filename) + '" data-media-type="' + escapeHtml(asset.mediaType) + '" data-path="' + escapeHtml(asset.path) + '" data-url="' + escapeHtml(asset.url) + '" aria-pressed="' + (index === 0 ? 'true' : 'false') + '">' +
     (asset.mediaType === "video" ? '<video src="' + escapeHtml(asset.url) + '" muted preload="metadata"></video>' : '<img src="' + escapeHtml(asset.url) + '" alt="" loading="lazy" />') +
     '<span>' + escapeHtml(asset.filename) + '</span></button>'
   ).join("");
-  return '<div class="media-picker-backdrop" data-media-picker><section class="media-picker" role="dialog" aria-modal="true" aria-label="Choose media"><header><div><span class="section-kicker">MEDIA LIBRARY</span><h2>Choose existing media</h2></div><button type="button" class="button-secondary" data-action="media-picker-close">Close</button></header><div class="media-picker__actions">' + (packId && packId !== "base_game" ? '<button type="button" data-action="media-picker-add">Add media to this pack</button>' : '') + '<span>' + filtered.length + ' available</span></div><div class="media-picker-grid">' + (cards || '<p class="content-pack-empty">No compatible media in the library yet.</p>') + '</div></section></div>';
+  return '<div class="media-picker-backdrop" data-media-picker><section class="media-picker" role="dialog" aria-modal="true" aria-label="Choose media"><header><div><span class="section-kicker">MEDIA LIBRARY</span><h2>Choose existing media</h2></div><button type="button" class="button-secondary" data-action="media-picker-close">Close</button></header><div class="media-picker__actions">' + (packId && packId !== "base_game" ? '<button type="button" data-action="media-picker-add">Add media to this pack</button>' : '') + '<span>' + filtered.length + ' available</span></div><div class="media-picker-layout"><aside class="media-picker-preview"><span class="section-kicker">PREVIEW</span><div class="media-picker-preview__stage">' + previewMarkup + '</div><p class="media-picker-preview__name" data-media-preview-name>' + escapeHtml(preview?.filename || "") + '</p><small>Click an item to use it.</small></aside><div class="media-picker-grid">' + (cards || '<p class="content-pack-empty">No compatible media in the library yet.</p>') + '</div></div></section></div>';
 }

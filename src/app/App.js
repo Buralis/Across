@@ -458,9 +458,37 @@ export class App {
         await this.openMediaPicker(mediaType, onSelect, packId);
       });
     });
-    modal.querySelectorAll('[data-action="media-pick"]').forEach((item) => item.addEventListener("click", () => {
-      onSelect({ path: item.dataset.path, url: item.dataset.url, filename: item.dataset.filename }); modal.remove();
-    }));
+    const previewStage = modal.querySelector(".media-picker-preview__stage");
+    const previewName = modal.querySelector("[data-media-preview-name]");
+    const previewItems = [...modal.querySelectorAll('[data-action="media-pick"]')];
+    const showPreview = (item) => {
+      if (!item || !previewStage) return;
+      previewItems.forEach((candidate) => {
+        const active = candidate === item;
+        candidate.classList.toggle("is-previewing", active);
+        candidate.setAttribute("aria-pressed", String(active));
+      });
+      const media = document.createElement(item.dataset.mediaType === "video" ? "video" : "img");
+      media.className = "media-picker-preview__media";
+      media.src = item.dataset.url;
+      if (item.dataset.mediaType === "video") {
+        media.controls = true;
+        media.muted = true;
+        media.preload = "metadata";
+      } else {
+        media.alt = item.dataset.filename;
+      }
+      previewStage.replaceChildren(media);
+      if (previewName) previewName.textContent = item.dataset.filename;
+    };
+    previewItems.forEach((item) => {
+      item.addEventListener("pointerenter", () => showPreview(item));
+      item.addEventListener("focus", () => showPreview(item));
+      item.addEventListener("click", () => {
+        onSelect({ path: item.dataset.path, url: item.dataset.url, filename: item.dataset.filename });
+        modal.remove();
+      });
+    });
   }
 
   async openMediaImportDialog(packId, onImported) {
