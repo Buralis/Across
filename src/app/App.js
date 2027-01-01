@@ -712,7 +712,7 @@ export class App {
         const blockedCount = blocked.length;
         const prompt = "Delete " + removable.length + " selected file(s)? This cannot be undone." +
           (blockedCount ? "\\n" + blockedCount + " referenced file(s) will be kept." : "");
-        if (!globalThis.confirm(prompt)) return;
+        if (!globalThis.confirm(prompt)) { button.disabled = false; return; }
         const failures = [];
         for (const item of removable) {
           try { await this.game.deleteMediaAsset(item.relativePath, item.assetPackId); }
