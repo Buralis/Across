@@ -317,3 +317,6 @@
   .media-library-filters { align-items: stretch; }
   .media-library-filters label { flex-basis: 100%; }
 }
+
+.media-library-filters select[data-media-sort],
+.media-library-filters select[data-media-sort-direction] { flex: 0 1 145px; }

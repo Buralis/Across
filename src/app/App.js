@@ -546,13 +546,26 @@ export class App {
       const metadata = media.closest("[data-media-card]")?.querySelector("[data-media-metadata]");
       if (!metadata) return;
       const update = () => {
+        const card = media.closest("[data-media-card]");
         if (media instanceof HTMLVideoElement) {
-          const dimensions = media.videoWidth && media.videoHeight ? media.videoWidth + " × " + media.videoHeight : "Unknown dimensions";
-          metadata.textContent = dimensions + " · " + formatDuration(media.duration);
+          const width = media.videoWidth || 0;
+          const height = media.videoHeight || 0;
+          const duration = Number.isFinite(media.duration) ? media.duration : -1;
+          if (card) {
+            card.dataset.mediaWidth = String(width);
+            card.dataset.mediaHeight = String(height);
+            card.dataset.mediaDuration = String(duration);
+          }
+          const dimensions = width && height ? width + " × " + height : "Unknown dimensions";
+          metadata.textContent = dimensions + " · " + formatDuration(duration);
         } else {
-          metadata.textContent = media.naturalWidth && media.naturalHeight
-            ? media.naturalWidth + " × " + media.naturalHeight + " px"
-            : "Dimensions unavailable";
+          const width = media.naturalWidth || 0;
+          const height = media.naturalHeight || 0;
+          if (card) {
+            card.dataset.mediaWidth = String(width);
+            card.dataset.mediaHeight = String(height);
+          }
+          metadata.textContent = width && height ? width + " × " + height + " px" : "Dimensions unavailable";
         }
       };
       media.addEventListener(media instanceof HTMLVideoElement ? "loadedmetadata" : "load", update, { once: true });
@@ -562,6 +575,30 @@ export class App {
     const searchInput = this.root.querySelector("[data-media-search]");
     const typeFilter = this.root.querySelector("[data-media-type-filter]");
     const packFilter = this.root.querySelector("[data-media-pack-filter]");
+    const sortFilter = this.root.querySelector("[data-media-sort]");
+    const sortDirection = this.root.querySelector("[data-media-sort-direction]");
+    const grid = this.root.querySelector(".media-library-grid");
+    const sortMediaCards = () => {
+      const key = sortFilter?.value || "name";
+      const direction = sortDirection?.value === "desc" ? -1 : 1;
+      const valueFor = (card) => {
+        if (key === "name") return (card.querySelector(".media-library-card__details strong")?.textContent || "").toLocaleLowerCase();
+        if (key === "size") return Number(card.dataset.mediaSize) || 0;
+        if (key === "duration") return Number(card.dataset.mediaDuration ?? -1);
+        const width = Number(card.dataset.mediaWidth) || 0;
+        const height = Number(card.dataset.mediaHeight) || 0;
+        return width && height ? width * height : -1;
+      };
+      const sorted = [...mediaCards].sort((a, b) => {
+        const av = valueFor(a), bv = valueFor(b);
+        const unknownA = av === -1 || av === 0;
+        const unknownB = bv === -1 || bv === 0;
+        if (key !== "name" && unknownA !== unknownB) return unknownA ? 1 : -1;
+        const comparison = typeof av === "string" ? av.localeCompare(bv) : av - bv;
+        return comparison * direction;
+      });
+      if (grid) grid.append(...sorted);
+    };
     const applyMediaFilters = () => {
       const query = (searchInput?.value || "").trim().toLowerCase();
       const type = typeFilter?.value || "all";
@@ -582,10 +619,15 @@ export class App {
     searchInput?.addEventListener("input", applyMediaFilters);
     typeFilter?.addEventListener("change", applyMediaFilters);
     packFilter?.addEventListener("change", applyMediaFilters);
+    sortFilter?.addEventListener("change", sortMediaCards);
+    sortDirection?.addEventListener("change", sortMediaCards);
     this.root.querySelector('[data-action="media-filter-reset"]')?.addEventListener("click", () => {
       if (searchInput) searchInput.value = "";
       if (typeFilter) typeFilter.value = "all";
       if (packFilter) packFilter.value = "all";
+      if (sortFilter) sortFilter.value = "name";
+      if (sortDirection) sortDirection.value = "asc";
+      sortMediaCards();
       applyMediaFilters();
     });
 
