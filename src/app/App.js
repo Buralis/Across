@@ -578,6 +578,43 @@ export class App {
     const sortFilter = this.root.querySelector("[data-media-sort]");
     const sortDirection = this.root.querySelector("[data-media-sort-direction]");
     const grid = this.root.querySelector(".media-library-grid");
+    const selectedMedia = new Set();
+    const updateMediaSelection = () => {
+      for (const card of mediaCards) {
+        const checkbox = card.querySelector("[data-media-select]");
+        if (!checkbox) continue;
+        checkbox.checked = selectedMedia.has(card.dataset.relativePath || card.querySelector('[data-action="media-delete"]')?.dataset.relativePath || "");
+        card.classList.toggle("is-selected", checkbox.checked);
+      }
+      const count = this.root.querySelector("[data-media-selection-count]");
+      const remove = this.root.querySelector('[data-action="media-delete-selected"]');
+      if (count) count.textContent = selectedMedia.size + " selected";
+      if (remove) remove.disabled = selectedMedia.size === 0;
+    };
+    this.root.querySelectorAll("[data-media-select]").forEach((checkbox) => {
+      const card = checkbox.closest("[data-media-card]");
+      const key = card?.querySelector('[data-action="media-delete"]')?.dataset.relativePath;
+      if (!key) return;
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) selectedMedia.add(key);
+        else selectedMedia.delete(key);
+        updateMediaSelection();
+      });
+    });
+    this.root.querySelector('[data-action="media-select-visible"]')?.addEventListener("click", () => {
+      for (const card of mediaCards) {
+        if (!card.hidden) {
+          const key = card.querySelector('[data-action="media-delete"]')?.dataset.relativePath;
+          if (key) selectedMedia.add(key);
+        }
+      }
+      updateMediaSelection();
+    });
+    this.root.querySelector('[data-action="media-clear-selection"]')?.addEventListener("click", () => {
+      selectedMedia.clear();
+      updateMediaSelection();
+    });
+
     this.root.querySelectorAll("[data-media-view]").forEach((button) => {
       button.addEventListener("click", () => {
         const view = button.dataset.mediaView === "list" ? "list" : "grid";
@@ -646,6 +683,55 @@ export class App {
     this.root.querySelectorAll('[data-action="media-reveal"]').forEach((button) => button.addEventListener("click", async () => {
       try { await this.game.revealMediaAsset(button.dataset.relativePath || button.dataset.filename, button.dataset.packId || null); } catch (error) { this.notify(error.message || "Unable to locate media.", "error"); }
     }));
+
+    this.root.querySelector('[data-action="media-delete-selected"]')?.addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      const selectedCards = mediaCards.filter((card) => {
+        const key = card.querySelector('[data-action="media-delete"]')?.dataset.relativePath;
+        return key && selectedMedia.has(key);
+      });
+      if (!selectedCards.length) return;
+      button.disabled = true;
+      const removable = [];
+      const blocked = [];
+      try {
+        for (const card of selectedCards) {
+          const action = card.querySelector('[data-action="media-delete"]');
+          const relativePath = action.dataset.relativePath || action.dataset.filename;
+          const assetPackId = action.dataset.packId;
+          const references = await this.game.listMediaReferences(relativePath, assetPackId);
+          if (references.length) blocked.push({ filename: action.dataset.filename, references });
+          else removable.push({ relativePath, assetPackId, filename: action.dataset.filename });
+        }
+        if (!removable.length) {
+          const names = blocked.slice(0, 5).map((item) => item.filename + " (" + item.references.length + " reference(s))").join(", ");
+          this.mediaLibraryMessage = { success: false, text: "None of the selected files can be deleted because they are still referenced: " + names + "." };
+          await this.renderMediaLibraryScreen();
+          return;
+        }
+        const blockedCount = blocked.length;
+        const prompt = "Delete " + removable.length + " selected file(s)? This cannot be undone." +
+          (blockedCount ? "\\n" + blockedCount + " referenced file(s) will be kept." : "");
+        if (!globalThis.confirm(prompt)) return;
+        const failures = [];
+        for (const item of removable) {
+          try { await this.game.deleteMediaAsset(item.relativePath, item.assetPackId); }
+          catch (error) { failures.push(item.filename + ": " + (error.message || "deletion failed")); }
+        }
+        const deleted = removable.length - failures.length;
+        const blockedNames = blocked.slice(0, 5).map((item) => item.filename).join(", ");
+        this.mediaLibraryMessage = {
+          success: failures.length === 0 && blocked.length === 0,
+          text: deleted + " file(s) deleted." +
+            (blocked.length ? " Kept " + blocked.length + " referenced file(s): " + blockedNames + (blocked.length > 5 ? ", …" : "") + "." : "") +
+            (failures.length ? " Failed: " + failures.join("; ") : ""),
+        };
+        await this.renderMediaLibraryScreen();
+      } catch (error) {
+        this.mediaLibraryMessage = { success: false, text: error.message || "Unable to delete selected media." };
+        await this.renderMediaLibraryScreen();
+      }
+    });
     this.root.querySelectorAll('[data-action="media-delete"]').forEach((button) => button.addEventListener("click", async () => {
       const relativePath = button.dataset.relativePath || button.dataset.filename;
       const assetPackId = button.dataset.packId;

@@ -337,3 +337,11 @@
   .media-library-grid.is-list-view .media-library-card__preview { width: 76px; }
   .media-library-grid.is-list-view .media-library-card__actions { grid-column: 2; justify-content: flex-start; }
 }
+
+.media-library-selection { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.7rem; border:1px solid #e2e9e2; border-radius:9px; padding:.65rem .8rem; background:#f8faf7; color:#53645f; font-size:.75rem; }
+.media-library-selection > div { display:flex; flex-wrap:wrap; gap:.45rem; }
+.media-library-selection button:disabled { opacity:.45; cursor:not-allowed; }
+.media-library-card__select { display:flex; align-items:center; gap:.4rem; color:#64736c; font-size:.68rem; cursor:pointer; }
+.media-library-card__select input { accent-color:#527d68; }
+.media-library-card.is-selected { border-color:#83a992; background:#f7fbf7; box-shadow:0 0 0 1px #83a992 inset; }
+.media-library-grid.is-list-view .media-library-card__select { grid-column:1 / -1; }
