@@ -532,6 +532,65 @@ export class App {
     this.root.innerHTML = renderMediaLibraryScreen(assets, this.mediaLibraryMessage, packId, pack?.name || packId);
     this.root.querySelector('[data-action="media-back"]')?.addEventListener("click", () => { this.mediaLibraryOpen = false; this.mediaLibraryPackId = null; this.renderContentPacksScreen(); });
     const mediaCards = [...this.root.querySelectorAll("[data-media-card]")];
+    const previewLayer = document.createElement("div");
+    previewLayer.className = "media-preview-backdrop";
+    previewLayer.hidden = true;
+    previewLayer.setAttribute("role", "dialog");
+    previewLayer.setAttribute("aria-modal", "true");
+    previewLayer.setAttribute("aria-label", "Media preview");
+    previewLayer.innerHTML = '<div class="media-preview"><header><strong data-media-preview-title></strong><button type="button" class="button-secondary" data-action="media-preview-close" aria-label="Close preview">Close</button></header><div class="media-preview__stage" data-media-preview-stage></div><footer data-media-preview-info></footer></div>';
+    this.root.append(previewLayer);
+    const closeMediaPreview = () => {
+      const activeVideo = previewLayer.querySelector("video");
+      if (activeVideo) activeVideo.pause();
+      previewLayer.hidden = true;
+      previewLayer.querySelector("[data-media-preview-stage]").replaceChildren();
+    };
+    const openMediaPreview = (card) => {
+      const source = card.querySelector(".media-library-card__preview img, .media-library-card__preview video");
+      if (!source) return;
+      const title = card.querySelector(".media-library-card__details strong")?.textContent || "Media preview";
+      const media = document.createElement(source instanceof HTMLVideoElement ? "video" : "img");
+      media.src = source.currentSrc || source.src;
+      if (media instanceof HTMLVideoElement) {
+        media.controls = true;
+        media.autoplay = true;
+        media.playsInline = true;
+        media.preload = "metadata";
+      } else {
+        media.alt = title;
+      }
+      previewLayer.querySelector("[data-media-preview-title]").textContent = title;
+      previewLayer.querySelector("[data-media-preview-stage]").replaceChildren(media);
+      previewLayer.querySelector("[data-media-preview-info]").textContent =
+        card.querySelector("[data-media-metadata]")?.textContent || "";
+      previewLayer.hidden = false;
+      previewLayer.querySelector("[data-action='media-preview-close']").focus();
+    };
+    mediaCards.forEach((card) => {
+      const preview = card.querySelector(".media-library-card__preview");
+      if (!preview) return;
+      preview.tabIndex = 0;
+      preview.setAttribute("role", "button");
+      preview.setAttribute("aria-label", "Open preview: " + (card.querySelector(".media-library-card__details strong")?.textContent || "media"));
+      preview.addEventListener("click", () => openMediaPreview(card));
+      preview.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openMediaPreview(card);
+        }
+      });
+    });
+    previewLayer.querySelector("[data-action='media-preview-close']").addEventListener("click", closeMediaPreview);
+    previewLayer.addEventListener("click", (event) => {
+      if (event.target === previewLayer) closeMediaPreview();
+    });
+    const onPreviewKeydown = (event) => {
+      if (event.key === "Escape" && !previewLayer.hidden) closeMediaPreview();
+    };
+    document.addEventListener("keydown", onPreviewKeydown);
+    previewLayer.addEventListener("close", () => document.removeEventListener("keydown", onPreviewKeydown), { once: true });
+
     const formatDuration = (seconds) => {
       if (!Number.isFinite(seconds) || seconds < 0) return "Unknown duration";
       const total = Math.floor(seconds);
