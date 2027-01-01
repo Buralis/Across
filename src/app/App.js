@@ -578,6 +578,17 @@ export class App {
     const sortFilter = this.root.querySelector("[data-media-sort]");
     const sortDirection = this.root.querySelector("[data-media-sort-direction]");
     const grid = this.root.querySelector(".media-library-grid");
+    this.root.querySelectorAll("[data-media-view]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const view = button.dataset.mediaView === "list" ? "list" : "grid";
+        if (grid) grid.classList.toggle("is-list-view", view === "list");
+        this.root.querySelectorAll("[data-media-view]").forEach((control) => {
+          const active = control.dataset.mediaView === view;
+          control.classList.toggle("is-active", active);
+          control.setAttribute("aria-pressed", String(active));
+        });
+      });
+    });
     const sortMediaCards = () => {
       const key = sortFilter?.value || "name";
       const direction = sortDirection?.value === "desc" ? -1 : 1;
