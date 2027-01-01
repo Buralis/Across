@@ -410,3 +410,24 @@
   .media-preview { padding:.6rem; }
   .media-preview__stage { min-height:140px; }
 }
+
+
+/* Media library pagination */
+.media-library-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding-top: .85rem;
+  border-top: 1px solid #e7e8e1;
+  color: #78847d;
+  font-size: .75rem;
+}
+.media-library-pagination[hidden] { display: none; }
+.media-library-pagination > div { display: flex; gap: .5rem; }
+@media (max-width: 520px) {
+  .media-library-pagination { align-items: flex-start; flex-direction: column; }
+  .media-library-pagination > div { width: 100%; }
+  .media-library-pagination button { flex: 1; }
+}

@@ -689,7 +689,7 @@ export class App {
       });
     });
     this.root.querySelector('[data-action="media-select-visible"]')?.addEventListener("click", () => {
-      for (const card of mediaCards) {
+      for (const card of filteredMediaCards) {
         if (!card.hidden) {
           const key = card.querySelector('[data-action="media-delete"]')?.dataset.relativePath;
           if (key) selectedMedia.add(key);
@@ -734,23 +734,45 @@ export class App {
       });
       if (grid) grid.append(...sorted);
     };
+    const mediaPageSize = 60;
+    let currentMediaPage = 0;
+    let filteredMediaCards = [...mediaCards];
+    const pagination = this.root.querySelector("[data-media-pagination]");
+    const pageInfo = this.root.querySelector("[data-media-page-info]");
+    const previousPage = this.root.querySelector('[data-action="media-page-prev"]');
+    const nextPage = this.root.querySelector('[data-action="media-page-next"]');
+    const renderMediaPage = () => {
+      const pageCount = Math.max(1, Math.ceil(filteredMediaCards.length / mediaPageSize));
+      currentMediaPage = Math.min(currentMediaPage, pageCount - 1);
+      const start = currentMediaPage * mediaPageSize;
+      const end = Math.min(start + mediaPageSize, filteredMediaCards.length);
+      const pageSet = new Set(filteredMediaCards.slice(start, end));
+      for (const card of mediaCards) card.hidden = !pageSet.has(card);
+      if (pagination) pagination.hidden = filteredMediaCards.length <= mediaPageSize;
+      if (pageInfo) pageInfo.textContent = filteredMediaCards.length
+        ? "Showing " + (start + 1) + "–" + end + " of " + filteredMediaCards.length
+        : "No files";
+      if (previousPage) previousPage.disabled = currentMediaPage === 0;
+      if (nextPage) nextPage.disabled = currentMediaPage >= pageCount - 1;
+    };
     const applyMediaFilters = () => {
       const query = (searchInput?.value || "").trim().toLowerCase();
       const type = typeFilter?.value || "all";
       const sourcePack = packFilter?.value || "all";
-      let visible = 0;
-      for (const card of mediaCards) {
-        const matches = (!query || card.dataset.search.includes(query)) &&
-          (type === "all" || card.dataset.mediaType === type) &&
-          (sourcePack === "all" || card.dataset.packId === sourcePack);
-        card.hidden = !matches;
-        if (matches) visible += 1;
-      }
+      filteredMediaCards = mediaCards.filter((card) =>
+        (!query || card.dataset.search.includes(query)) &&
+        (type === "all" || card.dataset.mediaType === type) &&
+        (sourcePack === "all" || card.dataset.packId === sourcePack)
+      );
+      currentMediaPage = 0;
       const count = this.root.querySelector("[data-media-count]");
-      if (count) count.textContent = String(visible);
+      if (count) count.textContent = String(filteredMediaCards.length);
       const empty = this.root.querySelector("[data-media-no-results]");
-      if (empty) empty.hidden = visible !== 0 || mediaCards.length === 0;
+      if (empty) empty.hidden = filteredMediaCards.length !== 0 || mediaCards.length === 0;
+      renderMediaPage();
     };
+    previousPage?.addEventListener("click", () => { currentMediaPage -= 1; renderMediaPage(); });
+    nextPage?.addEventListener("click", () => { currentMediaPage += 1; renderMediaPage(); });
     searchInput?.addEventListener("input", applyMediaFilters);
     typeFilter?.addEventListener("change", applyMediaFilters);
     packFilter?.addEventListener("change", applyMediaFilters);
