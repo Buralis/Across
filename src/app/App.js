@@ -544,6 +544,7 @@ export class App {
       const activeVideo = previewLayer.querySelector("video");
       if (activeVideo) activeVideo.pause();
       previewLayer.hidden = true;
+      document.removeEventListener("keydown", onPreviewKeydown);
       previewLayer.querySelector("[data-media-preview-stage]").replaceChildren();
     };
     const openMediaPreview = (card) => {
@@ -589,7 +590,6 @@ export class App {
       if (event.key === "Escape" && !previewLayer.hidden) closeMediaPreview();
     };
     document.addEventListener("keydown", onPreviewKeydown);
-    previewLayer.addEventListener("close", () => document.removeEventListener("keydown", onPreviewKeydown), { once: true });
 
     const formatDuration = (seconds) => {
       if (!Number.isFinite(seconds) || seconds < 0) return "Unknown duration";
